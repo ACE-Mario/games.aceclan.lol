@@ -1,5 +1,7 @@
-// ACE Mini: the daily 5x5 crossword. The grid is built from words.txt by build.js, using the day's
-// random numbers, so everyone gets the same one. Progress and time are saved in this browser.
+// ACE Mini: the daily 5x5 crossword. From puzzle #47 on, each day's grid is a real, fully crossed crossword
+// made ahead of time by tools/make.js into puzzles.json. Older days (and any day past the end of the bank)
+// are still built from words.txt by build.js with the day's random numbers, so they never change.
+// Everyone gets the same puzzle. Progress and time are saved in this browser.
 (async () => {
   "use strict";
   const $ = id => document.getElementById(id);
@@ -12,8 +14,12 @@
   AceDaily.banner(document.querySelector(".mini"));
   let puzzle;
   try {
-    const text = await (await fetch("words.txt", { cache: "no-cache" })).text();
-    puzzle = AceMini.build(AceMini.parse(text, DAY), AceDay.rng(DAY, 41));
+    const bank = await (await fetch("puzzles.json", { cache: "no-cache" })).json();
+    puzzle = AceMini.pick(bank, DAY);
+    if (!puzzle) {
+      const text = await (await fetch("words.txt", { cache: "no-cache" })).text();
+      puzzle = AceMini.build(AceMini.parse(text, DAY), AceDay.rng(DAY, 41));
+    }
   } catch {
     AceDaily.failed($("play"), "Couldn't load today's puzzle. Check your connection and try again.");
     return;
@@ -49,9 +55,32 @@
   let started = 0;
   const elapsed = () => save.secs + (started ? Math.floor((Date.now() - started) / 1000) : 0);
   const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  function startClock() { if (!started && !save.done) started = Date.now(); }
+  function startClock() { if (!started && !save.done && !paused) started = Date.now(); }
   function stopClock() { if (started) { save.secs = elapsed(); started = 0; persist(); } }
-  document.addEventListener("visibilitychange", () => document.hidden ? stopClock() : null);
+
+  // Pause: the clock stops and the grid is covered (so you can't peek and think for free). Switching tabs or
+  // apps pauses too, once the clock is going; Resume (or any key) picks up where you were.
+  let paused = false;
+  function pause() {
+    if (paused || save.done || !$("grid")) return;
+    const running = !!started || save.secs > 0;
+    stopClock();
+    if (!running) return;                     // nothing typed yet: no clock to stop, nothing to hide
+    paused = true;
+    $("play").classList.add("paused");
+    $("pauseBtn")?.setAttribute("aria-pressed", "true");
+    document.activeElement?.blur?.();
+  }
+  function resume() {
+    if (!paused) return;
+    paused = false;
+    $("play").classList.remove("paused");
+    $("pauseBtn")?.setAttribute("aria-pressed", "false");
+    startClock();
+    focus();
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+  document.addEventListener("keydown", e => { if (paused && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); resume(); } });
   setInterval(() => { const t = $("time"); if (t) t.textContent = clock(elapsed()); }, 500);
 
   // ---- Drawing -------------------------------------------------------------------------------------
@@ -63,11 +92,13 @@
     $("play").innerHTML = `
       <div class="bar"><span class="muted">${puzzle.entries.length} words</span>
         <label class="auto" title="Wrong letters turn red as you type. Each one counts as a Check."><input type="checkbox" id="auto" ${save.auto ? "checked" : ""}> Auto-check</label>
+        <button type="button" class="pause" id="pauseBtn" aria-pressed="false" aria-label="Pause" title="Pause (the grid is hidden while the clock is stopped)">❚❚</button>
         <b id="time">${clock(elapsed())}</b></div>
       <div class="clue-row"><button type="button" class="nav" id="prevClue" aria-label="Previous clue">‹</button><div class="clue-now" id="clueNow" role="button" tabindex="-1" title="Tap to switch across / down"></div><button type="button" class="nav" id="nextClue" aria-label="Next clue">›</button></div>
       <div class="grid" id="grid" style="--n:${N}">${answer.map((row, r) => row.map((ch, c) => ch
         ? `<label class="sq" data-r="${r}" data-c="${c}">${nums[`${r},${c}`] ? `<small>${nums[`${r},${c}`]}</small>` : ""}<input autocomplete="off" autocapitalize="characters" spellcheck="false"${KEYPAD ? ' inputmode="none"' : ""} aria-label="Row ${r + 1}, column ${c + 1}"></label>`
-        : `<span class="sq block"></span>`).join("")).join("")}</div>
+        : `<span class="sq block"></span>`).join("")).join("")}<div class="cover" id="cover" role="button" tabindex="0"><b>Paused</b><span>Tap to carry on</span></div></div>
+      <p class="note muted" id="note" aria-live="polite"></p>
       <div class="actions"><button class="btn" type="button" id="check">Check</button><button class="btn" type="button" id="reveal">Reveal square</button><button class="btn" type="button" id="revealWord">Reveal word</button></div>
       ${KEYPAD ? `<div class="keypad" id="keypad">${["QWERTYUIOP", "ASDFGHJKL", "⇄ZXCVBNM⌫"].map(row => `<div>${[...row].map(k =>
         `<button type="button" data-k="${k}" class="${k === "⇄" || k === "⌫" ? "wide" : ""}" aria-label="${k === "⇄" ? "Switch across and down" : k === "⌫" ? "Delete" : k}">${k}</button>`).join("")}</div>`).join("")}</div>` : ""}
@@ -108,6 +139,8 @@
     $("check").onclick = check;
     $("reveal").onclick = reveal;
     $("revealWord").onclick = revealWord;
+    $("pauseBtn").onclick = () => paused ? resume() : pause();
+    $("cover").onclick = resume;
     $("prevClue").onclick = () => jump(-1);
     $("nextClue").onclick = () => jump(1);
     $("clueNow").onclick = () => { toggle(); focus(); };
@@ -148,6 +181,18 @@
     cur = { r: empty[0], c: empty[1], dir: n.dir };
     focus();
   }
+  // The next / previous clue that still has an empty square (Tab, and after you finish a word), like the
+  // newspaper apps. If every square is filled, it's just the next clue.
+  function jumpOpen(d, from = entryAt(cur.r, cur.c, cur.dir)) {
+    const list = puzzle.entries, i = Math.max(0, list.indexOf(from));
+    for (let k = 1; k <= list.length; k++) {
+      const n = list[(i + d * k + list.length * k) % list.length];
+      const empty = cellsOf(n).find(([r, c]) => !save.letters[r][c]);
+      if (empty) { cur = { r: empty[0], c: empty[1], dir: n.dir }; return focus(); }
+    }
+    jump(d);
+  }
+
   // Auto-check: wrong letters show at once. Each wrong letter it catches counts as one Check.
   function autoMark(k = null) {
     let caught = 0;
@@ -178,8 +223,10 @@
       sq.classList.toggle("wrong", wrong.has(k));
       sq.classList.toggle("given", save.revealed.includes(k));
     });
+    const cross = e && entryAt(cur.r, cur.c, e.dir === "a" ? "d" : "a");          // the word crossing this square
     $("play").querySelectorAll(".clues li").forEach(li => {
       li.classList.toggle("on", !!e && +li.dataset.num === e.num && li.dataset.dir === e.dir);
+      li.classList.toggle("cross", !!cross && +li.dataset.num === cross.num && li.dataset.dir === cross.dir);
       const en = puzzle.entries.find(x => x.num === +li.dataset.num && x.dir === li.dataset.dir);
       li.classList.toggle("full", cellsOf(en).every(([r, c]) => save.letters[r][c]));     // filled in (not necessarily right)
     });
@@ -215,7 +262,10 @@
     }
   }
 
+  let fullNoted = false;                      // said "something's not right" for this full grid already
+  const full = () => answer.every((row, r) => row.every((ch, c) => !ch || save.letters[r][c]));
   function type(ch) {
+    if (paused) return;
     startClock();
     const k = `${cur.r},${cur.c}`;
     const wasFull = new Set(puzzle.entries.filter(filled));
@@ -233,11 +283,27 @@
       const e = entryAt(cur.r, cur.c, cur.dir);
       if (e) {
         const cells = cellsOf(e), i = cells.findIndex(([r, c]) => r === cur.r && c === cur.c);
-        const next = cells.slice(i + 1).find(([r, c]) => !save.letters[r][c]) || cells[i + 1];
+        const next = cells.slice(i + 1).find(([r, c]) => !save.letters[r][c]);
         if (next) { cur.r = next[0]; cur.c = next[1]; }
+        else if (cells.some(([r, c]) => !save.letters[r][c])) {
+          // The word's last squares are filled but an earlier one isn't: go back to it.
+          const gap = cells.find(([r, c]) => !save.letters[r][c]); cur.r = gap[0]; cur.c = gap[1];
+        } else if (!wasFull.has(e) && !full()) {
+          // You just finished this word: on to the next clue that still has a gap.
+          if (solved()) return win();
+          return jumpOpen(1, e);
+        } else if (cells[i + 1]) { cur.r = cells[i + 1][0]; cur.c = cells[i + 1][1]; }   // fixing a letter: next square
       }
     }
     if (solved()) return win();
+    // Every square filled but it isn't right: say so once (without saying where; that's what Check is for).
+    if (full() && !fullNoted) {
+      fullNoted = true;
+      $("note").textContent = "Every square is filled, but something isn't right yet. Keep at it!";
+      $("grid").classList.remove("nope"); void $("grid").offsetWidth; $("grid").classList.add("nope");
+      FX.sound("buzz");
+      window.AceHost?.say("full-wrong");
+    } else if (!full() && fullNoted) { fullNoted = false; $("note").textContent = ""; }
     focus();
   }
 
@@ -257,6 +323,7 @@
       return focus();
     }
     if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(); return focus(); }
+    if (e.key === "Tab") { e.preventDefault(); return jumpOpen(e.shiftKey ? -1 : 1); }
     if (/^[a-z]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); type(e.key.toUpperCase()); }
   }
 

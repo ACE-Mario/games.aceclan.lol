@@ -3,6 +3,10 @@
 //
 //   AceMini.parse(text, day)         -> [{ word, clue }]   (lines after "@from N" only count from puzzle N on)
 //   AceMini.build(words, rng)        -> { size, cells, entries: [{ num, dir, row, col, word, clue }] }
+//                                       (the old freeform builder: only for puzzles before the bank starts)
+//   AceMini.fromRows(rows, clues)    -> the same shape, from a finished grid like ["##ACE", "#BUFF", ...]
+//   AceMini.fromBank(p)              -> fromRows(p.rows, p.clues) for one puzzle of puzzles.json
+//   AceMini.pick(bank, day)          -> that day's puzzle from puzzles.json, or null (then use build())
 (function (root) {
   "use strict";
   const SIZE = 5, TRIES = 400;
@@ -92,7 +96,32 @@
     return { size: SIZE, cells: best.letter, entries };
   }
 
-  const api = { parse, build, SIZE };
+  // A finished grid ("#" = black square) to numbered entries, the usual crossword way: squares are numbered
+  // in reading order where an Across or Down word starts. clues = { "1a": "...", "4d": "..." }.
+  function fromRows(rows, clues = {}) {
+    const n = rows.length, cells = rows.map(r => r.split("").map(ch => ch === "#" ? "" : ch));
+    const open = (r, c) => r >= 0 && c >= 0 && r < n && c < n && !!cells[r][c];
+    const entries = [];
+    let num = 0;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      if (!open(r, c)) continue;
+      const across = !open(r, c - 1) && open(r, c + 1), down = !open(r - 1, c) && open(r + 1, c);
+      if (!across && !down) continue;
+      num++;
+      for (const [dir, go] of [["a", across], ["d", down]]) {
+        if (!go) continue;
+        let word = "";
+        for (let k = 0; dir === "a" ? open(r, c + k) : open(r + k, c); k++) word += dir === "a" ? cells[r][c + k] : cells[r + k][c];
+        entries.push({ num, dir, row: r, col: c, word, clue: clues[`${num}${dir}`] || "" });
+      }
+    }
+    entries.sort((x, y) => (x.dir === y.dir ? 0 : x.dir === "a" ? -1 : 1) || x.num - y.num);
+    return { size: n, cells, entries };
+  }
+  const fromBank = p => fromRows(p.rows, p.clues);
+  const pick = (bank, day) => bank && bank.puzzles && bank.puzzles[day] ? fromBank(bank.puzzles[day]) : null;
+
+  const api = { parse, build, fromRows, fromBank, pick, SIZE };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.AceMini = api;
 })(this);

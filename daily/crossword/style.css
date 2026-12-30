@@ -176,3 +176,25 @@
 .end .answers li:nth-child(2) { animation-delay: .05s; } .end .answers li:nth-child(3) { animation-delay: .1s; } .end .answers li:nth-child(4) { animation-delay: .15s; }
 .end .answers li:nth-child(5) { animation-delay: .2s; } .end .answers li:nth-child(6) { animation-delay: .25s; } .end .answers li:nth-child(n+7) { animation-delay: .3s; }
 @media (prefers-reduced-motion: reduce) { .grid .sq.pop input, .grid .sq.settle, .end .grid.done .sq, .end .answers li { animation: none; } }
+
+/* ==== Dec 30 deep pass: pause, crossing clue, "something isn't right" note, fuller grids ==== */
+/* Pause button beside the clock, and the cover that hides the grid while paused. */
+.bar .pause { margin-left: 4px; width: 34px; height: 30px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: var(--surface-2, var(--bg2)); color: var(--text-2, var(--text)); font: 700 .7rem/1 var(--display); letter-spacing: -1px; cursor: pointer; }
+.bar .pause:hover { border-color: var(--line-strong, var(--accent)); }
+.bar .pause[aria-pressed="true"] { background: var(--dg, var(--accent)); color: #14141a; border-color: transparent; }
+.grid { position: relative; }
+.grid .cover { display: none; position: absolute; inset: 0; z-index: 3; border-radius: inherit; background: #0d0d12; color: var(--text); cursor: pointer;
+  flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
+.grid .cover b { font: 700 1.6rem/1 var(--display); letter-spacing: 3px; text-transform: uppercase; }
+.grid .cover span { font-size: .9rem; color: var(--muted); }
+.paused .grid .cover { display: flex; }
+.paused .clue-now, .paused .clues li span { filter: blur(5px); user-select: none; }   /* no reading clues while the clock is off */
+.paused .actions, .paused .keypad { opacity: .35; pointer-events: none; }
+/* The word that crosses your square: shown lightly in the clue list, like the newspaper apps. */
+.clues li.cross { background: color-mix(in srgb, var(--surface-2, var(--bg2)) 60%, transparent); box-shadow: inset 3px 0 0 color-mix(in srgb, var(--dg, var(--accent)) 40%, transparent); }
+/* "Every square is filled, but something isn't right": a short shake of the grid and a line under it. */
+.note { margin: -4px 0 0; min-height: 1.2em; text-align: center; font-size: .92rem; }
+.note:empty { display: none; }
+.grid.nope { animation: mini-nope .42s ease; }
+@keyframes mini-nope { 20% { translate: -6px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
+@media (prefers-reduced-motion: reduce) { .grid.nope { animation: none; } }

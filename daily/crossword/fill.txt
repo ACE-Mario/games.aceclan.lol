@@ -1,0 +1,1443 @@
+# ACE Mini everyday words: one per line,  WORD | clue
+# These are the "glue" that lets a puzzle be a real crossword (every letter crossed both ways). The
+# League/VALORANT words in words.txt always go in first; these fill the gaps around them. Give a word a
+# gaming clue when it honestly has one (SALT, GRASP, ROAM...), otherwise a plain, fair one.
+# Only used by tools/make.js when it builds new puzzles into puzzles.json, so editing this file never
+# changes a puzzle that's already made. Lines starting with # are ignored.
+
+# ---- 3 letters
+ACT  | Play a part on stage
+ADD  | Put two and two together
+AGE  | How old you are
+AGO  | In the past, as in "a while ___"
+AID  | Help out
+AIR  | What you breathe
+ALE  | Pub drink
+ALL  | Every last one
+ANT  | Tiny picnic pest
+ANY  | Even one
+APE  | Gorilla or chimp
+ARC  | Curved path, like a lobbed grenade
+ARE  | "You ___ here" on a map
+ARM  | Limb with an elbow
+ART  | Paintings and sculptures
+ASH  | What's left after a fire
+ASK  | Pose a question
+ATE  | Had dinner
+AWE  | Wonder and amazement
+AXE  | Lumberjack's tool
+BAD  | Not good
+BAG  | Something to carry your stuff in
+BAR  | Health ___, over your champion's head
+BAT  | Cricket club, or a flying mammal
+BED  | Where you sleep
+BEE  | Buzzing honey maker
+BET  | Have a wager
+BIG  | Large
+BIN  | Rubbish container
+BIT  | A small piece
+BOW  | Archer's weapon, like Ashe's or Varus's
+BOY  | Young man
+BUG  | Glitch the patch notes promise to fix
+BUS  | Big vehicle with a lot of seats
+BUY  | Pay for
+CAN  | Is able to
+CAP  | Hat with a peak, or a limit
+CAR  | Something you drive
+CAT  | Purring pet
+COD  | Fish in fish and chips
+COW  | Farm animal that moos
+CRY  | Shed tears
+CUB  | Young bear or lion
+CUP  | Mug for tea
+CUT  | Snip with scissors
+DAY  | Each ACE Mini lasts one
+DEN  | Cosy room, or an animal's lair
+DEW  | Morning water on the grass
+DIE  | One of a pair of dice
+DIG  | Use a shovel
+DOE  | Female deer
+DOG  | Barking pet
+DOT  | Tiny round mark
+DRY  | Not wet
+DUE  | Owed, or expected
+EAR  | You hear through it
+EAT  | Have a meal
+EEL  | Long, slippery fish
+EGG  | Hen's product
+EGO  | Sense of self (a big one can lose games)
+ELF  | Santa's helper
+ELM  | Tree with a shady canopy
+EMU  | Big Aussie bird that can't fly
+END  | The finish
+ERA  | A period of time, like a game's old meta
+EVE  | The night before
+EYE  | Shen is the ___ of Twilight
+FAN  | Supporter, or a cooling device
+FAR  | A long way off
+FEW  | Not many
+FIG  | Sweet fruit with lots of seeds
+FIN  | Shark's back part
+FIT  | In good shape
+FIX  | Repair
+FLY  | Buzzing pest, or travel by plane
+FOE  | Enemy
+FOG  | ___ of war: the dark parts of the map
+FOR  | In favour of
+FOX  | Sly animal (Ahri is a nine-tailed one)
+FUN  | Enjoyment
+FUR  | Animal's coat
+GAP  | Space between two things
+GAS  | Petrol, or something in the air
+GEL  | Hair product
+GEM  | Precious stone
+GET  | Receive
+GUM  | Something to chew
+GUN  | Vandal or Phantom, for example
+GYM  | Where you lift weights
+HAM  | Sandwich meat
+HAT  | Something worn on the head
+HAY  | Dried grass for horses
+HEN  | Female chicken
+HER  | Not him
+HEY  | Hi!
+HID  | Stayed in the bush, maybe
+HIM  | Not her
+HIP  | Joint where your leg meets your body
+HIS  | Belonging to him
+HIT  | Strike, or a big success
+HOT  | Very warm
+HOW  | In what way
+HUG  | Squeeze with your arms
+HUT  | Small, simple shelter
+ICE  | Frozen water
+ICY  | Slippery in winter
+ILL  | Sick
+INK  | Pen filler
+INN  | Small hotel
+ION  | Charged particle
+ITS  | Belonging to it
+IVY  | Climbing plant on old walls
+JAM  | Toast spread
+JAR  | Glass container with a lid
+JAW  | Lower part of the face
+JET  | Fast plane
+JOB  | Work you get paid for
+JOG  | Run slowly
+JOY  | Great happiness
+KID  | Child
+KIT  | Set of gear
+LAB  | Science room
+LAP  | Once around the track
+LAW  | A rule of the land
+LAY  | Put down
+LEG  | Limb with a knee
+LET  | Allow
+LID  | Top of a box
+LIE  | Something that isn't true
+LIP  | Part of the mouth
+LIT  | Set on fire, or slang for exciting
+LOG  | Piece of a tree trunk
+LOT  | A great deal
+LOW  | Not high
+MAD  | Angry
+MAN  | Adult male
+MAT  | Floor covering by the door
+MAX  | Upgrade a skill all the way
+MAY  | Month before June
+MEN  | Adult males
+MET  | Ran into
+MIX  | Stir together
+MOB  | Angry crowd
+MUD  | Wet dirt
+MUG  | Big cup
+NAP  | Short sleep
+NET  | Deadlock's Grav___
+NEW  | Just made
+NOD  | Say yes with your head
+NOR  | Neither's partner
+NOT  | In no way
+NOW  | At this moment
+NUT  | Acorn or almond
+OAK  | Tree that grows acorns
+OAR  | Rowing paddle
+OAT  | Porridge grain
+ODD  | Strange, or not even
+OFF  | Not on
+OIL  | Cooking liquid
+OLD  | Not new
+ONE  | Single
+OPT  | Choose, with "in" or "out"
+ORE  | Rock that's mined for metal
+OUR  | Belonging to us
+OUT  | Not in
+OWE  | Be in debt
+OWL  | Sova's ___ Drone
+OWN  | Have
+PAD  | Notebook, or a cushion
+PAL  | Mate
+PAN  | Frying ___
+PAR  | The usual score on a golf hole
+PAW  | A cat's foot
+PAY  | Hand over money
+PEA  | Small green vegetable
+PEN  | Something to write with
+PET  | Dog, cat or goldfish
+PIE  | Pastry with a filling
+PIG  | Farm animal that oinks
+PIN  | Map ___: drop one on a spot
+PIT  | Viper's ultimate: Viper's ___
+POD  | Pea's case
+POP  | Burst a balloon
+POT  | Cooking pan
+PRO  | Someone paid to play
+PUB  | Bar
+PUN  | Wordplay joke
+PUT  | Place
+RAG  | Cleaning cloth
+RAM  | Male sheep, or charge into
+RAN  | Sprinted
+RAP  | Rhyming music
+RAT  | Rodent
+RAW  | Uncooked
+RAY  | Beam of light
+RED  | Colour of a stop sign
+RIB  | Bone in the chest
+RID  | Get ___ of
+RIM  | Edge of a cup
+RIP  | Tear
+ROB  | Steal from
+ROD  | Fishing pole
+ROT  | Go bad
+ROW  | Line of seats, or use oars
+RUB  | Massage
+RUG  | Small carpet
+RUN  | Go faster than walking
+SAD  | Unhappy
+SAT  | Took a seat
+SAW  | Tool with teeth
+SAY  | Speak
+SEA  | Big body of salt water
+SEE  | Look
+SET  | Ready, ___, go!
+SEW  | Use a needle and thread
+SHE  | Not he
+SHY  | Timid
+SIN  | Wrongdoing
+SIP  | Small drink
+SIR  | Polite way to address a man
+SIT  | Take a seat
+SKI  | Glide down a snowy slope
+SKY  | It's up above
+SLY  | Sneaky
+SON  | Male child
+SOY  | ___ sauce
+SPA  | Place to relax
+SPY  | Secret agent
+SUM  | Total
+SUN  | Our star
+TAB  | Hold ___ to see the scoreboard
+TAG  | Price label, or a chasing game
+TAN  | Summer skin colour
+TAX  | Money paid to the government
+TEA  | Hot drink in a cup
+TEE  | Golf ball holder, or a T-shirt
+TEN  | Number of players in a League game
+THE  | Most common word in English
+TIE  | Draw, or something worn with a suit
+TIN  | Metal can
+TIP  | Advice, or the pointy end
+TOE  | One of ten on your feet
+TON  | A heavy weight
+TOO  | Also
+TOY  | Plaything
+TRY  | Have a go
+TUB  | Bath
+TUG  | Pull hard
+USE  | Make use of
+VAN  | Delivery vehicle
+VET  | Animal doctor
+WAR  | Big fight between countries
+WAX  | Candle stuff
+WAY  | Path
+WEB  | Spider's trap
+WET  | Not dry
+WHO  | Which person
+WHY  | For what reason
+WIN  | Victory
+WIT  | Cleverness with words
+YAK  | Hairy ox, or chat a lot
+YES  | Not no
+YET  | Up to now
+YOU  | Not me
+ZIP  | Close a jacket
+ZOO  | Place to see lions and tigers
+
+# ---- 4 letters
+ABLE | Capable
+ACHE | Dull pain
+ACID | Lemon juice has some
+ACNE | Teen skin trouble
+ACRE | Unit of farm land
+ACTS | Plays a part
+AGED | Got older
+AIDE | Assistant
+AJAR | Slightly open, like a door
+ALSO | As well
+ALTO | Singing voice above tenor
+AMEN | Word at the end of a prayer
+ANTE | Poker stake before the cards
+APEX | Highest point
+AREA | Space on a map
+ARMS | Weapons, or limbs
+ARMY | A lot of soldiers
+ATOM | Tiny bit of matter
+AUNT | Parent's sister
+AWAY | Not at home
+AXIS | Line something spins around
+BABY | Newborn
+BAKE | Cook in the oven
+BALL | Round thing you kick or throw
+BAND | Group of musicians
+BANK | Where money is kept
+BARE | Uncovered
+BARK | Dog's sound, or tree's skin
+BEAN | Coffee seed
+BEAR | Big furry animal (Volibear is one)
+BEAT | Win against
+BELL | It rings
+BELT | It holds your pants up
+BEND | Curve
+BEST | Top of the leaderboard
+BIKE | Two-wheeler
+BIRD | It has feathers and wings
+BITE | Chomp
+BLOW | Puff of air
+BOAT | It floats on water
+BODY | Aim for the head, not the ___
+BOLT | Sova's Recon or Shock ___
+BOMB | The spike, as some players call it
+BONE | Part of a skeleton
+BOOK | Something to read
+BOOM | Raze's ___ Bot
+BORE | Make someone yawn
+BOSS | The big enemy at the end
+BOTH | The two together
+BOWL | Dish for cereal
+BULL | Charging animal, or a bullseye
+BURN | Damage over time from fire
+BUSY | Lots to do
+CAGE | Cypher's Cyber ___
+CAKE | Birthday treat
+CALL | Ring on the phone, or a map shout
+CALM | Peaceful
+CARD | Twisted Fate throws them
+CARE | Look after
+CART | Shopping trolley
+CASE | Matter for a detective
+CASH | Money in notes and coins
+CAST | Throw a spell
+CAVE | Dark hole in a hill
+CELL | Jail room, or a phone
+CHAT | Talk, or where you type in a game
+CHEF | Head cook
+CHIP | Hot potato snack
+CITY | Big town
+CLAP | Applaud
+CLAW | Sharp nail on a paw
+CLAY | Pottery material
+CLUE | Every word here has one
+COAT | Jacket
+CODE | Program text
+COIN | Round piece of money
+COLD | Not hot
+COOK | Make dinner
+COOL | Chill
+COPE | Deal with a loss, in chat
+CORE | ___ items: the build a champion can't do without
+CORN | Yellow grain on a cob
+COST | Price
+CREW | Team of workers
+CROP | Farm harvest
+CROW | Black bird (Swain has a lot of them)
+CUBE | Six-sided shape
+CURE | Healing remedy
+CUTE | Adorable, like Yuumi
+DAMP | Slightly wet
+DARE | Challenge to do something risky
+DARK | Not light
+DATA | Facts and numbers
+DATE | Day on the calendar
+DAWN | Early morning
+DEAL | Agreement, or hand out cards
+DEAR | Start of a letter
+DEBT | Money owed
+DECK | Pack of cards
+DEED | Act
+DEEP | Not shallow
+DEER | Animal with antlers
+DESK | Table for work
+DIAL | Phone face
+DICE | You roll them
+DIET | What you eat
+DIRT | Soil
+DISH | Plate
+DOCK | Place to tie up a boat
+DOOR | You open it to go in
+DOSE | Measured amount of medicine
+DOVE | Peace bird
+DOWN | Not up
+DRAW | Sketch, or a tie
+DROP | Let fall, or a gun left for a teammate
+DRUM | Instrument you hit
+DUCK | Bird that quacks, or crouch quickly
+DUSK | Early evening
+DUST | Tiny dry bits
+DUTY | Something you must do
+EACH | Every one
+EARN | Get paid
+EASE | Make easier
+EAST | Where the sun rises
+EASY | Not hard
+ECHO | Sound that bounces back
+EDIT | Change a document
+ELSE | Other
+EPIC | Huge, like a tier of skin
+EVEN | Level, or not odd
+EVER | At any time
+EVIL | Very bad
+EXAM | Test at school
+EXIT | Way out
+FACE | Front of your head
+FACT | Something true
+FAIL | Not succeed
+FAIR | Just
+FAKE | Pretend to hit one site, then go to the other
+FALL | Trip over
+FAME | Being famous
+FANG | Snake's tooth
+FAST | Quick
+FEAT | Great achievement
+FEEL | Touch
+FEET | What you stand on
+FERN | Leafy plant in the shade
+FILE | Saved document
+FILM | Movie
+FIND | Discover
+FINE | Okay
+FIRE | Flame
+FIRM | Solid
+FISH | Swimmer with gills
+FIST | Closed hand
+FLAG | Banner
+FLAT | Level, or an apartment
+FLEE | Run away
+FLEX | Show off
+FLIP | Turn over
+FLOW | Move like water
+FOAM | Bubbles on top
+FOIL | Kitchen wrap
+FOLD | Give up a poker hand
+FOOD | Something to eat
+FOOT | It goes in a shoe
+FORK | Utensil with prongs
+FORM | Shape
+FORT | Castle
+FOUR | Number after three
+FREE | No cost
+FROG | Hopping green animal
+FROM | Out of
+FUEL | Petrol
+FUND | Save up for
+GAIN | Get more of
+GAME | What you play
+GATE | Door in a fence
+GAZE | Long look
+GEAR | Equipment
+GIFT | Present
+GIRL | Young woman
+GIVE | Hand over
+GLAD | Happy
+GLOW | Soft light
+GLUE | Sticky stuff
+GOAL | Target
+GOAT | Greatest of all time, in chat
+GONE | Not here any more
+GOOD | Not bad
+GRAB | Snatch (Blitzcrank's Rocket ___)
+GREY | Colour of ash
+GRIM | Gloomy
+GRIN | Big smile
+GRIP | Hold tight
+GROW | Get bigger
+GULF | Big bay
+HAIL | ___ of Blades, a keystone rune
+HAIR | It grows on your head
+HALL | ___ of Legends: League's honour for great pros
+HAND | Five fingers and a palm
+HANG | Dangle
+HARD | Not easy
+HARM | Hurt
+HATE | Opposite of love
+HAVE | Own
+HAWK | Bird of prey
+HEAR | Listen
+HEAT | Warmth
+HELM | Ship's wheel, or a helmet
+HELP | Assist
+HERB | Basil or thyme
+HERD | Group of cattle
+HERE | In this place
+HERO | Champion
+HIDE | Go in the bush
+HIGH | Up above
+HIKE | Long walk
+HILL | Small mountain
+HINT | Clue
+HIRE | Give someone a job
+HOLE | Gap
+HOME | Where you live
+HOOD | Part of a hoodie
+HOOK | Thresh's Death Sentence, in plain terms
+HOPE | Wish
+HORN | Rhino's spike
+HOSE | Garden water pipe
+HOST | The person who runs the show
+HOUR | Sixty minutes
+HUGE | Massive
+HUNT | Chase down
+HURT | In pain
+IDEA | Thought
+IDLE | Doing nothing
+INTO | Inside
+ISLE | Small island (Shadow ___s)
+JAIL | Prison
+JOIN | Become a member
+JOKE | Something funny
+JUMP | Leap
+JURY | Twelve people in court
+JUST | Only
+KEEN | Eager
+KEEP | Hold on to
+KICK | Boot from the lobby
+KIND | Nice
+KING | Chess piece to protect
+KISS | Smooch
+KNEE | Joint in the leg
+KNEW | Was aware
+KNOT | Tied rope
+KNOW | Be aware
+LACE | Shoe tie
+LACK | Be without
+LADY | Woman
+LAKE | Body of fresh water
+LAMB | Young sheep (one of Kindred's two)
+LAMP | Light on a desk
+LAND | Ground
+LATE | Not on time
+LEAD | Be in front
+LEAF | Part of a tree
+LEAN | Tilt
+LEAP | Jump
+LEFT | Not right
+LEND | Let someone borrow
+LESS | Not as much
+LIFE | Being alive
+LIFT | Raise
+LIKE | Enjoy
+LIME | Green citrus fruit
+LIMP | Walk with a sore leg
+LINE | Row
+LINK | Connection
+LION | King of the jungle
+LIST | Items in order
+LIVE | Be alive, or on air
+LOAD | Fill up
+LOAN | Borrowed money
+LOCK | ___ in your agent
+LONE | Only
+LONG | Not short
+LOOK | See
+LOOP | Circle around
+LORD | Ruler
+LOSE | Not win
+LOSS | A defeat
+LOST | Not found
+LOUD | Noisy
+LOVE | Strong liking
+LUCK | Fortune
+LUNG | Breathing organ
+MADE | Built
+MAIL | Letters and parcels
+MAKE | Build
+MALL | Shopping centre
+MANY | Lots
+MARK | ARAM summoner spell that throws a snowball
+MASK | Face cover
+MATE | Friend
+MEAL | Lunch or dinner
+MEAN | Unkind
+MEAT | Steak or chicken
+MEET | Get together
+MELT | Turn to liquid
+MENU | Options list
+MESS | Untidy state
+MILD | Gentle
+MILE | Long distance
+MILK | White drink
+MIND | Brain
+MINE | Belongs to me, or a trap in the ground
+MINT | Fresh herb
+MISS | Not hit
+MIST | Light fog
+MODE | ARAM or Arena, for example
+MOOD | Feeling
+MOON | It shines at night
+MORE | Extra
+MOSH | Gekko's ___ Pit
+MOST | Greatest amount
+MOVE | Step
+MUCH | A lot
+MULE | Donkey-horse cross
+MUSE | Ponder
+MUST | Have to
+MYTH | Old story
+NAIL | Hit it with a hammer
+NAME | What you're called
+NAVY | Dark blue
+NEAR | Close
+NEAT | Tidy
+NECK | Between head and shoulders
+NEED | Must have
+NEST | Bird's home
+NEWS | What's happening
+NEXT | Following
+NICE | Kind
+NINE | Number of tails on Ahri's fox form
+NODE | Point where lines meet
+NONE | Not any
+NOON | Midday
+NOSE | Part of your face
+NOTE | Short message
+OATH | Promise
+OBEY | Follow orders
+ODDS | Chances
+OKAY | All right
+OMEN | Sign of things to come
+ONCE | One time
+ONLY | Just
+ONTO | On top of
+OPEN | Not closed
+ORAL | Spoken
+OVAL | Egg shape
+OVEN | You bake in it
+OVER | Done, or above
+PACE | Speed
+PACK | Bag, or a group of wolves
+PAGE | Book side
+PAID | Settled up
+PAIN | Hurt
+PAIR | Two
+PALE | Light-coloured
+PALM | Hand's inside, or a tree
+PARK | Green space
+PART | Piece
+PASS | Go by
+PAST | Earlier times
+PATH | Track
+PEAK | Your highest rank ever
+PEAR | Fruit shaped like a light bulb
+PEEL | Banana skin
+PEER | Look closely
+PILE | Heap
+PILL | Tablet
+PINE | Evergreen tree
+PIPE | Tube
+PLAN | Strategy
+PLAY | Have fun, or a move
+PLEA | Request
+PLOT | Story
+PLUG | Power ___
+PLUS | Extra
+POEM | Rhyming lines
+POET | Writer of verse
+POLE | Long stick
+POLL | Vote
+POND | Small lake
+POOL | ___ Party: summer skin line
+POOR | Not rich
+PORT | Harbour (Bilgewater is a big one)
+POSE | Strike one for a photo
+POST | Share online
+POUR | Tip out liquid
+PRAY | Ask a god
+PREY | Hunted animal
+PULL | Get the camp's attention, or tug
+PUMP | Shotgun type
+PURE | Clean
+RACE | Contest of speed
+RAGE | Anger
+RAID | Sudden attack
+RAIN | Water from clouds
+RARE | Not common
+RATE | Speed
+READ | Look at words, or predict a play
+REAL | True
+REAR | Back
+REED | Tall grass by a river
+REEF | Coral ridge in the sea
+RELY | Depend
+RENT | Pay to live there
+REST | Relax
+RICE | Grain in a bowl
+RICH | Wealthy
+RIDE | Travel on
+RING | Circle, or a phone sound
+RISE | Go up
+RISK | Danger
+ROAD | Street
+ROAR | Lion's sound
+ROCK | Stone (Malphite is one)
+RODE | Travelled on a horse
+ROLL | Throw the dice
+ROOF | Top of a house
+ROOM | Space in a house
+ROPE | Thick cord
+ROSE | Red flower
+RUDE | Not polite
+RUIN | Wreck
+RULE | Law
+RUSH | Everyone runs at one site fast
+SAFE | Out of danger
+SAID | Spoke
+SAIL | Boat's cloth
+SALE | Discount event
+SALT | How you feel after a close loss
+SAME | Alike
+SAND | Beach stuff
+SEAL | Ocean animal, or close
+SEAT | Chair
+SEED | Planted thing
+SEEK | Look for
+SEEN | Spotted
+SELF | Yourself
+SELL | Trade for money
+SEND | Mail
+SHED | Garden hut
+SHIP | Big boat
+SHOE | Footwear
+SHOT | A bullet fired
+SHOW | Display
+SHUT | Close
+SICK | Ill, or slang for amazing
+SIDE | Attackers or defenders
+SIGN | Notice
+SILK | Smooth fabric
+SING | Use your voice for a song
+SINK | Kitchen basin
+SIZE | How big
+SLAM | Shut hard
+SLAP | Hit with an open hand
+SLED | Snow toboggan
+SLID | Moved smoothly
+SLIM | Thin
+SLIP | Slide by accident
+SNAP | Quick photo
+SNOW | White winter fall
+SOAK | Get wet
+SOAP | Washing bar
+SOCK | Foot cover
+SODA | Fizzy drink
+SOFA | Couch
+SOFT | Not hard
+SOIL | Earth
+SOLD | Gone for a price
+SOME | A few
+SONG | Tune
+SOON | Shortly
+SORE | Aching
+SORT | Arrange
+SOUP | Broth in a bowl
+SOUR | Like lemons
+SPIN | Twirl
+SPOT | Place
+STAR | Night sky light
+STAY | Remain
+STEM | Flower's stalk
+STEP | Pace
+STIR | Mix
+STOP | Halt
+SUCH | So
+SUIT | Formal outfit
+SURE | Certain
+SWAP | Trade lanes or champions with a teammate
+SWIM | Move through water
+TAIL | Back end
+TAKE | Grab
+TALE | Story
+TALK | Speak
+TALL | High
+TAME | Not wild
+TAPE | Sticky strip
+TASK | Job
+TEAM | Five players on one side
+TELL | Say
+TEND | Look after
+TENT | Camping shelter
+TERM | Word, or a school period
+TEST | Exam
+TEXT | Words on a screen
+THAN | Compared to
+THAT | Not this
+THEM | Those people
+THEN | After that
+THEY | Those people
+THIN | Not thick
+THIS | Not that
+TIDE | Harbor's High ___
+TIDY | Neat
+TIME | Clock reading
+TINY | Very small
+TIRE | Get worn out
+TOAD | Warty frog
+TOLD | Said
+TOLL | Road fee
+TONE | Sound quality
+TOOK | Grabbed
+TOOL | Hammer or wrench
+TOUR | Trip
+TOWN | Small city
+TREE | Tall plant with a trunk
+TRIM | Cut a little
+TRIO | Three people
+TRIP | Fall over, or a holiday
+TRUE | Real
+TUBE | Pipe
+TUNE | Song
+TURN | Your go
+TWIN | One of two born together
+TYPE | Write on a keyboard
+UNDO | Reverse
+UNIT | One thing
+UPON | On
+URGE | Strong wish
+USED | Not new
+USER | Account holder
+VASE | Flower holder
+VAST | Huge
+VERB | Action word
+VERY | Really
+VIEW | Sight
+VOTE | Choose in a poll
+WAGE | Pay
+WAIT | Hold on
+WAKE | Stop sleeping
+WALK | Go on foot
+WANT | Wish for
+WARM | Not cold
+WARN | Tell of danger
+WASH | Clean
+WEAK | Not strong
+WEAR | Have on
+WEED | Unwanted plant
+WEEK | Seven days
+WELL | Healthy, or a water hole
+WENT | Left
+WERE | Used to be
+WEST | Where the sun sets
+WHAT | Which thing
+WHEN | At what time
+WHIP | Lash with a cord
+WIFE | Married woman
+WILD | Untamed
+WILL | Want, or a last testament
+WIND | Moving air (Yasuo and Janna use it)
+WING | Bird's arm
+WINK | Close one eye
+WIPE | Everyone on your team dies
+WIRE | Metal cord
+WISE | Smart
+WITH | Alongside
+WOLF | Kindred's other half
+WOOD | Tree material
+WOOL | Sheep's coat
+WORD | Every answer here is one
+WORK | Job
+WORM | Wiggly garden creature
+WRAP | Cover up
+YARD | Garden
+YARN | Wool thread
+YAWN | Sleepy mouth open
+YEAR | Twelve months
+YELL | Shout
+YOGA | Stretching class
+YOUR | Belonging to you
+ZONE | Area
+ZOOM | Scope in
+
+# ---- 5 letters
+ABOUT | Roughly
+ABOVE | Overhead
+ACORN | Oak tree's nut
+ACTOR | Film star
+ACUTE | Sharp, like an angle under 90 degrees
+ADAPT | Change to fit in
+ADMIT | Confess
+ADOPT | Take in as your own
+ADORE | Love
+ADULT | Grown-up
+AFTER | Later than
+AGAIN | One more time
+AGREE | Say yes to
+AHEAD | In front, like a gold lead
+AISLE | Path between seats
+ALARM | Wake-up sound
+ALERT | Warning
+ALIKE | The same
+ALIVE | Not dead
+ALLOW | Let
+ALONE | By yourself
+ALONG | Beside
+ALTER | Change
+AMONG | In the middle of
+ANGEL | Winged being (Kayle is one)
+ANGER | Rage
+ANGLE | Hold an ___: watch one spot and wait
+ANGRY | Mad
+ANKLE | Joint above the foot
+APART | Separated
+APPLE | Red or green fruit
+APRON | Kitchen cover-up
+ARENA | League's 2v2v2v2 mode
+ARGUE | Fight with words
+ARISE | Get up
+ARMED | Carrying weapons
+AROSE | Got up
+ARROW | Ashe fires one across the map
+ASIDE | To one side
+ASSET | Something valuable
+AVOID | Stay away from
+AWAKE | Not asleep
+AWARE | In the know
+AWFUL | Terrible
+BACON | Breakfast meat
+BADGE | Award pin
+BAKER | Bread maker
+BASIC | Simple
+BEACH | Sandy shore
+BEAST | Monster
+BEGIN | Start
+BEING | Creature
+BELOW | Under
+BENCH | Long seat
+BERRY | Small juicy fruit
+BIRTH | Being born
+BLACK | Darkest colour
+BLADE | Sword's edge (Talon has a lot of them)
+BLAME | Say it's someone's fault, like in post-game chat
+BLANK | Empty
+BLAST | Raze's ___ Pack sends her flying
+BLEND | Mix
+BLOCK | Stop a hit
+BLOOD | First ___: the game's first kill
+BLOOM | Flower
+BOARD | Game ___, or get on a plane
+BONUS | Round after a pistol win, played with the leftover guns
+BOOST | Pay someone to rank you up (not allowed)
+BRAIN | Thinker in your head
+BRAVE | Fearless
+BREAD | Loaf
+BREAK | Snap
+BRICK | Building block
+BRIDE | Woman at a wedding
+BRING | Carry over
+BROOM | Sweeping brush
+BROWN | Colour of chocolate
+BRUSH | Another word for the bush on the Rift
+BUILD | Your items, in order
+BUNCH | Group
+CABIN | Small wooden house
+CABLE | Thick wire
+CAMEL | Desert animal with a hump
+CANDY | Sweets
+CANOE | Paddle boat
+CARGO | Freight
+CATCH | Grab out of the air
+CAUSE | Reason
+CHAIN | Linked rings
+CHAIR | Seat
+CHALK | Board writing stick
+CHAOS | Total mess, like a five-person teamfight
+CHASE | Run after
+CHEAP | Low cost
+CHEAT | Break the rules
+CHECK | Look over
+CHEER | Shout for joy
+CHESS | Game with kings and queens
+CHIEF | Leader
+CHILD | Kid
+CHILL | Relax
+CLAIM | Say it's yours
+CLEAN | Not dirty
+CLEAR | See-through
+CLIMB | Go up the ranked ladder
+CLOCK | Timer
+CLOSE | Shut
+CLOUD | Fluffy thing in the sky
+CLOWN | Circus joker
+COACH | Trainer
+COAST | Shoreline
+CORAL | Reef stuff
+COUCH | Sofa
+COUNT | Add up
+COURT | Where a case is judged
+COVER | Something to hide behind
+CRACK | Split line
+CRAFT | Skill
+CRANE | Tall lifting machine
+CRASH | Smash
+CRAZY | Wild
+CREAM | Dairy topping
+CRISP | Crunchy
+CROSS | Go over
+CROWD | Big group
+CROWN | King's hat
+CRUSH | Squash
+CRUST | Pie's outside
+CYCLE | Ride a bike, or a full loop
+DAILY | Every day, like this puzzle
+DANCE | Move to music
+DEALT | Handed out cards
+DEBUT | First showing
+DECAY | What high-rank LP does if you stop playing
+DELAY | Hold up
+DEPTH | How deep
+DIARY | Journal
+DIRTY | Not clean
+DITCH | Trench, or leave behind
+DOUBT | Not be sure
+DOZEN | Twelve
+DRAIN | Plughole
+DREAM | What you see in your sleep
+DRESS | Outfit
+DRIFT | Float along
+DRILL | Practice routine
+DRINK | Sip
+DRIVE | Steer a car
+DRONE | Flying camera (Sova has an owl one)
+EAGER | Keen
+EAGLE | Big bird of prey (Quinn's Valor is one)
+EARLY | Before time
+EARTH | Our planet
+EATEN | Consumed
+EIGHT | Number after seven
+ELBOW | Arm's joint
+EMPTY | Nothing inside
+ENEMY | The other team
+ENJOY | Like
+ENTER | Go in
+EQUAL | The same
+ERROR | Mistake
+EVENT | Happening
+EVERY | Each
+EXACT | Precise
+EXIST | Be
+EXTRA | More than needed
+FAINT | Pass out
+FAITH | Belief
+FALSE | Not true
+FANCY | Posh
+FAULT | Blame
+FEAST | Big meal
+FENCE | Garden barrier
+FERRY | Boat that carries people across
+FETCH | Go and get
+FEVER | High temperature
+FIELD | Grassy area
+FIFTH | After fourth
+FIGHT | Teamfight, for one
+FINAL | Last
+FIRST | Number one
+FLAME | Insult your team in chat
+FLASH | Summoner spell that blinks you a short way
+FLEET | Group of ships
+FLICK | Snap your aim onto a target
+FLOAT | Stay on water
+FLOOD | Overflow
+FLOOR | Ground in a room
+FLOUR | Baking powder from wheat
+FLUTE | Wind instrument
+FOCUS | Pay attention
+FORGE | Ornn's workshop
+FORTH | Forward
+FOUND | Discovered
+FRAME | Picture border
+FRESH | New
+FRIES | Hot chips
+FRONT | The forward part
+FROST | Icy coating (Ashe is the ___ Archer)
+FRUIT | Apple or banana
+FUNNY | Makes you laugh
+GHOST | VALORANT sidearm, or a summoner spell
+GIANT | Huge
+GLASS | Window material
+GLOBE | Map of the world as a ball
+GLORY | Honour and fame
+GLOVE | Hand cover
+GOOSE | Honking bird
+GRACE | Elegance
+GRADE | School mark
+GRAIN | Wheat or rice
+GRAND | Big and impressive
+GRAPE | Wine fruit
+GRAPH | Chart
+GRASP | ___ of the Undying, a rune for tanks
+GRASS | Lawn
+GREAT | Fantastic
+GREEN | Colour of grass
+GREET | Say hello
+GRIND | Play game after game to climb
+GROUP | Bunch
+GUARD | Protect
+GUESS | Take a stab at it
+GUEST | Visitor
+GUIDE | Show the way
+HABIT | Routine
+HAPPY | Glad
+HARSH | Severe
+HEART | It beats in your chest
+HEAVY | Weighs a lot
+HEDGE | Garden bush wall
+HELLO | Greeting
+HONEY | Bee product
+HORSE | Animal you ride (Hecarim is half one)
+HOTEL | Place to stay
+HOUSE | Home
+HUMAN | Person
+IDEAL | Perfect
+IMAGE | Picture
+INDEX | Book's list at the back
+INNER | Inside
+INPUT | Keys and clicks
+ISSUE | Problem
+IVORY | Elephant tusk material
+JELLY | Wobbly dessert
+JEWEL | Gem
+JOINT | Knee or elbow
+JUICE | Orange drink
+KNEEL | Get down on one knee
+KNOCK | Rap on the door
+KNOWN | Famous
+LABEL | Tag
+LARGE | Big
+LASER | Beam of light (Viktor and Lux fire them)
+LATER | After
+LAUGH | Haha
+LAYER | Level
+LEARN | Study
+LEAST | Smallest amount
+LEAVE | Go
+LEMON | Sour fruit
+LIGHT | Not dark
+LIMIT | Cap
+LINEN | Bed sheets fabric
+LIVER | Organ in your belly
+LOCAL | Nearby
+LODGE | Cabin
+LOGIC | Reasoning
+LOOSE | Not tight
+LOYAL | Faithful
+LUCKY | Fortunate
+LUNCH | Midday meal
+MAGIC | Spells
+MAJOR | Big
+MAKER | Creator
+MANGO | Tropical fruit
+MAPLE | Tree with syrup
+MARCH | Walk in step, like a minion wave
+MATCH | One game
+MAYOR | Town leader
+MEDAL | Award
+MEDIA | News outlets
+MERCY | Kindness
+MERRY | Cheerful
+METAL | Iron or steel
+METER | Gauge
+MINOR | Small
+MODEL | Example
+MONEY | Gold in League, credits in VALORANT
+MONTH | About four weeks
+MORAL | Lesson of a story
+MOTOR | Engine
+MOUNT | Climb
+MOUSE | Computer clicker
+MOUTH | You eat with it
+MOVIE | Film
+MUSIC | Songs
+NERVE | Courage
+NEVER | Not ever
+NIGHT | After dark
+NOBLE | Of high rank
+NOISE | Sound
+NORTH | Up on a map
+NOVEL | Long book
+NURSE | Hospital carer
+OCEAN | The sea
+OFFER | Put forward
+OFTEN | A lot
+OLIVE | Small green fruit
+ONION | Makes you cry when you cut it
+OPERA | Singing on stage
+ORBIT | Circle a planet
+ORDER | Sequence
+OTHER | Different
+OUGHT | Should
+OUTER | Outside
+OWNER | Holder
+PAINT | Colour on a wall
+PANEL | Board of experts
+PANIC | Freak out
+PAPER | Sheet to write on
+PARTY | Friends queuing together
+PASTA | Spaghetti
+PAUSE | Stop for a bit
+PEACE | No war
+PEACH | Fuzzy fruit
+PENNY | Small coin
+PHASE | Stage
+PHONE | Mobile
+PHOTO | Picture
+PIANO | Keys instrument
+PIECE | Part
+PILOT | Corki's job, up in his little copter
+PITCH | Throw, or a sales talk
+PIZZA | Cheesy pie
+PLACE | Spot
+PLAIN | Simple
+PLANE | Aircraft
+PLAZA | Town square
+POINT | Score, or aim
+POLAR | Like the North Pole
+POUND | Hit hard
+POWER | Strength
+PRESS | Push
+PRICE | Cost
+PRIDE | Self-respect
+PRIME | Best
+PRINT | Put on paper
+PRIZE | Reward
+PROMO | Old League series you had to win to rank up
+PROOF | Evidence
+PROUD | Pleased with yourself
+PULSE | Heartbeat
+PUNCH | Hit with a fist
+PUPPY | Young dog
+QUEEN | Chess piece that moves any way
+QUICK | Fast
+QUIET | Silent
+QUITE | Fairly
+QUOTE | Repeat someone's words
+RADAR | Tracking screen
+RADIO | Device for music and the news
+RAISE | Lift
+RALLY | Come back together
+RANCH | Big farm
+RAPID | Fast
+RATIO | Comparison of numbers
+RAVEN | Black bird, like Swain's Beatrice
+REACH | Range
+REACT | Respond
+READY | Prepared
+REALM | Kingdom
+REBEL | Fighter against rulers (Xayah is the Rebel)
+REIGN | Rule
+RELAX | Chill
+REPLY | Answer
+RESET | Start over
+RIDER | Person on a horse
+RIDGE | Hilltop
+RIGHT | Correct
+RISKY | Dangerous
+RIVAL | Opponent
+RIVER | The water that splits Summoner's Rift
+ROAST | Cook in the oven, or make fun of
+ROBOT | Machine (Blitzcrank is one)
+ROCKY | Full of stones
+ROUTE | Path
+ROYAL | Of a king
+RULER | Measuring stick, or a king
+SALAD | Leafy dish
+SAUCE | Ketchup or gravy
+SCALE | Weighing tool
+SCARE | Frighten
+SCARF | Neck warmer
+SCARY | Frightening
+SCENE | Part of a play
+SCORE | Hold Tab to see it
+SCOUT | Teemo's title: the Swift ___
+SCRAP | Leftover bit
+SENSE | Meaning
+SERVE | Wait on
+SEVEN | Number after six
+SHADE | Shadow
+SHAKE | Tremble
+SHAPE | Form
+SHARD | Small stat bonus picked with your runes
+SHARE | Split
+SHARK | Big sea predator (Fizz rides one)
+SHARP | Pointy
+SHEEP | Fluffy farm animal
+SHELF | Bookcase plank
+SHELL | Turtle's home
+SHIFT | Move
+SHINE | Glow
+SHIRT | Top
+SHORE | Beach
+SHORT | Not long
+SHOUT | Yell
+SIGHT | Vision
+SIREN | Alarm noise
+SKILL | Ability
+SLATE | Grey rock
+SLEEP | Rest at night
+SLICE | Cut a piece
+SLIDE | Glide
+SLOPE | Hillside
+SMALL | Little
+SMART | Clever
+SMELL | Sniff
+SMILE | Grin
+SNACK | Small bite to eat
+SNAKE | Slithering reptile (Cassiopeia is half one)
+SOLAR | Of the sun
+SOLID | Firm
+SOLVE | Work out
+SOUND | Noise
+SOUTH | Down on a map
+SPACE | Room
+SPARE | Extra
+SPEAK | Talk
+SPEAR | Pantheon's weapon
+SPEED | How fast
+SPELL | Something a mage casts
+SPEND | Pay out
+SPICE | Pepper or cinnamon
+SPINE | Backbone
+SPOON | Cereal eater's tool
+SPORT | Game
+SQUAD | Your team
+STAFF | Mage's stick, or workers
+STAGE | Platform
+STAIR | Step
+STAKE | Bet
+STALL | Delay for time
+STAND | Get up
+START | Begin
+STATE | Condition
+STEAK | Beef cut
+STEAM | Hot water vapour
+STEEL | Strong metal
+STEEP | Sharp slope
+STICK | Branch
+STILL | Not moving
+STING | Bee's jab
+STONE | Rock
+STOOL | Seat with no back
+STORE | Shop
+STORM | Thunder and lightning
+STORY | Tale
+STOVE | Cooker
+STRAW | Drinking tube
+STRIP | Long narrow piece
+STUDY | Learn
+STUFF | Things
+STYLE | Look
+SUGAR | Sweet stuff
+SUNNY | Bright
+SUPER | ___ minion: what an inhib kill sends
+SWAMP | Marsh
+SWEAT | Perspire
+SWEEP | Clear out, like an Oracle Lens
+SWEET | Sugary
+SWIFT | Fast
+SWING | Move back and forth
+SWORD | Blade like Yasuo's
+TABLE | Furniture with legs
+TASTE | Flavour
+TEACH | Instruct
+TEETH | Biters
+THEME | Topic
+THERE | That place
+THICK | Not thin
+THIEF | Robber
+THING | Object
+THINK | Use your brain
+THORN | Rose's prickle (Zyra's are deadly)
+THREE | Number after two
+THROW | Toss
+THUMB | Short finger
+TIGER | Striped big cat
+TIGHT | Not loose
+TIMER | Clock that counts down
+TIRED | Sleepy
+TITLE | Name of a book, or a champion's nickname
+TOAST | Grilled bread
+TODAY | This day
+TOKEN | Small piece used in a game
+TORCH | Flaming light
+TOTAL | Sum
+TOUCH | Feel
+TOUGH | Hard
+TOWEL | Drying cloth
+TRACK | Racing circuit
+TRAIL | Path through the woods
+TRAIN | Practise, or a railway car
+TREAT | Reward
+TREND | Fashion
+TRIAL | Test
+TRIBE | Group of families
+TRICK | Fool
+TRUCK | Big lorry
+TRULY | Really
+TRUST | Believe in
+TRUTH | Fact
+TWICE | Two times
+TWIST | Turn
+UNCLE | Parent's brother
+UNDER | Below
+UNION | Joining
+UNITE | Join together
+UNTIL | Up to
+UPPER | Higher
+UPSET | Unhappy
+USUAL | Normal
+VALUE | Worth
+VAULT | Safe room
+VIDEO | Clip
+VISIT | Drop by
+VITAL | Very important
+VIVID | Bright
+VOICE | Your speaking sound
+WAGON | Cart
+WASTE | Throw away
+WATCH | Look at
+WATER | What a fish swims in
+WEIRD | Strange
+WHALE | Biggest sea animal
+WHEAT | Bread grain
+WHEEL | Round part of a car
+WHILE | During
+WHITE | Colour of snow
+WHOLE | Entire
+WOMAN | Adult female
+WORLD | Earth
+WORRY | Fret
+WORTH | Value
+WOUND | Injury
+WRITE | Put pen to paper
+WRONG | Not right
+YACHT | Fancy boat
+YIELD | Give way
+YOUNG | Not old
+YOUTH | Being young
+ZEBRA | Striped horse

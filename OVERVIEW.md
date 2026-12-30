@@ -89,7 +89,13 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   - Yesterday's answers box (`yesterdayAnswers`): loads `acedle.js` again in Jerry's reveal mode for day - 1 (Who's the ACE? left out: RIOT API doesn't keep old picks)
   - Colour-blind colours (👁️ Colours button, localStorage `acedle-colourblind`, `html.acedle-cb`): orange/blue in tiles, clues, strip, leaderboard dots and the copied result. Picture stages show locked hint slots ("after N more misses")
   - Test: `node server/playtest/daily_browsers.js acedle` (stand-in data in `daily_mocks.js`, incl. per-stage board rows)
-- `crossword/`: ACE Mini, daily 5x5 League/VALORANT crossword (`build.js` makes grids from `words.txt`)
+- `crossword/`: ACE Mini, daily 5x5 League/VALORANT crossword. From puzzle #47 each day is a real, fully crossed
+  mini (every square in an Across and a Down word) read from `puzzles.json` (one line per puzzle, rows + clues);
+  `tools/make.js --add N` makes more (seeded by puzzle number, theme words from `words.txt` first, everyday glue
+  words + clues from `fill.txt`; never rebuild, only `--add`), `tools/fill.js` = the grid filler + layouts,
+  `tools/check.js` = bank check (quick test set). Days before the bank (or past its end) still use the old
+  freeform `build.js` builder from `words.txt`. Page: pause (covers grid; tab switch pauses), Tab / auto-hop to the
+  next unfinished clue, crossing clue marked, "grid full but not right" note (host line `full-wrong`)
 - `mappin/`: ACE Map Pin, find callouts/landmarks on minimaps. Two daily runs (VALORANT, League; 5 pins each, RIOT API scores them) plus a Practice tab (any map, endless, spaced repetition of missed callouts in localStorage `mappin-learn`, never on the daily/stats/leaderboard). Reveal shows score rings, the answer's name and the callout you actually pinned (labels never spoil a later round today); results maps open big with every callout labelled (`AceDaily.dialog`); Stats lists your average per map. Pin can be dragged (touch long-press shows a magnifier) or moved with arrow keys
 - `squads/`: ACE Squads, sort 16 tiles into 4 hidden groups (`puzzles.txt` hand-made puzzles by number, #41 to #76, `name | tiles | why` where the why shows on the found bar; `check.js` checks it; other days built from game data, and from #77 (`NEW_FROM`) also VALORANT ability kits, keystone runes, summoner spells with 3+ difficulty tiers). Player tools: colour marks (Mark button, right-click, keys 1-4), drag a tile onto another to swap, Group marked; last squad locks in by itself; badges (Reverse rainbow, Hardest first, Perfect, Close call) worked out from saved solve order. New daily content (Squads, Mini words `@from 41`, ACEdle `EMOJI_FROM`, Map Pin `riftPlaces()`) starts at a future puzzle number so old puzzles never change
 - `voices/`: Sound Check, guess the champion from a voice line (no board). Three sets: Endless (streaks), Today's 10

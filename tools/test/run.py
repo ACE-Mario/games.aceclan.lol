@@ -85,6 +85,7 @@ TESTS = [
     Test("voice-booth", {"quick"}, py("server/playtest/voicebooth_check.py"),
          "Voice Booth server: AI lines (ElevenLabs faked), loudness, changed-line flags, versions, Make all, Stop"),
     Test("squads-puzzles", {"quick"}, node("daily/squads/check.js"), "Squads hand-made puzzles: 4x4, no repeats"),
+    Test("mini-puzzles", {"quick"}, node("daily/crossword/tools/check.js"), "ACE Mini puzzles: real crosswords, every square crossed, clued"),
     Test("spin-puzzles", {"quick"}, py("gameshows/spin/tools/check.py"), "Spin & Solve phrases fit the board"),
     Test("aussie-questions", {"quick"}, node("gameshows/aussie/check.js"),
          "Australian Citizenship Test bank: 4 different choices, booklet line, right answer not a giveaway"),

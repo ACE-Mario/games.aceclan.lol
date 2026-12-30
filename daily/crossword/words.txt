@@ -324,3 +324,102 @@ TAUNT | Crowd control that makes enemies attack you
 FEAR  | Crowd control that makes you run away
 CHARM | Ahri's E: enemies walk towards her
 BLIND | Teemo's Q: your attacks miss
+
+# ---- More words (Dec 30), for the new fully crossed grids in puzzles.json (puzzle #47 on).
+@from 47
+XIN   | ___ Zhao, the Seneschal of Demacia
+ZHAO  | Xin ___, Demacia's spear-spinning champion
+TAHM  | ___ Kench, who swallows his own allies to save them
+CHO   | ___'Gath, the Terror of the Void
+KHA   | ___'Zix, the Voidreaver
+REK   | ___'Sai, the Void Burrower
+BILGE | ___water, Pyke and Gangplank's port city
+CAIT  | Caitlyn, to her mains
+NAUT  | Nautilus, for short
+MORG  | Morgana, for short
+VOLI  | Volibear, for short
+HECA  | Hecarim, for short
+KASS  | Kassadin, for short
+KATA  | Katarina, for short
+LISS  | Lissandra, for short
+MALZ  | Malzahar, for short
+MALPH | Malphite, for short
+TRYND | Tryndamere, for short
+NIDA  | Nidalee, for short
+SERA  | Seraphine, for short
+LUCI  | Lucian, for short
+BLITZ | Blitzcrank, for short
+VLAD  | Vladimir, for short
+TRIST | Tristana, for short
+ASOL  | Aurelion Sol, for short
+NOC   | Nocturne, for short
+BRIM  | Brimstone, for short
+IMMO  | Immortal, the rank below Radiant, for short
+OWL   | Sova's ___ Drone
+BOOM  | Raze's ___ Bot
+BLAST | Raze's ___ Pack sends her flying
+MOSH  | Gekko's ___ Pit
+PIT   | Viper's ultimate: Viper's ___
+TIDE  | Harbor's High ___
+CAGE  | Cypher's Cyber ___
+NET   | Deadlock's Grav___
+BUY   | ___ phase: the start of every VALORANT round
+RUSH  | Everyone runs at one site, fast
+FAKE  | Pretend to hit one site, then go to the other
+FLICK | Snap your aim onto a target
+ANGLE | Hold an ___: watch one spot and wait
+BONUS | Round after a pistol win, played with the leftover guns
+PEAK  | Your highest rank ever
+GRIND | Play game after game to climb
+CLIMB | Go up the ranked ladder
+PROMO | Old League series you had to win to rank up
+DECAY | What high-rank LP does if you stop playing
+FOG   | ___ of war: the dark parts of the map
+MARK  | ARAM summoner spell that throws a snowball
+BORK  | Blade of the Ruined King, for short
+QSS   | Quicksilver Sash, for short
+TABI  | Ninja ___: the armour boots
+LUDEN | ___'s Companion, a mage item
+POOL  | ___ Party: the summer skin line
+BLOOD | First ___: the game's first kill
+MSI   | Mid-Season Invitational, for short
+LCK   | Korea's top League pro league
+LEC   | Europe's top League pro league
+LPL   | China's top League pro league
+VCT   | VALORANT Champions Tour, for short
+FAKER | T1's legendary mid laner
+SHARD | Small stat bonus picked with your runes
+HAIL  | ___ of Blades, a keystone rune
+GRASP | ___ of the Undying, a keystone rune for tanks
+ARENA | League's 2v2v2v2 mode
+SWARM | League's co-op survival mode against the Void
+SUPER | ___ minion: what a downed inhibitor sends
+RIVER | The water that splits Summoner's Rift
+BRUSH | Another word for the bush on the Rift
+SUPP  | Support, for short
+DIFF  | "Jungle ___": blame in chat after a loss
+CRASH | Let your wave run into their tower
+SWAP  | Trade lanes or champions with a teammate
+GLHF  | Good luck, have fun
+BRB   | Be right back
+OMW   | On my way, in chat
+MVP   | Best player of the match
+TEAM  | Five players on one side
+SALT  | How you feel after a close loss
+WIPE  | Everyone on your team dies
+BOLT  | Sova's Recon or Shock ___
+HOOK  | Thresh's Death Sentence, in plain terms
+GRAB  | Blitzcrank's Rocket ___
+LOCK  | ___ in your agent
+DROP  | Give a teammate a gun
+CORE  | ___ items: the build a champion can't do without
+EPIC  | Skin tier just below Legendary
+TEN   | Players in a League game
+TAB   | Hold it to see the scoreboard
+ARROW | Ashe fires a giant one across the map
+FROST | Ashe is the ___ Archer
+SCOUT | Teemo's title: the Swift ___
+REBEL | Xayah's title
+FORGE | What Ornn works at, below the mountain
+SPEAR | Pantheon's weapon
+THORN | Zyra's plants are covered in them
