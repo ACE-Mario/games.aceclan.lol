@@ -60,6 +60,21 @@
   "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
  },
  {
+  "id": "howto_14",
+  "text": "Some questions aren't typed. Who here would win a dance-off? For those, you just point: tap the player your question makes you think of.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
+  "id": "howto_15",
+  "text": "If the imposter knows they're the imposter, the crew's question stays hidden on the crew's own phones. So crew, careful what you say out loud. If the imposter gets caught, they get one last guess at the question, and a right guess steals three points back.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
+  "id": "howto_16",
+  "text": "And watch out for twist rounds. Once a game, there might be no imposter at all, or with six or more of you, two of them. If you think everyone fits, vote Nobody. Get it right for two points.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
   "id": "howto_13",
   "text": "Most points after the last round wins. That's it. Take a seat, and try to blend in.",
   "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
@@ -368,5 +383,100 @@
   "id": "you_crew_told_2",
   "text": "You're on the crew. Somebody's bluffing. Find them.",
   "context": "Plays only on a crew player's phone at the start of a round, in 'The imposter knows' mode."
+ },
+ {
+  "id": "twist_none_1",
+  "text": "Twist! There was no imposter. You were all telling the truth.",
+  "context": "Result of a twist round with NO imposter (everyone had the same question)."
+ },
+ {
+  "id": "twist_none_2",
+  "text": "Plot twist: nobody was lying. Every single one of you had the same question.",
+  "context": "Result of a twist round with NO imposter (everyone had the same question)."
+ },
+ {
+  "id": "twist_none_3",
+  "text": "There was no imposter this round. If you voted Nobody, take two points. Everyone else... you just accused an innocent friend.",
+  "context": "Result of a twist round with NO imposter (everyone had the same question)."
+ },
+ {
+  "id": "twist_none_4",
+  "text": "Surprise! No imposter. That suspicion was all in your heads.",
+  "context": "Result of a twist round with NO imposter (everyone had the same question)."
+ },
+ {
+  "id": "twist_two_1",
+  "text": "Twist! There were two imposters this round.",
+  "context": "Result of a twist round with TWO imposters."
+ },
+ {
+  "id": "twist_two_2",
+  "text": "Double trouble: two of you had the other question.",
+  "context": "Result of a twist round with TWO imposters."
+ },
+ {
+  "id": "twist_two_3",
+  "text": "Plot twist: not one imposter, but two.",
+  "context": "Result of a twist round with TWO imposters."
+ },
+ {
+  "id": "last_chance_1",
+  "text": "Caught! But it's not over. One last chance: which one was the crew's question?",
+  "context": "A caught imposter (in 'The imposter knows' mode) gets one guess at the crew's question."
+ },
+ {
+  "id": "last_chance_2",
+  "text": "Gotcha. Now, imposter, guess the question and you steal three points back.",
+  "context": "A caught imposter (in 'The imposter knows' mode) gets one guess at the crew's question."
+ },
+ {
+  "id": "last_chance_3",
+  "text": "You've been caught. Pick the real question, and you can still steal some points.",
+  "context": "A caught imposter (in 'The imposter knows' mode) gets one guess at the crew's question."
+ },
+ {
+  "id": "stole_1",
+  "text": "They got it! Three points stolen right back.",
+  "context": "The caught imposter guessed the crew's question right."
+ },
+ {
+  "id": "stole_2",
+  "text": "Unbelievable. Caught, but they still worked it out.",
+  "context": "The caught imposter guessed the crew's question right."
+ },
+ {
+  "id": "stole_3",
+  "text": "Crew, you said too much. They guessed it.",
+  "context": "The caught imposter guessed the crew's question right."
+ },
+ {
+  "id": "guess_miss_1",
+  "text": "Wrong question! The crew keeps it.",
+  "context": "The caught imposter guessed the crew's question wrong."
+ },
+ {
+  "id": "guess_miss_2",
+  "text": "Nope. Not even close. Well played, crew.",
+  "context": "The caught imposter guessed the crew's question wrong."
+ },
+ {
+  "id": "guess_miss_3",
+  "text": "That wasn't it. The imposter leaves with nothing.",
+  "context": "The caught imposter guessed the crew's question wrong."
+ },
+ {
+  "id": "point_round_1",
+  "text": "This round, no typing. Just point at someone.",
+  "context": "Start of a round whose question is a 'point at a player' question."
+ },
+ {
+  "id": "point_round_2",
+  "text": "Point at a player this time. Your question decides who.",
+  "context": "Start of a round whose question is a 'point at a player' question."
+ },
+ {
+  "id": "point_round_3",
+  "text": "Time to point fingers. Literally.",
+  "context": "Start of a round whose question is a 'point at a player' question."
  }
 ]

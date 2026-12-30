@@ -78,3 +78,57 @@
 .bi-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .bi-host { font-size: .8rem; padding: 6px 12px; }
 .bi-host:not(.on) { color: var(--muted); }
+
+/* ---- Dec 29 deep pass ---------------------------------------------------------------------------------------- */
+/* Point questions: tap a player instead of typing. */
+.bi-point { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.bi-pick {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r); font: inherit;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--line); cursor: pointer; text-align: left;
+}
+.bi-pick:hover { border-color: var(--line-strong); }
+.bi-pick.on { border-color: var(--accent); background: var(--surface-3); }
+
+/* "Nobody" vote (twist rounds on): a dashed card so it reads as "none of the above". */
+.bi-nobody { grid-template-columns: 1fr; border-style: dashed; }
+.bi-nobody > :first-child { grid-row: auto; }
+.bi-nobody.on { border-style: solid; }
+
+/* Told mode: the imposter's "you still don't know" panel in place of the question. */
+.bi-real.bluff { border-left-color: var(--red); }
+.bi-real.bluff small { color: var(--red); }
+.bi-real p { margin: 6px 0 0; }
+
+/* Last chance: four big question buttons. */
+.bi-guess { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.bi-choice {
+  padding: 14px 16px; border-radius: var(--r); font: 600 1.05rem/1.3 var(--display); text-align: left; cursor: pointer;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--line);
+}
+.bi-choice:hover:not(:disabled) { border-color: var(--gold); }
+.bi-choice:disabled { cursor: default; opacity: .85; }
+
+/* Result: rows land one by one; twist verdicts in gold; who voted for whom under each answer. */
+.bi-results li { animation: bi-land .45s var(--ease) both; }
+@keyframes bi-land { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bi-results li { animation: none; } }
+.bi-results li { grid-template-columns: minmax(90px, 1fr) 2fr minmax(0, 1.4fr) 3ch; }
+.bi-voters { overflow-wrap: anywhere; }
+.bi-verdict.twist { border-left: 5px solid var(--gold); }
+.bi-verdict.twist small { color: var(--gold); }
+.bi-stole { color: var(--red); font-weight: 600; }
+
+/* End-screen awards */
+.bi-awards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.bi-awards li {
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--r);
+  background: var(--surface-1); border: 1px solid var(--line); border-top: 3px solid var(--gold);
+}
+.bi-awards small { color: var(--gold); text-transform: uppercase; letter-spacing: 1.5px; font-size: .7rem; }
+.bi-awards b { font: 700 1.15rem var(--display); }
+.bi-awards span { font-size: .82rem; }
+
+@media (max-width: 560px) {
+  .bi-results li { grid-template-columns: 1fr auto 3ch; }
+  .bi-voters { grid-column: 1 / -1; grid-row: 3; }
+}

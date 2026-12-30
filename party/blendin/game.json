@@ -2,25 +2,112 @@
   "id": "blendin",
   "name": "Blend In",
   "blurb": "Everyone answers the same question, except one player who got a different one. Spot who doesn't fit.",
-  "players": [3, 10],
+  "players": [
+    3,
+    10
+  ],
   "bots": true,
   "bot_fill": 5,
   "options": [
-    {"key": "mode", "label": "The imposter", "choices": [
-      ["secret", "Doesn't know (gets a different question)"],
-      ["told", "Knows (sees only the topic)"]]},
-    {"key": "rounds", "label": "Rounds", "choices": [["5", "5 rounds"], ["8", "8 rounds"], ["3", "3 rounds (quick)"]]},
-    {"key": "clock", "label": "Time to answer", "choices": [["45", "45 seconds"], ["60", "60 seconds"], ["30", "30 seconds"]]},
-    {"key": "vote_clock", "label": "Time to talk and vote", "choices": [["90", "90 seconds"], ["60", "60 seconds"], ["120", "2 minutes"]]}
+    {
+      "key": "mode",
+      "label": "The imposter",
+      "choices": [
+        [
+          "secret",
+          "Doesn't know (gets a different question)"
+        ],
+        [
+          "told",
+          "Knows (sees only the topic)"
+        ]
+      ]
+    },
+    {
+      "key": "twists",
+      "label": "Twist rounds",
+      "choices": [
+        [
+          "on",
+          "On (a secret round with no imposter, or two)"
+        ],
+        [
+          "off",
+          "Off"
+        ]
+      ]
+    },
+    {
+      "key": "rounds",
+      "label": "Rounds",
+      "choices": [
+        [
+          "5",
+          "5 rounds"
+        ],
+        [
+          "8",
+          "8 rounds"
+        ],
+        [
+          "3",
+          "3 rounds (quick)"
+        ]
+      ]
+    },
+    {
+      "key": "clock",
+      "label": "Time to answer",
+      "choices": [
+        [
+          "45",
+          "45 seconds"
+        ],
+        [
+          "60",
+          "60 seconds"
+        ],
+        [
+          "30",
+          "30 seconds"
+        ]
+      ]
+    },
+    {
+      "key": "vote_clock",
+      "label": "Time to talk and vote",
+      "choices": [
+        [
+          "90",
+          "90 seconds"
+        ],
+        [
+          "60",
+          "60 seconds"
+        ],
+        [
+          "120",
+          "2 minutes"
+        ]
+      ]
+    }
   ],
-  "phases": {"answer": "Everyone answers", "vote": "Who doesn't fit?", "result": "The imposter was..."},
+  "phases": {
+    "answer": "Everyone answers",
+    "vote": "Who doesn't fit?",
+    "guess": "Last chance",
+    "result": "The imposter was..."
+  },
   "rules": [
     "Each round everyone gets the same secret question on their screen, except <b>one imposter</b>, who gets a slightly different one.",
     "In the usual mode the imposter <b>doesn't know</b> they're the imposter. With <b>The imposter knows</b>, the imposter is told and only sees the topic, so they have to bluff.",
-    "Everyone types a short answer. Then all the answers go up with names, and the crew's real question is shown.",
+    "Most questions take a short typed answer. Some are <b>point</b> questions (\"Who here would...?\"): answer by picking a player.",
+    "Then all the answers go up with names. In the usual mode the crew's real question is shown too. When the imposter knows, it stays hidden on the crew's own cards, so the imposter keeps bluffing.",
     "Talk it over (voice or the comment box), then everyone votes for who they think got the other question.",
-    "Voted for the imposter: <b>+2</b>. If the imposter gets the most votes (no tie) they're caught. If they slip away they score <b>+3</b>, plus <b>+1</b> for every vote that went to someone else.",
-    "Most points after the last round wins."
+    "Voted for the imposter: <b>+2</b>. The imposter is caught if they get more votes than anyone else (no tie). If they slip away they score <b>+3</b>, plus <b>+1</b> for every vote that went to someone else.",
+    "When the imposter knows and gets caught, they get <b>one last chance</b>: pick the crew's question out of four. Right steals <b>+3</b> back.",
+    "<b>Twist rounds</b> (leader's choice): one round in a game (two in 8 rounds) secretly has <b>no imposter</b>, or with 6+ players <b>two</b>. Vote <b>Nobody</b> if you think everyone fits: right is <b>+2</b>.",
+    "Most points after the last round wins. The end screen hands out a few awards."
   ],
   "made_with": "gamekit 20261227"
 }
