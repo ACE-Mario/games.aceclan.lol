@@ -60,6 +60,41 @@ Board games vs Card games
 Talking to plants vs Talking to pets
 The remote vs Getting up off the couch
 Cheese on everything vs Cheese on nothing
+Hot chocolate vs Hot soup
+Left side of the bed vs Right side of the bed
+Socks in bed vs No socks in bed
+Fireworks vs Bonfires
+Libraries vs Theme parks
+Hats vs Hoods
+Crusts on vs Crusts off
+Spiders vs Snakes
+Pancakes vs Waffles
+Camping vs Hotels
+Clowns vs Mimes
+Unicorns vs Dragons
+Ducks vs Penguins
+Escalators vs Stairs
+Sunrise vs Sunset
+Toothpaste with stripes vs Plain toothpaste
+Wearing a cape vs Wearing a bow tie
+Space vs The deep sea
+Bubble wrap vs Cardboard boxes
+Grandma's cooking vs Takeaway
+Puddles vs Sandpits
+Kittens vs Puppies
+Ice skating vs Roller skating
+Jelly vs Custard
+The top bunk vs The bottom bunk
+Singing in the car vs Silence in the car
+Chips vs Crisps
+Pyjamas all day vs Getting dressed
+Lighthouses vs Windmills
+Slippers vs Bare floors
+Mermaids vs Yetis
+Haunted houses vs Water slides
+Brushing teeth before breakfast vs After breakfast
+Long walks vs Short naps
+Garlic bread vs Plain bread
 
 [setup]
 They brought {opp} to fight me? That's a little bit sad | bad, mad, dad, glad, had, rad, fad, plaid, pad, ad
@@ -128,6 +163,40 @@ My rhymes are elastic, they stretch for a mile | style, smile, while, file, pile
 I eat beats for breakfast with jam on the side | ride, wide, pride, slide, hide, tide, guide, cried, inside, decide
 When I grab the mic, even the moon starts to dance | chance, pants, France, glance, prance, stance, trance, advance, romance
 {them}? That's a choice. A really bad one | fun, done, run, won, sun, bun, gun, none, son, ton
+I came in so cold that the microphone froze | goes, nose, toes, shows, knows, rose, close, those, pose, chose
+{opp} is a pebble and I am a rock | clock, sock, block, knock, shock, lock, dock, flock, stock, o'clock
+Give it up for {side}, the champion of the night | right, light, fight, bite, height, bright, tight, kite, white, polite
+I'm writing these rhymes on the back of a bill | still, will, hill, chill, skill, thrill, fill, spill, until, grill
+{them}? I tried it once, and I'm still not okay | day, way, play, stay, say, hey, today, pay, away, grey
+They lent me a mic and I'm keeping it now | how, wow, cow, allow, vow, eyebrow, somehow, bow, plough
+{opp}, your verse had me checking my watch | notch, scotch, botch, blotch, splotch, hopscotch
+I'm a storm in a teacup, a lion in a hat | cat, that, flat, mat, bat, chat, rat, splat, format, acrobat
+The crowd wants a show, so I'm bringing the heat | beat, feet, seat, street, sweet, treat, neat, repeat, complete, defeat
+{side} is the future, so get on the train | rain, pain, brain, plane, chain, main, again, insane, explain, lane
+I've got rhymes in the fridge and some more in the freezer | geezer, pleaser, squeezer, teaser, sneezer, Caesar
+{opp} bought a flow, but it came with no batteries | flatteries, factories, galleries, salaries
+I'm the reason the neighbours keep knocking on walls | calls, halls, falls, balls, stalls, crawls, shawls, sprawls, drawls
+{them} is a sandwich with nothing inside | wide, ride, pride, slide, hide, tide, guide, cried, decide, fried
+I'm the loudest librarian, shush me if you can | man, plan, fan, ran, van, ban, tan, began, pan
+My rhymes are so fresh that they come with a label | table, able, cable, fable, stable, unable, gable
+They said I'd go far, so I'm here with my snacks | backs, tracks, cracks, stacks, facts, quacks, axe, relax, attacks
+{side}! {side}! Can you hear what I'm chanting | ranting, planting, granting, panting, enchanting
+I came with a cape and I'm leaving with a crown | down, town, frown, clown, brown, gown, drown, noun, renown
+{opp} needs a map just to find the right beat | feet, seat, street, sweet, treat, neat, repeat, heat, complete
+The last time I rapped this hard, I broke a chair | there, where, care, hair, fair, stare, pair, bear, dare, air
+{them} is the reason my goldfish is sad | bad, mad, dad, glad, had, rad, fad, plaid, pad, ad
+I've got a flow like a river, a rhyme like a rocket | pocket, socket, locket, sprocket, docket
+Every word that I say is a gift to the crowd | proud, cloud, loud, allowed, bowed, vowed, shroud, wowed
+{opp}, I'll say this as nice as I can | man, plan, fan, ran, van, ban, tan, began, pan, scan
+I don't need a beat, I can rap to a kettle | metal, petal, settle, nettle, medal, pedal
+{side} is a feeling, a lifestyle, a mood | food, rude, dude, crude, good, attitude, stewed, glued
+They told me to warm up, I'm already on fire | higher, choir, tire, wire, liar, buyer, flyer, desire, entire
+{opp} brought a pencil to a battle of pens | friends, ends, lens, tens, bends, sends, trends, hens, mends
+I trip over nothing but never on bars | stars, cars, jars, scars, guitars, Mars, avatars
+I could beat you blindfolded and standing on one leg | egg, peg, beg, keg, Meg, nutmeg
+{them}? I've seen better ideas in a bin | in, grin, chin, spin, skin, win, twin, been, thin, begin
+I'm the end of the line and the start of the show | slow, go, know, toe, glow, grow, below, though, flow, snow
+{opp}, your rhymes have the crunch of a cloud | proud, loud, crowd, allowed, bowed, vowed, shroud, wowed
 
 [bot]
 and that's the truth, I'm telling you: {r}
@@ -150,3 +219,9 @@ I tried to be clever, I ended on {r}
 look at my circuits, they're spelling out {r}
 mic check one two, and a three, and {r}
 I learned how to rap from a fridge called {r}
+I asked a toaster and it told me {r}
+error four oh four, rhyme not found, {r}
+I'm running on batteries and pure {r}
+my code says rap so I'm rapping {r}
+I'd say something clever but all I've got is {r}
+beep, boop, and one more beep for {r}

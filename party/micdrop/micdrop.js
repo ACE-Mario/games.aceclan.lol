@@ -39,9 +39,13 @@
     who: "hU", shoe: "shU", said: "sed", says: "sez", again: "agen", one: "wun", done: "dun", none: "nun", son: "sun",
     won: "wun", ton: "tun", come: "kum", some: "sum", love: "luv", of: "uv", what: "wut", was: "wuz", eye: "I",
     buy: "bI", bye: "bI", high: "hI" };
+  // A line's words, lower case, apostrophes trimmed off the ends (same as words_of in micdrop.py).
+  function wordsOf(text) {
+    return (String(text || "").toLowerCase().match(/[a-z0-9']+/g) || []).map(w => w.replace(/^'+|'+$/g, "")).filter(Boolean);
+  }
   function lastWord(text) {
-    const w = String(text || "").toLowerCase().match(/[a-z']+/g);
-    return w ? w[w.length - 1].replace(/^'+|'+$/g, "") : "";
+    const w = wordsOf(text);
+    return w.length ? w[w.length - 1] : "";
   }
   function rhymeKey(word) {
     let w = word.toLowerCase().replace(/[^a-z]/g, "");
@@ -59,6 +63,45 @@
     if ((hints || []).includes(word)) return true;
     const a = rhymeKey(word), b = rhymeKey(target);
     return !!a && (a === b || (a.length >= 3 && b.length >= 3 && a.slice(-3) === b.slice(-3)));
+  }
+
+  // Extra points the server gives (micdrop.py inner_rhymes / callout_words): kept the same here so the box can
+  // show "+1 extra rhyme" and "callout!" while you type. The server's count is the one that scores.
+  const SMALL = new Set(["the", "and", "for", "with", "you", "your", "are", "but", "not", "that", "this", "all", "out",
+    "off", "one", "cut", "first", "life", "being", "people", "made", "real", "on", "in", "a", "an", "of", "to", "no"]);
+  const INNER_CAP = 2;
+  function innerRhymes(text, target, hints) {
+    const seen = new Set();
+    let n = 0;
+    for (const w of wordsOf(text).slice(0, -1)) {
+      if (w.length < 3 || seen.has(w) || SMALL.has(w)) continue;
+      seen.add(w);
+      if (rhymes(w, target, hints)) n++;
+    }
+    return Math.min(n, INNER_CAP);
+  }
+  function calloutWords(oppName, theirSide, mySide) {
+    const out = new Set();
+    for (const w of wordsOf(oppName)) if (w.length >= 3) { out.add(w); out.add(w + "'s"); }
+    const mine = new Set(wordsOf(mySide));
+    for (const w of wordsOf(theirSide)) {
+      if (w.length >= 3 && !mine.has(w) && !SMALL.has(w)) { out.add(w); out.add(w + "s"); out.add(w.replace(/s+$/, "")); }
+    }
+    out.delete("");
+    return out;
+  }
+  // Rough syllable count (vowel groups, a silent e at the end doesn't count). Only used for the "flow" hint: a line
+  // about as long as the one above it sits on the beat nicely. Never scored.
+  function syllables(text) {
+    let n = 0;
+    for (let w of wordsOf(text)) {
+      w = w.replace(/'/g, "");
+      if (/^\d+$/.test(w)) { n += w.length; continue; }
+      if (w.length <= 3) { n += 1; continue; }
+      w = w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "").replace(/^y/, "");
+      n += Math.max(1, (w.match(/[aeiouy]{1,2}/g) || []).length);
+    }
+    return n;
   }
 
   // ==============================================================================================================
@@ -273,7 +316,9 @@
       el.classList.toggle("on", !!fresh);
     }
     setInterval(paintCaption, 500);
-    return { say, explain, paintCaption };
+    // True while a caption is still fresh (a line was said in the last few seconds): used to keep ad-libs sparse.
+    const busy = () => Date.now() - captionAt < 3000;
+    return { say, explain, paintCaption, busy };
   })();
 
   // ==============================================================================================================
@@ -282,14 +327,22 @@
   const Rapper = (() => {
     const synth = window.speechSynthesis;
     let voices = [];
-    const load = () => { voices = synth ? synth.getVoices().filter(v => /^en/i.test(v.lang)) : []; };
+    // Two different voices for the two sides: prefer two different accents (en-US vs en-GB etc.), so the battle
+    // sounds like two rappers even on machines with only a couple of voices. Pitch splits them further.
+    let pair = [null, null];
+    const load = () => {
+      voices = synth ? synth.getVoices().filter(v => /^en/i.test(v.lang)) : [];
+      const a = voices.find(v => /en[-_]US/i.test(v.lang)) || voices[0] || null;
+      const b = voices.find(v => v !== a && v.lang !== (a && a.lang)) || voices.find(v => v !== a) || a;
+      pair = [a, b];
+    };
     if (synth) { load(); synth.onvoiceschanged = load; }
     // Fit the line into its slot: rate goes up with the number of words (people speak ~2.8 words a second).
     function rap(text, verse, slotSeconds) {
       if (!synth || !soundOn() || !text) return;
       const words = text.split(/\s+/).length;
       const u = new SpeechSynthesisUtterance(text);
-      if (voices.length) u.voice = voices[(verse * 3) % voices.length];
+      if (pair[verse ? 1 : 0]) u.voice = pair[verse ? 1 : 0];
       u.pitch = verse ? 1.3 : 0.75;
       u.rate = Math.max(0.95, Math.min(1.7, words / (2.8 * 0.8 * slotSeconds)));
       u.volume = 1;
@@ -348,9 +401,15 @@
       pulse, cue, prev, lyric,
       h("div", { class: "md-stage-foot" }, fireBtn, speakerButton(ui)));
     stage = { key, el, b, plates, lyric, prev, cue, pulse, fireBtn, fireCount, startMs, slots: showTimes(b),
-      said: new Set(), voice: ui.pub.voice, mySeat: s.mySeat, lastBeat: -1, rhymed: new Set() };
+      said: new Set(), voice: ui.pub.voice, mySeat: s.mySeat, lastBeat: -1, rhymed: new Set(), fireSeen: [0, 0],
+      calledOut: new Set() };
+    // The club set's crowd and speakers move on this battle's beat (scene.css reads --md-beat: one beat, in seconds).
+    document.body.style.setProperty("--md-beat", (b.timing.bar / 4).toFixed(3) + "s");
+    document.body.classList.add("md-live");
     restartBeat();
-    Host.say("battle_intro");
+    // Host: the first battle of a round opens with "pens down", later ones with a battle intro. verse_one comes on
+    // the last intro bar (scheduled in tick), so the two never talk over each other.
+    Host.say(b.n === 0 ? "write_done" : "battle_intro");
     raf = requestAnimationFrame(tick);
     return stage;
   }
@@ -360,6 +419,7 @@
     Beat.play(b.beat.id, b.beat.bpm, stage.startMs, bars);
   }
   function stopStage() {
+    document.body.classList.remove("md-live");
     cancelAnimationFrame(raf);
     Beat.stop();
     Rapper.hush();
@@ -383,6 +443,9 @@
     const verseOn = slot ? slot.v : null;
     stage.plates.forEach((p, i) => p.classList.toggle("live", i === verseOn));
     stage.fireBtn.disabled = verseOn == null || stage.mySeat === (verseOn != null ? b.verses[verseOn].seat : -1);
+    // Some host lines are only said while the words are on screen, never over the robot MC (it would talk over it).
+    const robot = stage.voice === "robot";
+    if (!robot && bars >= b.timing.intro - 1 && bars < b.timing.intro && !stage.said.has("v1")) { stage.said.add("v1"); Host.say("verse_one"); }
     if (!slot) {
       const intro = bars < b.timing.intro;
       const done = bars >= stage.slots[stage.slots.length - 1].at + 2;
@@ -405,16 +468,49 @@
       stage.words = line.text.split(/\s+/).map(w => ui0.h("span", {}, w + " "));
       stage.lyric.replaceChildren(...stage.words);
       stage.lyric.className = "md-lyric" + (line.mine ? " written" : "") + (line.house ? " house" : "");
-      if (line.house) stage.lyric.appendChild(ui0.h("small", { class: "md-tag" }, "the house wrote this"));
+      if (line.house) {
+        stage.lyric.appendChild(ui0.h("small", { class: "md-tag" }, "the house wrote this"));
+        if (!robot && !stage.said.has("house")) { stage.said.add("house"); Host.say("house_line"); }
+      }
       if (stage.voice === "robot") Rapper.rap(line.text, slot.v, slot.len * barLen);
     }
     // Words light up across the first 80% of the slot (a karaoke sweep, also the timing cue for live rappers).
     const into = (bars - slot.at) / slot.len;
     const lit = Math.floor((into / 0.8) * stage.words.length);
     stage.words.forEach((w, k) => w.classList.toggle("lit", k <= lit));
-    if (line.rhymes && into > 0.8 && !stage.rhymed.has(id)) {
+    if (into > 0.8 && !stage.rhymed.has(id)) {
       stage.rhymed.add(id);
-      stage.lyric.appendChild(ui0.h("b", { class: "md-rhyme" }, "RHYME +25"));
+      // The bonuses land as the line finishes: the rhyme, extra rhymes inside the line, and a callout (once a verse,
+      // on the first line of yours that names your opponent or their side).
+      if (line.rhymes) stage.lyric.appendChild(ui0.h("b", { class: "md-rhyme" }, "RHYME +25"));
+      // A short ad-lib ("Yeah!") now and then after a written line lands a rhyme (not over the robot MC).
+      if (line.rhymes && line.mine && !robot && Math.random() < 0.35 && !Host.busy()) Host.say("adlib");
+      if (line.inner) stage.lyric.appendChild(ui0.h("b", { class: "md-rhyme md-inner" }, `${line.inner > 1 ? "DOUBLE" : "EXTRA"} RHYME +${line.inner * 10}`));
+      if (line.inner > 1 && !stage.said.has("double")) { stage.said.add("double"); Host.say("double"); }
+      if (line.mine && !line.house && verse.callout && !stage.calledOut.has(slot.v) && calledOutHere(verse, slot.l)) {
+        stage.calledOut.add(slot.v);
+        stage.lyric.appendChild(ui0.h("b", { class: "md-rhyme md-call" }, "CALLOUT +15"));
+        if (!stage.said.has("callout")) { stage.said.add("callout"); Host.say("callout"); }
+      }
+    }
+  }
+  // Is this written line the one that called the opponent out? (The server only says the verse has a callout.)
+  function calledOutHere(verse, l) {
+    const b = stage.b, other = b.verses[b.verses[0] === verse ? 1 : 0];
+    const targets = calloutWords(ui0.name(other.seat), other.side, verse.side);
+    return wordsOf(verse.lines[l].text).some(w => targets.has(w));
+  }
+
+  // Fire taps: a few flames float up off the rapper's name plate whenever their count goes up.
+  function flames(i, count) {
+    if (!stage) return;
+    const more = count - stage.fireSeen[i];
+    stage.fireSeen[i] = count;
+    if (more <= 0 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (let k = 0; k < Math.min(more, 4); k++) {
+      const f = ui0.h("i", { class: "md-flame", style: `--x:${Math.round(Math.random() * 70 - 35)}px;--d:${k * 90}ms` }, "🔥");
+      stage.plates[i].appendChild(f);
+      setTimeout(() => f.remove(), 1400 + k * 90);
     }
   }
   let ui0 = null;                                    // the newest ui, for names inside the animation loop
@@ -432,42 +528,95 @@
   }
 
   // ==============================================================================================================
-  // Writing your bars: one box per line you write, saved as you go (Enter or leaving the box).
+  // Writing your bars: one box per line you write.
+  //   Saving   Enter or leaving the box saves the line for real ("done"). While you type, the line is also sent as
+  //            a draft a moment after you stop (draft: true), so a half-finished line still gets performed if the
+  //            clock runs out, instead of the house writing it. Drafts never count as done (see bar() in micdrop.py).
+  //   Help     the rhyme words under the game's line are buttons: tap one to drop it on the end of your line. The
+  //            note under the box says if you rhyme, any extra rhymes or a callout, and how your flow compares
+  //            with the line above (syllables: about the same length sits on the beat best).
   // The boxes are kept between redraws (like ui.field), so other people's moves never wipe what you're typing.
   // ==============================================================================================================
   const boxes = new Map();
+  const DRAFT_MS = 700;                              // quiet time after the last key before a draft is sent
+  function boxKey(ui, verse, i) { return `${ui.s.round}-${verse.battle}-${i}`; }
   function lineBox(ui, verse, i, above) {
-    const key = `${ui.s.round}-${verse.battle}-${i}`;
+    const key = boxKey(ui, verse, i);
     let f = boxes.get(key);
     if (!f) {
       const input = ui.h("input", { type: "text", maxlength: 70, autocomplete: "off", enterkeyhint: "done",
-        placeholder: `Finish it… rhyme with "${lastWord(above.text)}"` });
+        autocapitalize: "sentences", placeholder: `Finish it… rhyme with "${lastWord(above.text)}"` });
       const note = ui.h("small", { class: "md-note" });
-      const send = () => {
+      const flow = ui.h("small", { class: "md-flow" });
+      let timer = 0;
+      // final: a real save (counts as done). Otherwise a draft, only sent when the text changed.
+      const send = final => {
+        clearTimeout(timer);
         const v = input.value.trim();
-        if (v && v !== f.sent) { ui0.send("bar", { battle: verse.battle, line: i, value: v }); f.sent = v; }
+        if (final) {
+          if (v && v !== f.sent) { ui0.send("bar", { battle: verse.battle, line: i, value: v }); f.sent = v; f.drafted = v; }
+        } else if (v !== f.drafted && v !== f.sent) {
+          ui0.send("bar", { battle: verse.battle, line: i, value: v, draft: true });
+          f.drafted = v;
+          if (f.sent) f.sent = "";                     // the saved line was changed: it's a draft again until saved
+        }
         paint();
       };
       const paint = () => {
-        const w = lastWord(input.value);
-        const ok = w && rhymes(w, lastWord(above.text), above.rhymes);
-        note.textContent = !input.value.trim() ? "" : (ok ? "✓ rhymes" : "doesn't rhyme yet")
-          + (f.sent && f.sent === input.value.trim() ? " · saved" : " · press Enter to save");
+        const text = input.value.trim();
+        const target = lastWord(above.text);
+        const w = lastWord(text);
+        const ok = w && rhymes(w, target, above.rhymes);
+        const inner = text ? innerRhymes(text, target, above.rhymes) : 0;
+        const theirs = (verse.topic || "").split(" vs ").find(x => x !== verse.side) || "";
+        const call = text && wordsOf(text).some(x => calloutWords(ui0.name(verse.opp), theirs, verse.side).has(x));
+        const bits = [];
+        if (text) {
+          bits.push(ok ? "✓ rhymes +25" : "doesn't rhyme yet");
+          if (inner) bits.push(`+${inner} extra rhyme${inner > 1 ? "s" : ""}`);
+          if (call) bits.push("callout!");
+          bits.push(f.sent && f.sent === text ? "saved" : "press Enter to save");
+        }
+        note.textContent = bits.join(" · ");
         note.className = "md-note" + (ok ? " good" : "");
+        const mine = syllables(text), want = syllables(above.text);
+        flow.textContent = text ? `flow: ${mine} beats (line above: ${want})` : "";
+        flow.className = "md-flow" + (text && Math.abs(mine - want) <= 3 ? " good" : text && mine > want + 5 ? " long" : "");
       };
-      input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); send(); } });
-      input.addEventListener("input", paint);
+      input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); send(true); } });
+      input.addEventListener("input", () => { paint(); clearTimeout(timer); timer = setTimeout(() => send(false), DRAFT_MS); });
       // Leaving the box saves the line. But every server update redraws the board, which takes the box out of the
       // page for a moment, and the browser calls that a blur too (kit.js puts the cursor straight back). So wait a
       // moment and only save if the cursor really went somewhere else, or half-typed lines get sent mid-word.
-      input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) send(); }, 0));
-      f = { input, note, sent: "", paint, box: ui.h("div", { class: "md-box" }, input, note) };
+      input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) send(true); }, 0));
+      // A rhyme chip was tapped: put the word on the end (replacing a last word that was already a hint).
+      const drop = word => {
+        const parts = input.value.replace(/\s+$/, "").split(/\s+/).filter(Boolean);
+        if (parts.length && (above.rhymes || []).includes(lastWord(parts[parts.length - 1]))) parts.pop();
+        input.value = (parts.join(" ") + " " + word).trim().slice(0, 70);
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+        paint(); clearTimeout(timer); timer = setTimeout(() => send(false), DRAFT_MS);
+      };
+      f = { input, note, flow, sent: "", drafted: "", paint, drop,
+        box: ui.h("div", { class: "md-box" }, input, ui.h("div", { class: "md-notes" }, note, flow)) };
       boxes.set(key, f);
     }
     const saved = verse.lines[i].text;
-    if (saved && !f.sent) { f.sent = saved; if (!f.input.value) f.input.value = saved; }
+    if (saved && !f.input.value) { f.input.value = saved; f.drafted = saved; if (verse.lines[i].saved) f.sent = saved; }
     f.paint();
     return f.box;
+  }
+
+  // The game's line with its rhyme words as tap-to-use chips for the line you write under it.
+  function givenLine(ui, v, i, l) {
+    const { h } = ui;
+    const chips = (l.rhymes || []).slice(0, 10).map(word => h("button", { type: "button", class: "md-chip",
+      title: `Put "${word}" on the end of your line`,
+      onpointerdown: e => e.preventDefault(),      // keep the cursor in your box (no blur, so no early "save")
+      onclick: () => { const f = boxes.get(boxKey(ui, v, i + 1)); if (f) f.drop(word); } }, word));
+    return h("div", { class: "md-given" }, h("span", { class: "md-n" }, i + 1), l.text,
+      h("div", { class: "md-hints" }, h("small", { class: "muted" }, "tap a rhyme:"), chips));
   }
 
   function writeView(s, ui) {
@@ -482,8 +631,7 @@
       h("header", {}, h("span", { class: "ace-eyebrow" }, v.topic),
         h("h3", {}, "You're for ", h("b", {}, v.side)), h("small", { class: "muted" }, "vs " + ui.name(v.opp))),
       v.lines.map((l, i) => l.by == null
-        ? h("div", { class: "md-given" }, h("span", { class: "md-n" }, i + 1), l.text,
-          h("small", { class: "md-hints" }, "rhymes: " + (l.rhymes || []).slice(0, 6).join(", ")))
+        ? givenLine(ui, v, i, l)
         : h("div", { class: "md-yours" }, h("span", { class: "md-n" }, i + 1), lineBox(ui, v, i, v.lines[i - 1])))));
     const done = s.myAnswer != null;
     return h("div", { class: "md-write" },
@@ -491,8 +639,9 @@
         h("div", {}, h("span", { class: "ace-eyebrow" }, `Round ${s.round} of ${ui.pub.rounds}${ui.pub.final ? " · FINAL: double votes" : ""}`),
           h("h2", {}, verses.length > 1 ? "Write your bars (you battle twice this round)" : "Write your bars")),
         ui.clock()),
+      h("p", { class: "md-tips muted" }, "End on a rhyme (+25). Extra rhymes inside the line +10 each. Name your opponent or their side for a callout (+15)."),
       cards,
-      done ? h("p", { class: "md-done" }, "All your lines are in. You can still change them until the clock runs out.") : null,
+      done ? h("p", { class: "md-done" }, "All your lines are in. Change one and press Enter again if you think of something better, while the others finish.") : null,
       ui.waiting());
   }
 
@@ -546,6 +695,8 @@
           row.won ? h("b", { class: "md-crown" }, "🎤 MIC DROP") : null,
           h("span", {}, `${row.votes || 0} vote${row.votes === 1 ? "" : "s"}`),
           h("span", {}, `${row.rhymes || 0} rhyme${row.rhymes === 1 ? "" : "s"}`),
+          row.inner ? h("span", {}, `+${row.inner} extra`) : null,
+          row.callout ? h("span", { title: "Named their opponent or the other side" }, "callout") : null,
           h("span", {}, `🔥 ${row.fire || 0}`),
           row.half ? h("small", { class: "muted", title: "Battled twice this round, so each battle scores half" }, "half (2 battles)") : null,
           h("strong", {}, `+${row.gain || 0}`)) });
@@ -564,6 +715,7 @@
     });
     return h("div", { class: "md-over" },
       ui.scores(),
+      awards(ui, hist),
       best ? h("section", { class: "md-best" }, h("span", { class: "ace-eyebrow" }, "Verse of the night · " + best.topic),
         verseCard(ui, best.verse, 0)) : null,
       h("h3", {}, "Every battle"),
@@ -573,9 +725,41 @@
         h("div", { class: "md-cards" }, bt.verses.map((v, i) => verseCard(ui, v, i, { cls: bt.rows[i] && bt.rows[i].won ? "won" : "" })))))));
   }
 
+  // End of the night awards, from every battle's result rows. Each award goes to the one player with the most
+  // (ties share it); an award nobody earned (no fire taps all night, say) isn't shown.
+  function awards(ui, hist) {
+    const { h } = ui;
+    const per = {};
+    for (const bt of hist) for (const row of bt.rows) {
+      const p = per[row.seat] || (per[row.seat] = { votes: 0, rhymes: 0, inner: 0, fire: 0, callouts: 0, wins: 0, battles: 0 });
+      p.votes += row.votes; p.rhymes += row.rhymes; p.inner += row.inner || 0; p.fire += row.fire;
+      p.callouts += row.callout ? 1 : 0; p.wins += row.won ? 1 : 0; p.battles += 1;
+    }
+    const list = [
+      ["🎤", "Crowd Favourite", "most votes all night", p => p.votes],
+      ["🔁", "Rhyme Machine", "most lines that rhymed, extra rhymes included", p => p.rhymes + p.inner],
+      ["🔥", "Set the Room on Fire", "most fire taps", p => p.fire],
+      ["🎯", "No Mercy", "most callouts", p => p.callouts],
+      ["🏆", "Undefeated", "won every battle", p => (p.wins === p.battles && p.battles > 1 ? p.wins : 0)],
+    ];
+    const cards = [];
+    for (const [icon, title, why, f] of list) {
+      const seats = Object.keys(per);
+      const top = Math.max(0, ...seats.map(k => f(per[k])));
+      if (!top) continue;
+      const who = seats.filter(k => f(per[k]) === top).map(k => ui.name(+k));
+      cards.push(h("div", { class: "md-award" }, h("span", { class: "md-award-icon" }, icon),
+        h("div", {}, h("b", {}, title), h("span", {}, who.join(" & ")), h("small", { class: "muted" }, `${why} (${top})`))));
+    }
+    return cards.length ? h("section", { class: "md-awards" }, h("h3", {}, "Awards"), h("div", { class: "md-award-grid" }, cards)) : null;
+  }
+
   // The lobby: how to play, read out by the host (recorded lines if there are any, captions always).
+  let lobbyHello = false;                            // the lobby host line is said once per visit
   function lobbyView(ui) {
     const { h } = ui;
+    // (Only if the game hasn't started in the meantime, or it would cover the game's first line.)
+    if (!lobbyHello) { lobbyHello = true; setTimeout(() => { if (!(ui0 && ui0.s && ui0.s.started)) Host.say("lobby"); }, 1200); }
     const out = h("p", { class: "md-explain" });
     const btn = h("button", { type: "button", class: "btn" }, "▶ Hear how to play");
     btn.addEventListener("click", () => { btn.disabled = true; Host.explain(t => { out.textContent = t; if (!t) btn.disabled = false; }); });
@@ -594,7 +778,13 @@
       const first = lastCue === "";
       lastCue = key;
       if (first && !s.started) return;
-      if (s.over) { Host.say("game_over"); setTimeout(() => Host.say("champion"), 3500); return; }
+      if (s.over) {
+        Host.say("game_over");
+        setTimeout(() => Host.say("champion"), 3500);
+        if ((ui.pub.history || []).length) setTimeout(() => Host.say("awards"), 8000);
+        setTimeout(() => Host.say("play_again"), 15000);
+        return;
+      }
       if (s.phase === "write") Host.say(ui.pub.final && s.round > 1 ? "final_round" : s.round === 1 ? "game_start" : "round_start");
       else if (s.phase === "vote") { Host.say("beat_stop"); setTimeout(() => Host.say("vote_call"), 1600); }
       else if (s.phase === "result") {
@@ -602,11 +792,20 @@
         const won = rows.filter(r => r.won);
         const total = rows.reduce((n, r) => n + r.votes, 0);
         Host.say(!total ? "no_votes" : won.length > 1 ? "tie" : won.length && won[0].votes === total && total > 1 ? "landslide" : "winner");
+        // A second line a moment later about the rhymes: someone rhymed every line they wrote, or nobody rhymed at all.
+        const b2 = ui.pub.battle;
+        const allRhymed = b2 && b2.verses.some(v => v.lines.filter(l => l.mine && !l.house).length === 2 && v.lines.every(l => !l.mine || l.rhymes));
+        const none = rows.length && rows.every(r => !r.rhymes);
+        if (allRhymed || none) setTimeout(() => Host.say(none ? "no_rhymes" : "rhyme_bonus"), 3200);
       }
     }
     if (s.phase === "write" && s.remaining != null && s.remaining < 20 && lastCue.indexOf(":hurry") < 0) {
       lastCue += ":hurry";
       Host.say("write_hurry");
+    }
+    if (s.phase === "vote" && s.remaining != null && s.remaining <= 6 && s.remaining > 1 && lastCue.indexOf(":hurry") < 0) {
+      lastCue += ":hurry";
+      Host.say("vote_hurry");
     }
   }
 
@@ -618,7 +817,10 @@
     render(s, ui) {
       ui0 = ui;
       const { h } = ui;
-      if (!s.started) { stopStage(); return lobbyView(ui); }
+      if (!s.started) {
+        stopStage();
+        return h("div", { class: "kit-board micdrop-board" }, h("div", { class: "md-host", "aria-live": "polite" }), lobbyView(ui));
+      }
       cues(s, ui);
       if (s.phase !== "vote") crowdPick = s.phase === "result" ? crowdPick : null;
       let body;
@@ -628,7 +830,7 @@
         const st = buildStage(s, ui);
         st.mySeat = s.mySeat;
         const fire = ui.pub.fire || {};
-        st.fireCount.forEach((el, i) => { el.textContent = fire[i] ? `🔥 ${fire[i]}` : ""; });
+        st.fireCount.forEach((el, i) => { el.textContent = fire[i] ? `🔥 ${fire[i]}` : ""; flames(i, fire[i] || 0); });
         body = st.el;
       } else if (s.phase === "vote") { stopStage(); body = voteView(s, ui); }
       else if (s.phase === "result") { stopStage(); body = resultView(s, ui); }

@@ -209,6 +209,21 @@ window.AceScene = (() => {
       <div class="set-valance"></div>
       <div class="set-floor"></div>
       <div class="set-crowd">${svg("0 0 1600 140", Array.from({ length: 30 }, (_, i) => { const x = 20 + i * 54 + (i % 2) * 10, y = 60 + (i % 3) * 8; return `<g class="set-head" style="--d:${(i * 0.37) % 3}s"><circle cx="${x}" cy="${y}" r="24" fill="#16141a"/><path d="M${x - 40} 140 q40 -70 80 0z" fill="#16141a"/></g>`; }).join(""), "set-full")}</div>`,
+
+    // Mic Drop: a basement club for open mic night. Painted brick, a string of bulbs, speaker stacks both sides and the crowd's heads at the front. During a battle the page sets --md-beat (one beat of
+    // the battle's tempo) and body.md-live, so the speaker cones and the crowd move on the beat (scene.css).
+    club: () => `
+      <div class="set-wall"></div>
+      <div class="set-bulbs set-swing-slow">${svg("0 0 1600 120", `
+        <path d="M0 18 Q400 70 800 30 T1600 22" stroke="#1a1714" stroke-width="3" fill="none"/>
+        ${Array.from({ length: 15 }, (_, i) => { const x = 50 + i * 107, y = 34 + Math.round(Math.sin(i * 0.9) * 10) + (i % 2) * 6;
+          return `<path d="M${x} ${y - 10}v10" stroke="#1a1714" stroke-width="2"/><rect x="${x - 5}" y="${y}" width="10" height="7" fill="#2a2520"/>
+            <circle cx="${x}" cy="${y + 15}" r="9" fill="${i % 3 === 1 ? "#b8925a" : "#c9a36a"}"/><circle cx="${x - 3}" cy="${y + 12}" r="3" fill="#dcc08e"/>`; }).join("")}`, "set-full set-top")}</div>
+      <div class="set-prop set-left set-tall">${svg("0 0 240 760", stack())}</div>
+      <div class="set-prop set-right set-tall">${svg("0 0 240 760", stack())}</div>
+      <div class="set-floor"></div>
+      <div class="set-crowd">${svg("0 0 1600 140", Array.from({ length: 30 }, (_, i) => { const x = 20 + i * 54 + (i % 2) * 10, y = 62 + (i % 3) * 8;
+        return `<g class="set-head" style="--d:${((i * 0.37) % 1).toFixed(2)}"><circle cx="${x}" cy="${y}" r="20" fill="#141216"/><rect x="${x - 26}" y="${y + 16}" width="52" height="70" rx="22" fill="#141216"/>${i % 7 === 3 ? `<path d="M${x + 14} ${y + 20} l14 -46" stroke="#141216" stroke-width="9" stroke-linecap="round"/>` : ""}</g>`; }).join(""), "set-full")}</div>`,
   };
 
   // Shared prop builders (used by several sets above).
@@ -236,6 +251,10 @@ window.AceScene = (() => {
         <rect x="${x + 40}" y="${y - 8}" width="40" height="16" fill="rgba(236,224,180,.75)"/></g>`;
     });
     return s;
+  }
+  function stack() {   // two monitors stacked on a road case (Mic Drop's club)
+    return `<rect x="30" y="640" width="180" height="110" rx="6" fill="#22201f"/><rect x="30" y="640" width="180" height="12" fill="#3a3632"/>
+      <g transform="translate(0 -190)">${speaker()}</g><g transform="translate(0 100)">${speaker()}</g>`;
   }
   function speaker() {   // a studio monitor; the cones "breathe" via CSS (.set-cone)
     return `<rect x="40" y="200" width="160" height="250" rx="12" fill="#1f1f25"/>
@@ -295,6 +314,7 @@ window.AceScene = (() => {
     office: a => { tone(a, 196, 0, 0.5, 0.06, "sine"); tone(a, 233, 0.12, 0.5, 0.05, "sine"); tone(a, 294, 0.24, 0.7, 0.05, "sine"); },     // noir chord
     booth: a => { tone(a, 440, 0, 0.3, 0.06, "sawtooth", 110); },                                                                           // tape stop
     stage: a => { hiss(a, 0, 0.6, 0.05, 800, 1600, 0.5); tone(a, 523, 0.1, 0.3, 0.05); tone(a, 784, 0.25, 0.4, 0.05); },                    // crowd swell + chime
+    club: a => { hiss(a, 0, 0.16, 0.12, 900, 2600, 2.5); hiss(a, 0.17, 0.2, 0.1, 2600, 700, 2.5); tone(a, 98, 0.02, 0.3, 0.1, "sine", 49); }, // record scratch + thump
   };
   function sting() {
     const a = audio();
