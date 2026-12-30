@@ -542,3 +542,63 @@ body.set-on-bureau .start .box { background: var(--s-tex), var(--surface-1); bor
 
 /* Face-down cards before the game starts look like manila card backs on the desk, not empty grey slots. */
 body.set-on-bureau #boardView .grid.unlit .card { background: repeating-linear-gradient(135deg, rgba(0,0,0,.06) 0 6px, transparent 6px 12px), #4a3a28; border-color: rgba(0,0,0,.35); box-shadow: 0 3px 0 #21170e; }
+
+/* ==== Dec 29 deep pass: tap twice to pick, spymaster planning, recap, own words ==================== */
+/* A picked-out card (first tap): lifted, gold edge, "Tap again" tag. The second tap turns it over. */
+#grid .card .tip { display: none; }
+#grid .card.armed:not(.revealed) { transform: translateY(-4px) scale(1.03); box-shadow: 0 0 0 3px #ffc53d, 0 16px 26px rgba(0,0,0,.5); z-index: 2; }
+#grid .card.armed:not(.revealed) .tip {
+  display: block; position: absolute; left: 50%; bottom: 6%; translate: -50% 0; z-index: 4; pointer-events: none;
+  padding: 2px 8px; border-radius: 999px; background: #15171d; color: #ffc53d; white-space: nowrap;
+  font: 700 .62rem/1.3 var(--display, inherit); letter-spacing: 1px; text-transform: uppercase;
+  animation: tip-pulse 1.1s ease-in-out infinite;
+}
+@keyframes tip-pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { #grid .card.armed .tip { animation: none; } #grid .card.armed:not(.revealed) { transform: none; } }
+.quick-pick { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; user-select: none; }
+.quick-pick input { accent-color: var(--accent); }
+
+/* Spymaster plan: cards ticked for the next clue (only on the spymaster's own screen). */
+#grid.can-plan .card:not(.revealed) { cursor: pointer; }
+#grid .card.planned:not(.revealed) { outline: 3px dashed #f4eee0; outline-offset: -7px; }
+#grid .card.planned:not(.revealed)::after {
+  content: "✓"; position: absolute; top: 4px; right: 6px; z-index: 3; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; background: #15171d; color: #f4eee0; font: 700 .8rem/1 var(--body, inherit);
+}
+
+/* Games won tonight, under the clue on the turn plaque. */
+.series { font: 600 .72rem/1.2 var(--display, inherit); letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+
+/* The recap takes the notes row over the board when a game ends (the lobby bar is gone by then);
+   the clue list sits under the tray so the board stays at the top while you play. */
+#boardView .board-col { grid-template-areas: "red status purple" "you you you" "note note note" "grid grid grid" "tray tray tray" "hist hist hist"; }
+@media (max-width: 760px) {
+  #boardView .board-col { grid-template-areas: "status status" "red purple" "you you" "note note" "grid grid" "tray tray" "hist hist"; }
+}
+#boardView #recap { grid-area: note; }
+#boardView #clueHistory { grid-area: hist; margin-top: 0; }
+#boardView #clueHistory, #boardView #recap { width: min(100%, 900px); justify-self: center; box-sizing: border-box; }
+.recap { padding: 14px 16px; border-top: 3px solid var(--line); }
+.recap.red { border-top-color: var(--team-red); } .recap.purple { border-top-color: #9b7bff; }
+.recap[hidden] { display: none; }
+.recap-head h2 { margin: 0; font: 700 1.4rem/1.1 var(--display, inherit); letter-spacing: 3px; text-transform: uppercase; }
+.recap-head p { margin: 2px 0 0; }
+.recap-series { font: 600 .8rem/1.2 var(--display, inherit); letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.recap-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+@media (max-width: 560px) { .recap-teams { grid-template-columns: 1fr; } }
+.recap-team { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.04); border-left: 3px solid var(--team-red); }
+.recap-team.purple { border-left-color: #9b7bff; }
+.recap-team h3 { margin: 0 0 6px; font: 700 .95rem/1 var(--display, inherit); letter-spacing: 2px; text-transform: uppercase; }
+.recap-team dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; font-size: .85rem; }
+.recap-team dt { color: var(--muted); } .recap-team dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.recap-best { margin: 8px 0 0; font-size: .82rem; }
+.recap-best b { text-transform: uppercase; letter-spacing: 1px; }
+.recap-people { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .88rem; }
+.recap-actions { margin-top: 12px; gap: 8px; flex-wrap: wrap; }
+
+/* Leader: your own words */
+.custom-box { margin-top: 10px; }
+.custom-box summary { cursor: pointer; color: var(--muted); }
+.custom-box textarea { width: 100%; box-sizing: border-box; margin: 6px 0; resize: vertical; font: inherit; font-size: .85rem;
+  background: var(--surface-2, rgba(0,0,0,.25)); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.custom-box .row { justify-content: space-between; align-items: center; }

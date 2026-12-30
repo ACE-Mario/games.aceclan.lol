@@ -101,6 +101,29 @@ window.WORD_PACKS = {
       saturn signal skeleton solar sound spark species spectrum star sun telescope theory thunder tide
       tissue venus virus volt wave weather`
   },
+  skyblock: {
+    name: "SkyBlock",
+    words: `hyperion terminator necron storm goldor maxor kuudra catacombs dungeon slayer revenant tarantula
+      sven voidgloom inferno vampire bazaar auction minion collection bestiary garden pest visitor jacob mayor
+      diana marina derpy foxy paul cole finnegan jerry scorpius aatrox diaz minister election rift crimson
+      dwarven crystal hollows glacite mineshaft gemstone mithril titanium forge commission powder mole
+      golem dragon zealot enderman spider wolf blaze magma ghast netherwart cocoa cactus pumpkin melon
+      wheat carrot potato mushroom sugarcane fishing trophy squid jawbus thunder plhlegblast hotspot
+      reforge enchant bits cookie booster boss essence talisman accessory relic artifact ring pet kat
+      wardrobe sack vault storage museum skill combat mining farming foraging alchemy taming carpentry
+      runecrafting island hub park barn mushroom gold deep spider end nether crimson isle kuudra rift
+      galatea moonglade hunting shard attribute chocolate rabbit gifts jerry winter grinch`
+  },
+  gamer: {
+    name: "Gamer",
+    words: `lag ping noob carry clutch smurf grief tilt rage ragequit afk respawn spawn camp camper
+      sniper scope headshot nerf buff patch meta tier rank ladder elo queue lobby party squad duo solo
+      loot drop crate chest skin emote dance quest boss raid dungeon guild clan speedrun glitch bug exploit
+      cheat hacker aimbot wallhack console controller keyboard mouse headset stream streamer clip highlight
+      replay spectate tournament bracket finals mvp ace pentakill triple combo cooldown ultimate mana
+      health shield armor potion respec build save checkpoint level grind farm xp achievement trophy
+      leaderboard season battlepass cosmetic avatar server crash update download controller joystick`
+  },
   aceclan: {
     name: "Good Luck",
     words: `lantern pickle glacier trumpet velvet cactus thunder biscuit compass jellyfish marble volcano saddle
@@ -113,3 +136,23 @@ window.WORD_PACKS = {
 // Words used to make game codes like FALCON-42.
 window.CODE_WORDS = `falcon viper cobra raven ghost onyx ember frost blaze storm titan nova comet
   shadow jackal panther hydra phoenix wraith zenith vortex bandit cipher rogue sentinel`.trim().split(/\s+/);
+
+// The clue rule, shared by one-screen mode (local.js) and the online page's quick check before sending.
+// The live server has the same rule in server/games/agents.py (clue_clash): keep the two in step.
+// Not allowed: the same word, the same word with another ending (BOOKS on BOOK, RACING on RACE), or a
+// compound made by sticking a 3+ letter word on the front or back (FIREMAN on FIRE, NOTEBOOK on BOOK).
+// Letters that just happen to sit inside a word are fine (ART next to PARTY or HEART, ICE next to DICE).
+window.AGENTS_CLUE_CLASH = (() => {
+  const SUFFIXES = [["ies", "y"], ["ings", ""], ["ing", ""], ["ers", ""], ["er", ""], ["es", ""], ["ed", ""], ["s", ""]];
+  const stem = w => {
+    for (const [suf, add] of SUFFIXES) if (w.endsWith(suf) && w.length - suf.length >= 3) return w.slice(0, -suf.length) + add;
+    return w;
+  };
+  const root = w => stem(w).replace(/e+$/, "");
+  return (clue, word) => {
+    if (clue === word || root(clue) === root(word)) return true;
+    const [short, long] = clue.length <= word.length ? [clue, word] : [word, clue];
+    if (short.length < 3) return false;
+    return [long, stem(long)].some(whole => whole.length - short.length >= 3 && (whole.startsWith(short) || whole.endsWith(short)));
+  };
+})();

@@ -30,6 +30,47 @@ def coord(i):
     return f"{ROWS[i // 5]}{i % 5 + 1}"
 
 
+CUSTOM_MIN, CUSTOM_MAX = 25, 400   # a leader's own word list: enough for a board, small enough to send
+
+
+def parse_custom(text):
+    """A leader's own words (typed or pasted into Leader > Your own words). Any spaces, commas or new
+    lines split them; only plain words of 2-20 letters are kept. Returns (words, error)."""
+    raw = re.split(r"[\s,;]+", str(text or "").lower())
+    words = list(dict.fromkeys(w for w in raw if re.fullmatch(r"[a-z][a-z'\-]{1,19}", w)))[:CUSTOM_MAX]
+    if len(words) < CUSTOM_MIN:
+        return None, f"Your own words need at least {CUSTOM_MIN} different words (you have {len(words)})."
+    return words, None
+
+
+def _stem(w):
+    """Rough word root so plurals and -ing/-ed forms count as the same word (BOOKS = BOOK, RACING = RACE)."""
+    for suf, add in (("ies", "y"), ("ings", ""), ("ing", ""), ("ers", ""), ("er", ""), ("es", ""), ("ed", ""), ("s", "")):
+        if w.endswith(suf) and len(w) - len(suf) >= 3:
+            return w[: -len(suf)] + add
+    return w
+
+
+def clue_clash(clue, word):
+    """Is this clue against the rules for this board word? Same word, the same word with a different
+    ending (plural, -ing, -ed), or a compound made by sticking a word of 3+ letters on the front or back
+    (FIREMAN on FIRE, BOOK on NOTEBOOK). Letters that just happen to be inside a word are fine (ART next to
+    PARTY or HEART, ICE next to DICE).
+    The same check is in local.js (one-screen mode): keep the two in step."""
+    root = lambda w: _stem(w).rstrip("e")          # RACE and RACING both come down to RAC
+    if clue == word or root(clue) == root(word):
+        return True
+    short, long_ = sorted((clue, word), key=len)
+    if len(short) < 3:
+        return False
+    # A compound has a real word left over (3+ letters): FIRE|MAN yes, SEA|L (seal) and D|ICE (dice) no.
+    for whole in (long_, _stem(long_)):
+        rest = len(whole) - len(short)
+        if rest >= 3 and (whole.startswith(short) or whole.endswith(short)):
+            return True
+    return False
+
+
 @by_mtime(WORDS_JS)
 def load_packs():
     """Read the word packs from agents/words.js so the website and server share one list."""
@@ -52,15 +93,23 @@ class Agents:
     # ---- Dealing -------------------------------------------------------------------------
     def new_state(self, options=None, old=None):
         packs = load_packs()
-        pack = str((options or {}).get("pack") or "")
-        if pack not in packs:
-            pack = old["pack"] if old and old.get("pack") in packs else "classic"
+        options = options or {}
+        pack = str(options.get("pack") or "")
+        # "custom" = the leader's own words. They stay with the room, so New game can deal from them again.
+        custom = (old or {}).get("custom") or []
+        if "custom_words" in options:
+            got, _err = parse_custom(options.get("custom_words"))
+            custom = got or custom
+        if pack == "custom" and not custom:
+            pack = ""
+        if pack not in packs and pack != "custom":
+            pack = old["pack"] if old and (old.get("pack") in packs or old.get("pack") == "custom" and custom) else "classic"
         try:
-            timer = int((options or {}).get("timer", old.get("timer", 0) if old else 0))
+            timer = int(options.get("timer", old.get("timer", 0) if old else 0))
         except (TypeError, ValueError):
             timer = 0
         timer = timer if timer in TIMERS else 0
-        words = random.sample(packs[pack]["words"], 25)
+        words = random.sample(custom if pack == "custom" else packs[pack]["words"], 25)
         first = random.choice(TEAMS)
         roles = [first] * 9 + [other(first)] * 8 + ["neutral"] * 7 + ["bomb"]
         random.shuffle(roles)
@@ -70,6 +119,11 @@ class Agents:
             "log": [{"text": "New board dealt. Pick your teams, then the leader starts the game.", "kind": ""}],
             "winner": None, "reason": "", "history": [],
             "timer": timer, "until": None, "marks": {}, "clues": [],
+            "custom": custom,
+            # Kept from game to game in the same room: games won per team tonight, and how many
+            # times each player has been spymaster (so "Rematch, swap spymasters" picks someone new).
+            "series": dict((old or {}).get("series") or {"red": 0, "purple": 0}),
+            "spied": dict((old or {}).get("spied") or {}),
         }
 
     # ---- Seats ---------------------------------------------------------------------------
@@ -93,6 +147,22 @@ class Agents:
             team = TEAMS[n % 2]
             room.players[pid]["team"] = team
             room.players[pid]["role"] = "spymaster" if n < 2 else "operative"
+
+    def rotate_spymasters(self, room):
+        """Rematch: on each team the spymaster steps down and the operative who has given clues the
+        fewest times tonight (then whoever joined first) takes over. A team with one person stays as it is."""
+        spied = room.state.get("spied") or {}
+        for t in TEAMS:
+            members = [(q, p) for q, p in room.players.items() if p.get("team") == t]
+            ops = [(q, p) for q, p in members if p.get("role") == "operative" and p.get("sids")] \
+                or [(q, p) for q, p in members if p.get("role") == "operative"]
+            if not ops:
+                continue
+            for q, p in members:
+                if p.get("role") == "spymaster":
+                    p["role"] = "operative"
+            q, p = min(ops, key=lambda qp: spied.get(qp[0], 0))      # min() keeps join order on ties
+            p["role"] = "spymaster"
 
     # ---- Helpers -------------------------------------------------------------------------
     def left_for(self, s, team):
@@ -125,6 +195,7 @@ class Agents:
         s["left"] = None
         s["until"] = None
         s["marks"] = {}
+        s.setdefault("series", {"red": 0, "purple": 0})[winner] = s["series"].get(winner, 0) + 1
         self._log(s, f"{NAMES[winner]} wins. {reason}", winner)
 
     def tick(self, room, now):
@@ -208,7 +279,18 @@ class Agents:
         if action == "new_game":
             if not room.is_host(pid):
                 return "Only the leader can deal a new game."
+            if data.get("pack") == "custom" or "custom_words" in data:
+                if "custom_words" in data:
+                    _words, err = parse_custom(data.get("custom_words"))
+                    if err:
+                        return err
+                elif not s.get("custom"):
+                    return "Type your own words in the Leader panel first."
+            if data.get("rotate"):
+                self.rotate_spymasters(room)
             room.state = self.new_state(data, old=s)
+            if data.get("rotate"):
+                self._log(room.state, f"{name} dealt a rematch with new spymasters.")
             return None
 
         if action == "undo":
@@ -235,6 +317,9 @@ class Agents:
                 if not any(p.get("role") == "operative" for p in members):
                     return f"{NAMES[t]} needs at least one operative before you can start."
             s["started"] = True
+            for q, p in room.players.items():         # remember who gave clues, for "swap spymasters"
+                if p.get("team") in TEAMS and p.get("role") == "spymaster":
+                    s.setdefault("spied", {})[q] = s["spied"].get(q, 0) + 1
             self._clock(s)
             self._log(s, f"Game started. {NAMES[s['first']]} goes first with 9 agents.", s["first"])
             return None
@@ -256,7 +341,7 @@ class Agents:
             if re.search(r"\s", word):
                 return "Clues are one word."
             for i, w in enumerate(s["words"]):
-                if i not in s["revealed"] and (w in word or word in w):
+                if i not in s["revealed"] and clue_clash(word, w):
                     return f'"{word.upper()}" is too close to {w.upper()} on the board.'
             num = data.get("num")
             if num == "inf":
@@ -292,7 +377,7 @@ class Agents:
             s["revealed"].append(i)
             s.get("marks", {}).pop(str(i), None)
             if s.get("clues"):
-                s["clues"][-1]["picks"].append({"word": s["words"][i], "role": card})
+                s["clues"][-1]["picks"].append({"word": s["words"][i], "role": card, "by": name})
             word = s["words"][i].upper()
             what = {"neutral": "a bystander", "bomb": "the BOMB"}.get(card, f"{NAMES.get(card)}'s card")
             self._log(s, f"{name} ({NAMES[team]}) picked {word} ({coord(i)}): {what}", card)
@@ -351,7 +436,8 @@ class Agents:
             cards.append({"word": w if started else "", "revealed": revealed,
                           "role": s["roles"][i] if revealed or show_key else None})
         return {
-            "pack": s["pack"], "packs": {k: v["name"] for k, v in load_packs().items()},
+            "pack": s["pack"], "packs": {**{k: v["name"] for k, v in load_packs().items()},
+                                      **({"custom": "Your own words"} if s.get("custom") else {})},
             "cards": cards, "showKey": show_key, "started": started, "locked": bool(self.locked(s)), "first": s["first"], "turn": s["turn"],
             "clue": s["clue"], "left": s["left"], "winner": s["winner"], "reason": s["reason"],
             "log": s["log"][-60:], "canUndo": bool(s["history"]),
@@ -362,4 +448,8 @@ class Agents:
             "marks": {i: [room.players.get(q, {}).get("name", "?") for q in m] for i, m in s.get("marks", {}).items()},
             "myMarks": [int(i) for i, m in s.get("marks", {}).items() if pid in m],
             "clues": s.get("clues", [])[-30:],
+            "series": s.get("series") or {"red": 0, "purple": 0},
+            "custom": len(s.get("custom") or []),
+            # The leader's own words go back to the leader only (so they can edit them), never to players.
+            "customWords": " ".join(s.get("custom") or []) if room.is_host(pid) else "",
         }
