@@ -509,6 +509,8 @@ export function makeTable(ctx) {
 
   return {
     get on() { return T.on; }, start, stop, frame, changed, destroy, overview, party, selection, layout,
+    /** How far the camera is from the table (metres): name tags grow with it so they read the same at any zoom. */
+    get dist() { return T.dist; },
     /** A token or door was clicked on this press: don't also walk there. */
     noteClick() { T.clickAt++; },
     /** The square in the middle of the view (where the camera looks; it can be just off the map's edge). */

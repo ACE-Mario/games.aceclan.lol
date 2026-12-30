@@ -14,11 +14,11 @@
 // The room itself is a small stone entrance hall (door back to the Hallway, a model of the map on a plinth, and an
 // archway into the level). The level is built north of it, far enough away that the hall's walls hide it.
 
-import { makeCreature, kindOf, ghostly } from "./dungeon/creatures.js?v=20261208srd";
+import { makeCreature, kindOf, ghostly } from "./dungeon/creatures.js?v=20261229dg";
 import { makeDice } from "./dungeon/dice.js?v=20261208snd";
 import { makeDungeonSound } from "./dungeon/sound.js?v=20261208snd";
 import { makeBuilder } from "./dungeon/build.js?v=20261208b";
-import { makeTable } from "./dungeon/table.js?v=20261211fx";
+import { makeTable } from "./dungeon/table.js?v=20261229dg";
 
 const CELL = 2.0;                 // metres per map square
 const WALLH = 3.4;                // painted walls
@@ -174,7 +174,7 @@ export default {
     miniTex.colorSpace = THREE.SRGBColorSpace;
     const miniMesh = new THREE.Mesh(new THREE.PlaneGeometry(PL.w - 0.3, PL.d - 0.3), new THREE.MeshStandardMaterial({ map: miniTex, roughness: 0.85, emissive: "#ffffff", emissiveMap: miniTex, emissiveIntensity: 0.25 }));
     miniMesh.rotation.x = -Math.PI / 2;
-    miniMesh.position.set(PL.x, PL.h + 0.01, PL.z);
+    miniMesh.position.set(PL.x, PL.h + 0.035, PL.z);           // just above the wooden rim's top (at PL.h + 0.01): level with it, they flickered
     kit.add(miniMesh);
     kit.click(miniMesh, () => pickCampaign());
     if (!EXPORT) {                                           // exported there's no campaign to choose and you just walk in
@@ -479,6 +479,7 @@ export default {
           im.setMatrixAt(i, m4);
         });
         im.castShadow = !k.fog; im.receiveShadow = !k.fog;
+        im.userData.tall = true;                         // lowered in the tabletop view (see wallHeight)
         add(im);
         if (!k.fog) { L.cam.push(im); L.tcam.push(im); if (r) r.camBlockers.push(im); }
       }
@@ -499,6 +500,7 @@ export default {
             m4.makeRotationY(pos[i * 3 + 2]).setPosition(pos[i * 3], (WALLH + 0.6) / 2, pos[i * 3 + 1]);
             im.setMatrixAt(i, m4);
           }
+          im.userData.tall = true;
           add(im);
         }
       }
@@ -513,6 +515,7 @@ export default {
           const im = new THREE.InstancedMesh(kit.pk.boxUV(kit.pk.rbox(CELL * 0.55, 0.7, CELL * 0.55, 0.06, 2, 1), 0.5), M.wall, merl.length);
           merl.forEach(([x, y], i) => { m4.makeTranslation(cx(x) + CELL / 2, WALLH + 0.35, cz(y) + CELL / 2); im.setMatrixAt(i, m4); });
           im.castShadow = true;
+          im.userData.crown = true;                      // hidden while the walls are low
           add(im);
         }
       }
@@ -533,6 +536,37 @@ export default {
       for (const q of rects(cols, rows, (x, y) => BLOCKED.includes(T[y * cols + x]))) {
         L.tblocks.push(block(cx(q.x) + q.w * CELL / 2, cz(q.y) + q.h * CELL / 2, q.w * CELL, q.h * CELL, 9));
       }
+      wallHeight(true);
+    }
+
+    // ---- Low walls (the tabletop view) -------------------------------------------------------------------------------------
+    // Leaning over the table, 3.4 m walls stood between you and the room you were looking into: a wall on the near side
+    // of a room hid half of it, and a whole corridor behind it. So in the 2.5D view the walls (and rock, fog, doors) drop
+    // to about knee height, like a cut-away dollhouse or a 3D-printed dungeon tile set: you see every room's outline and
+    // everyone in it. Walking round as your avatar they're always full height. "Walls" on the bar (or H) puts them up
+    // again in 2.5D, remembered per browser. It changes only how you see the map; nothing else.
+    const LOWWALL = 1.0;                                  // metres, in the tabletop view
+    const lowWalls = () => !!st.table && store.get("ace-dg-walls") !== "tall";
+    let wallK = 1;
+    /** Squash (or stand up) everything tall in the level to fit the view. force: after the terrain was remade. */
+    function wallHeight(force) {
+      const k = lowWalls() ? LOWWALL / WALLH : 1;
+      if (k === wallK && !force) return;
+      wallK = k;
+      if (L.terrain) for (const o of L.terrain.children) {
+        if (o.userData.tall) o.scale.y = k;                // instances stand on y = 0, so they shrink down onto the floor
+        if (o.userData.crown) o.visible = k === 1;
+      }
+      for (const d of L.doors.values()) d.g.scale.y = k;
+      for (const s of L.labels.values()) s.mesh.position.y = k === 1 ? WALLH + 1.6 : 3.2;
+      shadowsMoved();
+    }
+    function toggleWalls() {
+      if (!st.table) { kit.toast("Walls are always full height when you walk round. In 2.5D you can lower them.", 3500); return; }
+      store.set("ace-dg-walls", lowWalls() ? "tall" : "low");
+      wallHeight();
+      kit.toast(lowWalls() ? "Walls down: you can see into every room." : "Walls up to full height.", 2500);
+      updateHud();
     }
 
     // ---- Props, one by one -----------------------------------------------------------------------------------------------
@@ -585,7 +619,8 @@ export default {
         const on = lit.some(([, x]) => x === e);
         if (on && !e.light) {
           const big = e.pr.k === "campfire";
-          const l = e.light = new THREE.PointLight(big ? "#ff9a3c" : "#ffa24d", big ? 14 : 9, big ? 12 : 9, 1.6);
+          // softer than before (14 / 9): on wooden floors the torches burned a bright orange patch round every one
+          const l = e.light = new THREE.PointLight(big ? "#ffa860" : "#ffb070", big ? 9 : 6, big ? 11 : 8.5, 1.6);
           l.userData.bake = true;
           l.position.set(0, big ? 1.2 : 2.3, 0);
           e.g.add(l);
@@ -739,6 +774,7 @@ export default {
       d.u = EXPORT ? { label: "" }                     // the sample dungeon's doors just stand open
         : use({ x: mx, z: mz, r: 2.4, label: "Open the door", onUse: () => send("door", { sc: sc.id, id: w.id }) });
       hinge.rotation.y = d.open * Math.PI * 0.55;
+      g.scale.y = wallK;                                 // the same height as the walls round it
       setDoorBlock(d);
       return d;
     }
@@ -751,6 +787,21 @@ export default {
     // ---- Tokens: 3D figures (people are Hangout characters, monsters are models) ---------------------------------------
     // Your own token is you: walking moves it (see walkStep). Anyone else who's walking their token here hides their
     // figure too, so you see their avatar where their token is. The DM can take any token over ("Walk as this").
+    // the round bases: one shape per token size and one matte material per colour, shared (and kept) for the visit
+    const BASEH = 0.08;
+    const baseGeos = new Map(), baseMats = new Map();
+    function baseGeo(size) {
+      if (!baseGeos.has(size)) {
+        const r = Math.min(CELL * size / 2 - 0.08, 0.58 * size);
+        baseGeos.set(size, kit.pk.lathe([[0, 0], [r, 0], [r, BASEH * 0.6], [r - 0.04, BASEH], [0, BASEH]], 32));
+      }
+      return baseGeos.get(size);
+    }
+    function baseMat(c) {
+      c = /^#[0-9a-f]{6}$/i.test(c || "") ? c : "#6b6a66";
+      if (!baseMats.has(c)) baseMats.set(c, new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(0.8), roughness: 0.75 }));
+      return baseMats.get(c);
+    }
     function tagSprite(text, sub, colour) {
       const c = document.createElement("canvas");
       c.width = 512; c.height = sub ? 150 : 96;
@@ -816,15 +867,24 @@ export default {
           const g = new THREE.Group();
           const fig = makeCreature(THREE, t, { shadows: !mobile });
           g.add(fig.group);
+          // Every figure stands on a round base in its token's colour, like a painted mini: the same colour code as
+          // Tabletop (the DM's green friends, red foes, your own colour), now that clothes come from who they are.
+          let base = null;
+          if (kind !== "marker") {
+            base = new THREE.Mesh(baseGeo(size), baseMat(t.c));
+            base.receiveShadow = true;
+            g.add(base);
+            fig.group.position.y = BASEH;
+          }
           const ring = new THREE.Mesh(new THREE.RingGeometry(size * 0.62, size * 0.78, 32), own(new THREE.MeshBasicMaterial({ color: "#ffd43b", transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })));
-          ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; ring.visible = false;
+          ring.rotation.x = -Math.PI / 2; ring.position.y = BASEH + 0.02; ring.visible = false;
           g.add(ring);
           g.position.set(wx, 0, wz);
           fig.group.rotation.y = 0;                         // facing south (towards the hall) until it moves
           level.add(g);
           const id = t.id;
           kit.click(g, () => { table.noteClick(); tokenPanel(id); });
-          m = { g, fig, ring, key, tag: null, tagKey: "", x: wx, z: wz, ghost: null, down: false };
+          m = { g, fig, ring, base, key, tag: null, tagKey: "", x: wx, z: wz, ghost: null, down: false };
           L.tokens.set(t.id, m);
         }
         if (Math.abs(m.x - wx) > 0.01 || Math.abs(m.z - wz) > 0.01) {
@@ -854,8 +914,11 @@ export default {
         if (ringCol) m.ring.material.color.set(ringCol);
         m.turn = t.id === turn;
         if (!m.fig.avatar && m.ghost !== !!t.hidden) { ghostly(m.fig.group, !!t.hidden); m.ghost = !!t.hidden; }
-        const down = (t.mhp && (t.hp ?? 1) <= 0) || t.look === "down";
-        if (down !== m.down) { m.down = down; m.fig.group.rotation.z = down ? Math.PI / 2 * 0.95 : 0; m.fig.group.position.y = down ? 0.35 : 0; }
+        // out of the fight, or named as lying there ("Corvin Hale (dead)", "Goat carcass", "...asleep"): laid down
+        const down = (t.mhp && (t.hp ?? 1) <= 0) || t.look === "down" || m.fig.pose === "lie";
+        const lift = m.base ? BASEH : 0;
+        if (down !== m.down) { m.down = down; m.fig.group.rotation.z = down ? Math.PI / 2 * 0.95 : 0; m.fig.group.position.y = down ? 0.35 + lift : lift; }
+        if (m.base) m.base.material = baseMat(t.hidden && dm ? "#b197fc" : t.c);
       }
       for (const [id, m] of L.tokens) if (!seen.has(id)) { dropFigure(m); L.tokens.delete(id); }
       if (!partyBase && base) {
@@ -961,7 +1024,7 @@ export default {
         if (L.labels.has(key)) continue;
         const s = kit.text({ text: lb.text, w: 7, h: 0.9, size: 64, color: lb.dm ? "#d0bfff" : "#fff4d6", glow: "#000000", px: 1024 });
         kit.root.remove(s.mesh);
-        s.mesh.position.set(cx(lb.x), WALLH + 1.6, cz(lb.y));
+        s.mesh.position.set(cx(lb.x), wallK === 1 ? WALLH + 1.6 : 3.2, cz(lb.y));
         own(s.mesh.material);
         s.mesh.material.depthTest = true;
         level.add(s.mesh);
@@ -1625,6 +1688,7 @@ export default {
       party: '<circle cx="9" cy="7" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 21a6 6 0 0 1 12 0M14 21a4.5 4.5 0 0 1 8 0"/>',
       flat: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
       keys: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>',
+      walls: '<path d="M3 21h18M5 21v-6h14v6M5 15V9h6v6M11 9V3h8v12"/>',
       build: '<path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9"/><path d="M17.6 6.4 15 4l3-1 3 3-1 3-2.4-2.6zM12 9l3 3"/>',
     };
     const btn = (a, label, key, extra = "") => `<button type="button" class="dg-btn" data-a="${a}" ${extra}><svg viewBox="0 0 24 24">${ICON[a]}</svg><span>${label}</span>${key ? `<kbd>${key}</kbd>` : ""}</button>`;
@@ -1641,6 +1705,7 @@ export default {
         ${btn("build", "Build", "B", "title=\"Build this map in 3D (it saves into Tabletop)\" hidden")}
         ${btn("view", "Map", "", "title=\"Look down on the whole map\" hidden")}
         <span class="dg-seg" data-seg hidden>${btn("table", "2.5D", "", "title=\"Lean over the map like a table: click a square and your mini walks there\"")}${btn("flat", "2D", "V", "title=\"The flat Tabletop map (only for you)\"")}${btn("walk", "Walk", "", "title=\"Walk round in 3D as your avatar\"")}</span>
+        ${btn("walls", "Low walls", "H", "title=\"Lower the walls so you can see into every room (only for you, only in 2.5D)\" hidden")}
         ${btn("party", "Split up", "", "title=\"The party moves as one token. Split up to move everyone on their own (a fight), regroup to move together again\" hidden")}
         ${btn("leave", "Entrance", "", "title=\"Back to the entrance hall\" hidden")}
         ${btn("keys", "Keys", "?", "title=\"Keyboard shortcuts\"")}
@@ -1663,12 +1728,15 @@ export default {
         if (k === "walk") setView("walk");
         if (k === "party") { const sc = curScene(), P = table.party(); if (sc) send("party", { sc: sc.id, together: !P.together }); }
         if (k === "keys") keyCard();
+        if (k === "walls") toggleWalls();
         a.blur();
       });
       updateHud();
     }
     function updateHud() {
       drawInit();
+      if (st.backToTable && !builder.on) { st.backToTable = false; if (st.inLevel && !st.flat && view() === "table") { table.start(); return; } }
+      wallHeight();                                       // the tabletop view came or went: walls down or up
       if (!hud) return;
       const S = st.S, dm = !!(S && S.dm), sc = curScene(), wt = walkToken();
       hud.querySelector("[data-name]").textContent = st.slug ? campName() : st.online === false ? "Server off" : "Pick one";
@@ -1689,6 +1757,9 @@ export default {
       pb.querySelector("span").textContent = P.together ? "Split up" : "Regroup";
       pb.classList.toggle("on", !P.together);
       hud.querySelector('[data-a="view"]').classList.toggle("on", !!st.viewing);
+      const wb = hud.querySelector('[data-a="walls"]');
+      wb.hidden = !st.inLevel || !st.table || builder.on;
+      wb.classList.toggle("on", lowWalls());
       hud.querySelector('[data-a="token"]').hidden = !st.inLevel || !!myToken() || dm || !S;
       const tip = hud.querySelector("[data-tip]");
       const fogged = sc && sc.tiles && sc.tiles.includes("?");
@@ -1705,7 +1776,7 @@ export default {
       const show = () => window.ACE_KEYS.toggle("3d", !!(st.S && st.S.dm));
       if (window.ACE_KEYS) return show();
       const s = document.createElement("script");
-      s.src = "../together/dnd/keys.js?v=20261229";
+      s.src = "../together/dnd/keys.js?v=20261229dg";
       s.onload = show;
       document.head.appendChild(s);
     }
@@ -1737,6 +1808,7 @@ export default {
         else if (st.S.dm) send("init_prev", {});
       }
       if (k === "b" && st.S && st.S.dm && (st.inLevel || !st.sig)) { e.preventDefault(); builder.toggle(); }
+      if (k === "h" && st.inLevel && st.table && !builder.on) { e.preventDefault(); toggleWalls(); }
     }
 
     // ---- Coming and going --------------------------------------------------------------------------------------------------
@@ -1829,11 +1901,33 @@ export default {
         m.fig.setMoving(dist > 0.05 ? 1 : 0, dt);
         const owner = m.t ? ownerOf(m.t) : "";
         const stoodIn = !st.table && ((wt && wt.id === m.t.id) || (owner && walkers.has(owner) && owner !== kit.live.playerId()));
-        if (m.tag) { const k = (st.table ? 1.8 : 1) / m.g.scale.x; if (m.tag.userData.k !== k) { m.tag.userData.k = k; m.tag.scale.copy(m.tag.userData.base).multiplyScalar(k); } }
+        if (m.tag) {
+          // leaning over the table, tags keep about the same size on screen as you zoom (they used to be fixed at 1.8x:
+          // zoomed in they covered the minis, zoomed out they were unreadable specks)
+          const zk = st.table ? Math.max(1, Math.min(3.4, table.dist / 10.5)) : 1;
+          const k = Math.round(zk / m.g.scale.x * 20) / 20; if (m.tag.userData.k !== k) { m.tag.userData.k = k; m.tag.scale.copy(m.tag.userData.base).multiplyScalar(k); }
+          // walking, a name tag right in front of the camera filled half the screen: tags fade out as you get close
+          // (from 5 m down to 2.5 m) and are back as soon as you step away. Leaning over the table they always show.
+          let op = 1;
+          if (!st.table && cam) {
+            const d = Math.hypot(cam.position.x - m.g.position.x, cam.position.z - m.g.position.z);
+            op = Math.max(0, Math.min(1, (d - 2.5) / 2.5));
+          }
+          if (m.tag.material.opacity !== op) m.tag.material.opacity = op;
+        }
         m.g.visible = !stoodIn;
         if (m.turn) m.ring.material.opacity = 0.7 + Math.sin(t * 1.6) * 0.2;
       }
-      if (cam) for (const l of L.labels.values()) l.mesh.quaternion.copy(camQ);   // a Map since #126
+      if (cam) for (const l of L.labels.values()) {
+        l.mesh.quaternion.copy(camQ);                   // (a Map since #126)
+        // walking, labels far across the map (a dozen over the walls at once) fade out; close by and from above they show
+        let op = 1;
+        if (!st.table) {
+          const d = Math.hypot(cam.position.x - l.mesh.position.x, cam.position.z - l.mesh.position.z);
+          op = Math.max(0, Math.min(1, (34 - d) / 14));
+        }
+        if (l.mesh.material.opacity !== op) { l.mesh.material.opacity = op; l.mesh.material.transparent = true; l.mesh.visible = op > 0.01; }
+      }
       if (partyBase && partyBase.visible) {                // the party's base slides along under them
         const [bx, bz] = partyBase.userData.to, k = Math.min(1, dt * 6);
         let near = null;
@@ -1842,7 +1936,10 @@ export default {
         else partyBase.position.set(partyBase.position.x + (bx - partyBase.position.x) * k, 0.06, partyBase.position.z + (bz - partyBase.position.z) * k);
       }
       table.frame(dt);
-      if (builder.on && table.on) table.stop();
+      // Building from the 2.5D view: building is done standing in the level, so step in. (Before, the table switched off
+      // with your avatar still parked in the entrance hall, which counted as leaving the level and stopped building at
+      // once: B did nothing in 2.5D.) When you stop building you're back at the table.
+      if (builder.on && table.on) { table.stop(); arrive(); st.backToTable = true; }
       dice.step(dt);
       builder.frame();
       const now = performance.now();
@@ -1857,9 +1954,13 @@ export default {
       const s = document.createElement("style");
       s.id = "dg-css";
       s.textContent = `
-.dg-hud{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;
+/* The bar sits a little left of centre and never reaches the Hangout's emote and chat buttons (bottom right, ~120 px):
+   it used to run under them in the level, so there was no way to open chat mid-session. Too many buttons wrap to a
+   second row instead. */
+.dg-hud{position:fixed;left:calc(50% - 66px);bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;
+  flex-wrap:wrap;justify-content:center;
   padding:7px;border-radius:16px;background:rgba(12,11,10,.86);border:1px solid rgba(200,137,44,.45);box-shadow:0 10px 30px rgba(0,0,0,.45);
-  backdrop-filter:blur(8px);color:#f1e2c4;font:600 14px Rajdhani,system-ui,sans-serif;width:max-content;max-width:calc(100vw - 20px);box-sizing:border-box}
+  backdrop-filter:blur(8px);color:#f1e2c4;font:600 14px Rajdhani,system-ui,sans-serif;width:max-content;max-width:calc(100vw - 140px);box-sizing:border-box}
 .dg-hud button{font:inherit;color:inherit;cursor:pointer}
 .dg-hud [hidden]{display:none}
 .dg-camp{display:flex;flex-direction:column;align-items:flex-start;line-height:1.05;padding:5px 12px;border-radius:11px;border:1px solid rgba(200,137,44,.35);background:rgba(255,255,255,.04);max-width:200px}
@@ -1872,14 +1973,19 @@ export default {
 .dg-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .dg-btn kbd{font:700 11px system-ui;padding:2px 6px;border-radius:5px;background:rgba(0,0,0,.25);color:inherit;box-shadow:none;opacity:.8}
 .dg-camp:hover,.dg-btn:hover{border-color:#f0b463}
-.dg-tip{margin:0;padding:0 8px 0 4px;font-size:15px;color:#e0b97a;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dg-tip{margin:0;padding:0 8px 0 4px;font-size:15px;color:#e0b97a;white-space:nowrap;min-width:0;max-width:340px;overflow:hidden;text-overflow:ellipsis}
+/* the hint sits just above the bar, so the bar itself stays one row of buttons */
+body:has(#usePrompt:not([hidden])) .dg-hud .dg-tip{display:none}   /* the Hangout's "E: open the door" prompt sits there */
+.dg-hud .dg-tip{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);max-width:none;padding:3px 12px;border-radius:9px;
+  background:rgba(12,11,10,.78);pointer-events:none;font-size:14px}
+@media (max-width:1500px){.dg-btn kbd{display:none}.dg-btn{padding:0 11px}}
 .dg-hud>button,.dg-seg{flex-shrink:0}
 .dg-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}
 .dg-list li{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
 .dg-list li.on{border-color:#c8892c}
 .dg-list li div{flex:1;display:flex;flex-direction:column;min-width:0}
 .dg-list small{opacity:.7}
-body.touch .dg-hud{bottom:auto;top:58px;flex-wrap:wrap;justify-content:center;gap:5px;padding:5px}
+body.touch .dg-hud{bottom:auto;top:58px;left:50%;max-width:calc(100vw - 20px);flex-wrap:wrap;justify-content:center;gap:5px;padding:5px}
 body.touch .dg-btn kbd,body.touch .dg-btn span,body.touch .dg-tip{display:none}
 body.touch .dg-btn{width:40px;padding:0;justify-content:center}
 @media (max-width:860px){.dg-btn kbd,.dg-tip{display:none}.dg-hud{flex-wrap:wrap;justify-content:center}}
