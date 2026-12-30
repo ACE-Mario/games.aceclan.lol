@@ -90,6 +90,8 @@ TESTS = [
          "Australian Citizenship Test bank: 4 different choices, booklet line, right answer not a giveaway"),
     Test("longshot-questions", {"quick"}, py("gameshows/longshot/tools/check.py"), "Long Shot answers parse, no near-duplicates"),
     Test("case-files", {"quick"}, py("party/case/tools/check_cases.py"), "Case Files: answers are choices, steps point at real cards"),
+    Test("yearbook-rules", {"quick"}, py("server/playtest/yearbook_rules.py"),
+         "Yearbook: bets, split room, written prompts, leader swap, no repeats, biggest fan"),
     Test("micdrop-bars", {"quick"}, py("party/micdrop/tools/check.py"), "Mic Drop bars.txt lines fit + the rhyme ear's known answers"),
     Test("readroom-rules", {"quick"}, py("server/playtest/readroom_rules.py"),
          "Read the Room: question bank, Split side-first answers, the Stray, hot seat order, awards"),

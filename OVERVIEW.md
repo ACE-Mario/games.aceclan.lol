@@ -263,11 +263,17 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   `deadair.py` (balance numbers at the top, checked with bot sims)
 - `yearbook/`: Yearbook, "who in this room is most likely to..." (Game Kit, rounds): each prompt everyone secretly votes who fits,
   bets 1-3 chips on who the room will pick most (+100/chip right incl. ties, -50/chip wrong, +50 called it alone, last prompt
-  doubled); being picked scores nothing. End screen = yearbook page per player (titles won + awards: Mind Reader, Main
-  Character, In Sync, Lone Wolf, Honest Mirror, High Roller) with Save as image. `prompts.txt` (`[pack]` lines: everyday,
-  whatif, online, future; generic, no clan in-jokes), `game.json`, page `yearbook.js` on `shared/kit.js` (host lines from
-  `voice/lines.json` played through `AceVoice` at game moments, variants `id_N` picked by round; spoken How to play in
-  `voice/howto.json`). `yearbook.py` (KitGame)
+  doubled); being picked scores nothing. Split room (3+ votes, nobody above 1) = no title, bets handed back. Options: Your own
+  prompts (a "write" phase first; the room's prompts replace pack ones, tagged "written by someone in this room", authors never
+  sent), the leader's Swap prompt (3 a game, picks reset), and the room remembers played prompts (`Room.yearbook_seen`) so Play
+  again deals new ones. Reveal: votes drop in one at a time (`beat` in the reveal; result, your result, bets and scores wait
+  behind the drum roll; the "most likely" log line is written at end_reveal so its toast doesn't spoil it). End screen = yearbook
+  page per player (titles won, biggest fan = who voted for them most, awards: Mind Reader, Main Character, In Sync, Lone Wolf,
+  Honest Mirror, High Roller) with Save / Copy / Share as image. `prompts.txt` (`[pack]` lines: everyday, whatif, online, trips,
+  future; ~190 generic prompts, no clan in-jokes), `game.json`, page `yearbook.js` on `shared/kit.js` (host lines from
+  `voice/lines.json` played through `AceVoice` at game moments, variants `id_N` picked by round, result lines held until the
+  drum roll ends; spoken How to play in `voice/howto.json`). `yearbook.py` (KitGame). Tests: `server/playtest/yearbook_rules.py`
+  (quick set) + `server/playtest/yearbook_browsers.js` (3 browsers, server on 5050)
 - `micdrop/`: Mic Drop, rhyme battle (own design, Game Kit): players paired into battles ("Cats vs Dogs", one side each), the game
   writes lines 1 + 3 of a verse (`bars.txt` [setup] with rhyme hints), you write 2 + 4; then each battle is performed over a
   beat made in the browser from `beats.json` (Web Audio drum machine, no samples), read by the robot MC (speechSynthesis),

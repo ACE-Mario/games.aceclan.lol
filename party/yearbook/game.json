@@ -6,16 +6,19 @@
   "bots": true,
   "options": [
     {"key": "rounds", "label": "Prompts", "choices": [["10", "10 prompts"], ["15", "15 prompts"], ["6", "6 prompts (quick)"]]},
-    {"key": "pack", "label": "Prompt pack", "choices": [["mix", "A bit of everything"], ["everyday", "Everyday life"], ["whatif", "Silly what-ifs"], ["online", "Online and games"], ["future", "Ten years from now"]]},
+    {"key": "pack", "label": "Prompt pack", "choices": [["mix", "A bit of everything"], ["everyday", "Everyday life"], ["whatif", "Silly what-ifs"], ["online", "Online and games"], ["trips", "Trips and nights out"], ["future", "Ten years from now"]]},
+    {"key": "own", "label": "Your own prompts", "choices": [["0", "Off"], ["1", "Everyone writes 1"], ["2", "Everyone writes 2"]]},
     {"key": "clock", "label": "Time to pick", "choices": [["40", "40 seconds"], ["60", "60 seconds"], ["25", "25 seconds"]]}
   ],
-  "phases": {"vote": "Vote and bet", "reveal": "The room has spoken"},
+  "phases": {"write": "Write a prompt", "vote": "Vote and bet", "reveal": "The room has spoken"},
   "rules": [
     "Each round there's a prompt: <b>who's most likely to...</b> lose their phone while holding it, or survive a zombie film?",
     "In secret, everyone picks three things: <b>who fits</b> (anyone, yourself included), <b>who the room will pick most</b>, and how many <b>chips</b> (1 to 3) to bet on that.",
-    "The reveal shows every vote. A bet on the top pick wins <b>100 a chip</b> (ties count). A wrong bet loses <b>50 a chip</b>. The only one who called it gets <b>+50</b>.",
+    "The reveal shows every vote, one at a time. A bet on the top pick wins <b>100 a chip</b> (ties count). A wrong bet loses <b>50 a chip</b>. The only one who called it gets <b>+50</b>.",
+    "If everyone picks someone different, it's a <b>split room</b>: no winner, and every bet is handed back.",
     "Being voted for scores nothing: the points are all in reading the room. The last prompt is <b>Last call</b>: every bet counts double.",
-    "At the end everyone gets a yearbook page with the titles the room gave them, plus awards like Mind Reader and Lone Wolf."
+    "Turn on <b>Your own prompts</b> and everyone writes one or two before the game; they're mixed in, and nobody sees who wrote which. The leader can <b>swap</b> a prompt that falls flat (3 a game).",
+    "At the end everyone gets a yearbook page with the titles the room gave them, their biggest fan, plus awards like Mind Reader and Lone Wolf."
   ],
   "made_with": "gamekit 2026-12-27"
 }

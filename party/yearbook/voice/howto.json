@@ -30,6 +30,11 @@
   "context": "How to play (plays line after line when someone presses Listen in the How to play box). Friendly host, unhurried."
  },
  {
+  "id": "howto-split",
+  "text": "And if every single vote goes to someone different, that's a split room. There's no winner, so everyone gets their chips back.",
+  "context": "How to play (plays line after line when someone presses Listen in the How to play box). Friendly host, unhurried."
+ },
+ {
   "id": "howto-7",
   "text": "Getting voted for doesn't win or lose you anything. The points are all about reading the room. And on the very last prompt, it's last call: every bet counts double, so anyone can still catch up.",
   "context": "How to play (plays line after line when someone presses Listen in the How to play box). Friendly host, unhurried."
@@ -37,6 +42,11 @@
  {
   "id": "howto-8",
   "text": "At the end, everyone gets their own yearbook page, with every title the room gave them, plus a few awards. Mind Reader, Lone Wolf, Main Character, and more. You can save it as a picture to share.",
+  "context": "How to play (plays line after line when someone presses Listen in the How to play box). Friendly host, unhurried."
+ },
+ {
+  "id": "howto-own",
+  "text": "Want to write your own? The leader can turn on Your own prompts, and everyone writes one or two before we start. I'll mix them in and never tell who wrote what. And if a prompt falls flat, the leader can swap it for a new one.",
   "context": "How to play (plays line after line when someone presses Listen in the How to play box). Friendly host, unhurried."
  },
  {
