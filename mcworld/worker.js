@@ -5,13 +5,15 @@
 //                                                     or { kind: "local", regions: { "r.0.0": File, ... } }
 //                   { type: "view", cx, cz, r }        where the camera is (chunk) and how far to draw (chunks)
 //   worker -> page  { type: "palette", add: [[id, state, label, collide, liquid, drawn], ...] }   new block kinds, before any chunk uses them
-//                   { type: "chunk", cx, cz, meshes: [3 x {pos, col, lit, idx}], blocks, top, height }
+//                   { type: "chunk", cx, cz, meshes: [3 x {pos, col, lit, idx}], blocks, top, height, things }
+//                     things = the chunk's signs, containers and lecterns (see readThings below)
 //                   { type: "drop", keys: ["cx,cz", ...] }   chunks that went out of range
 //                   { type: "status", loaded, queued, failed, error }
 
 import { readNBT, unpack, decodeChunk, MIN_Y, H } from "./anvil.js";
 import { blockInfo } from "./blocks.js";
 import { Table, meshColumn, topView } from "./mesher.js";
+import { readThings } from "./things.js";
 
 const BATCH = 32;                 // chunks per request
 const PARALLEL = 3;               // requests at once
@@ -173,7 +175,7 @@ async function take(list) {
         const root = readNBT(await unpack(comp, bytes));
         if (g !== gen) return;
         col = decodeChunk(root, idOf);
-        if (col && !col.empty) fixLight(col); else col = null;
+        if (col && !col.empty) { fixLight(col); col.things = readThings(root); } else col = null;
       } catch (err) {
         failed++; lastError = "chunk " + k + ": " + (err.message || err);
         col = null;
@@ -229,6 +231,6 @@ function meshReady() {
     const height = top.height.slice();
     const transfer = [blocks.buffer, top.px.buffer, height.buffer];
     for (const m of meshes) transfer.push(m.pos.buffer, m.col.buffer, m.lit.buffer, m.idx.buffer);
-    self.postMessage({ type: "chunk", cx: x, cz: z, meshes, blocks, top: top.px, height, minY: MIN_Y }, transfer);
+    self.postMessage({ type: "chunk", cx: x, cz: z, meshes, blocks, top: top.px, height, minY: MIN_Y, things: col.things || [] }, transfer);
   }
 }

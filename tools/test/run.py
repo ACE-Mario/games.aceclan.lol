@@ -120,6 +120,7 @@ TESTS = [
          "ACE Casino blackjack coach: chart cells + 2M book hands near the textbook edge"),
     Test("whoami-rules", {"quick"}, py("server/playtest/whoami_rules.py"), "Who Am I? deal, no repeats, fix an answer, card worth, trail"),
     Test("chess-rules", {"quick"}, node("hangout/rooms/chessroom/test.mjs"), "Chess Room move generator (perft counts)"),
+    Test("mcworld-saves", {"quick"}, py("server/playtest/mcsave_test.py"), "Minecraft world viewer: save reading, LZ4, maps, signs, chests"),
     Test("senseless-signals", {"quick"}, node("party/senseless/signals/test_signals.mjs"), "every Senseless hand signal pose is sane"),
     Test("satisfactory-blueprints", {"quick"}, node("tools/satisfactory/test_blueprints.js"), "blueprint analyser on sample .sbp files"),
     Test("poker-rules", {"quick"}, py("server/playtest/poker_rules.py"),

@@ -93,7 +93,46 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-
 .tbtn { width: 58px; height: 58px; border-radius: 16px; border: 1px solid var(--line-strong); background: rgba(14, 15, 21, .7);
   color: var(--text); font-size: 22px; }
 
+/* ---- minimap, sign labels, cut-away chip, toast (Dec 29) ---- */
+.mini { position: fixed; z-index: 10; right: 12px; top: 82px; width: 180px; height: 180px; padding: 0; border-radius: 50%;
+  cursor: pointer; overflow: hidden; }
+#hud:has(.panel:not([hidden])) .mini { display: none; }
+.labels { position: fixed; inset: 0; z-index: 8; pointer-events: none; overflow: hidden; }
+.sign { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; padding: 5px 9px 6px; border-radius: 6px;
+  background: rgba(70, 48, 26, .88); border: 1px solid rgba(255, 220, 160, .35); color: #fff4dc; text-align: center;
+  font: 700 13px/1.3 Manrope, sans-serif; white-space: pre; box-shadow: 0 4px 14px rgba(0, 0, 0, .4); will-change: transform; }
+.sign.glow { color: #fffbe6; text-shadow: 0 0 6px #ffd76a; }
+.look { border: 1px solid var(--line-strong); color: var(--text); font-family: inherit; cursor: default; }
+.look.can { cursor: pointer; border-color: var(--accent, #45c58a); }
+.look kbd { font: 800 11px ui-monospace, monospace; padding: 1px 5px; border-radius: 5px; background: var(--surface-3); margin-left: 4px; }
+.cutchip { position: fixed; z-index: 10; left: 50%; top: 76px; transform: translateX(-50%); padding: 6px 12px; font-size: 13px; font-weight: 700; }
+.toast { position: fixed; z-index: 25; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 16px; font-weight: 700; }
+.search { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line-strong);
+  background: var(--surface-1); color: var(--text); font: 600 13px Manrope, sans-serif; }
+.panel h3 small { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--muted); }
+.goto.save input { font-family: Manrope, sans-serif; }
+.player .del { margin-left: auto; color: var(--muted); font-weight: 800; padding: 0 4px; }
+.player .del:hover { color: #ff7a7a; }
+.player .sg { background: #8a6a3c; }
+.thing { width: min(420px, calc(100vw - 24px)); }
+.thing .close { position: absolute; top: 12px; right: 12px; }
+.thing .sub { color: var(--text-2); font-size: 13px; margin: -6px 0 12px; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.slot { padding: 7px 9px; border-radius: 10px; background: var(--surface-1); border: 1px solid var(--line); font-size: 13px; }
+.slot b { display: block; font-size: 13px; }
+.slot small { color: var(--text-2); }
+.slot .n { float: right; font-weight: 800; color: var(--gold); }
+.signface { background: #c9a46a; color: #2a1a08; border-radius: 8px; padding: 14px; text-align: center; font: 700 16px/1.5 Manrope, sans-serif;
+  white-space: pre-wrap; box-shadow: inset 0 0 0 3px rgba(0, 0, 0, .15); margin-bottom: 10px; }
+.page { background: #f4ecd8; color: #2a2116; border-radius: 8px; padding: 14px; white-space: pre-wrap; font: 500 14px/1.55 Georgia, serif; min-height: 160px; }
+.pager { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 13px; color: var(--text-2); }
+.mapat { position: absolute; left: 14px; top: 14px; padding: 6px 12px; font: 600 13px ui-monospace, monospace; }
+.mapzoom { position: absolute; right: 14px; top: 60px; display: grid; gap: 6px; }
+.maplegend { position: absolute; left: 14px; bottom: 14px; padding: 8px 12px; display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.maplegend label { display: flex; gap: 6px; align-items: center; }
+
 @media (max-width: 720px) {
+  .mini { width: 120px; height: 120px; top: 120px; }
   .bar .title b { max-width: 150px; }
   .coords { font-size: 11px; }
   .click { display: none; }

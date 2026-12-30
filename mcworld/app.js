@@ -6,10 +6,17 @@
 // worker.js fetches, unpacks and meshes chunks; this file draws them, moves the camera, and runs the panels.
 //
 // The address remembers where you are: #w=<world>&d=<dimension>&p=x,y,z,yaw,pitch (Copy link sends it to friends).
+//
+// Dec 29 additions: far-away land past the draw distance (far.js), a cut-away view (C) that slices the world at a
+// height to see into buildings and caves, signs you can read (floating labels + a searchable list), chests, barrels
+// and lecterns you can open (E), a minimap (N), saved places (B), photos (O), a time-of-day slider, and a Map with
+// cursor coordinates, zoom buttons and markers.
 
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { readNBT, maybeGunzip, MIN_Y, H } from "./anvil.js";
 import { blockInfo } from "./blocks.js";
+import { FarTerrain, lodFromMap } from "./far.js";
+import { prettyId } from "./things.js";
 
 const ON_SERVER = ["localhost", "127.0.0.1"].includes(location.hostname);
 const SERVER = new URLSearchParams(location.search).get("server") || (ON_SERVER ? location.origin : "https://play.aceclan.lol");
@@ -18,14 +25,18 @@ const store = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem("ace-mcworld-" + k)); return v ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem("ace-mcworld-" + k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
-const settings = Object.assign({ dist: 10, speed: 14, sens: 12, fov: 75, fog: true, invert: false }, store.get("settings", {}));
+// far: 0 = off, 1..4 = how far the far-away land goes (FAR_STEPS blocks); hour: 0-24, 12 = noon
+const settings = Object.assign({ dist: 10, speed: 14, sens: 12, fov: 75, fog: true, invert: false, far: 2, hour: 12, signs: true, mini: true },
+  store.get("settings", {}));
+const FAR_STEPS = [0, 768, 1536, 3072, 6144];
 const DIM_NAMES = { overworld: "Overworld", nether: "Nether", end: "The End" };
 const DIM_LOOK = {          // sky colour by day / night, and how bright the shadows are (the Nether and End have no sky)
   overworld: { day: 0x9cc4f0, night: 0x0b1020, ambient: 0.05 },
   nether: { day: 0x3a0f0c, night: 0x3a0f0c, ambient: 0.32 },
   end: { day: 0x17121f, night: 0x17121f, ambient: 0.38 },
 };
-const TIMES = [["Day", 1], ["Sunset", 0.55], ["Night", 0.12]];
+// T steps through these hours; the slider in Settings goes anywhere in between
+const TIMES = [["Day", 12], ["Sunset", 18.6], ["Night", 0], ["Sunrise", 5.6]];
 
 // ---- State ------------------------------------------------------------------------------------------------------------
 let world = null;               // { id, name, version, spawn, dims, local?, files? }
@@ -36,10 +47,17 @@ const mapTiles = new Map();     // "cx,cz" -> ImageData (16 x 16), kept per dime
 let worker = null;
 let players = [];
 let timeIdx = 0;
+// Signs, containers and lecterns from the chunks that are loaded ("x,y,z" -> thing; see things.js), by chunk so they
+// go when the chunk does. Signs are also kept in knownSigns after their chunk goes, for the Signs list.
+const things = new Map();
+const chunkThings = new Map();      // "cx,cz" -> ["x,y,z", ...]
+const knownSigns = new Map();       // "x,y,z" -> sign (this dimension)
+let serverSigns = null;             // the games server's whole-world sign index for this dimension, once it arrives
+let cut = null;                     // cut-away height (blocks above it aren't drawn), or null for off
 
 // ---- Renderer ---------------------------------------------------------------------------------------------------------
 const canvas = $("view");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // block colours are already the colours to show
 const scene = new THREE.Scene();
@@ -49,29 +67,33 @@ camera.rotation.order = "YXZ";
 // One shader for every chunk: colour x light, where light = the brighter of sky light (times daylight) and torch light.
 const uniforms = {
   daylight: { value: 1 }, ambient: { value: 0.05 }, fogColor: { value: new THREE.Color(0x9cc4f0) },
-  fogNear: { value: 100 }, fogFar: { value: 200 }, alpha: { value: 1 },
+  fogNear: { value: 100 }, fogFar: { value: 200 }, alpha: { value: 1 }, cutY: { value: 1e6 },
 };
 const VERT = `
   attribute vec3 color; attribute vec2 lit;
-  varying vec3 vColor; varying vec2 vLit; varying float vDepth;
+  varying vec3 vColor; varying vec2 vLit; varying float vDepth; varying float vY;
   void main() {
-    vColor = color; vLit = lit;
+    vColor = color; vLit = lit; vY = position.y;     // chunk groups only move sideways, so this is the world height
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     vDepth = -mv.z;
     gl_Position = projectionMatrix * mv;
   }`;
 const FRAG = `
-  uniform float daylight, ambient, fogNear, fogFar, alpha; uniform vec3 fogColor;
-  varying vec3 vColor; varying vec2 vLit; varying float vDepth;
+  uniform float daylight, ambient, fogNear, fogFar, alpha, cutY; uniform vec3 fogColor;
+  varying vec3 vColor; varying vec2 vLit; varying float vDepth; varying float vY;
   // Minecraft's light curve: each level down is a bit darker than the last
   float curve(float l) { return l / (4.0 - 3.0 * l); }
   void main() {
+    if (vY > cutY + 0.001) discard;                  // cut-away view: everything above the cut is left out
+    float f = smoothstep(fogNear, fogFar, vDepth);
+    // with the cut on, solid blocks are drawn from both sides: the inside of a face (rock that's been sliced open)
+    // shows as flat dark stone, so the ground reads as solid and the rooms and caves in it stand out
+    if (!gl_FrontFacing) { gl_FragColor = vec4(0.13, 0.12, 0.14, alpha); return; }
     float sky = curve(vLit.x) * daylight;
     vec3 torch = curve(vLit.y) * vec3(1.0, 0.86, 0.62);
     vec3 light = max(vec3(sky), torch);
     light = ambient + (1.0 - ambient) * light;
     vec3 c = vColor * light;
-    float f = smoothstep(fogNear, fogFar, vDepth);
     gl_FragColor = vec4(mix(c, fogColor, f), alpha);
   }`;
 const makeMat = (alpha, extra = {}) => new THREE.ShaderMaterial({
@@ -80,6 +102,7 @@ const makeMat = (alpha, extra = {}) => new THREE.ShaderMaterial({
 });
 const MATS = [makeMat(1), makeMat(0.45, { side: THREE.DoubleSide }), makeMat(0.72)];
 for (const m of MATS) for (const k of Object.keys(uniforms)) if (k !== "alpha") m.uniforms[k] = uniforms[k];
+const far = new FarTerrain(scene, uniforms);
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -224,6 +247,7 @@ async function enter(w, at) {
     dims.appendChild(b);
   }
   mapTiles.clear();
+  syncSettings();                        // the far-land setting says when this world can't have any
   players = w.local ? await localPlayers(w) : await fetch(`${SERVER}/api/mcsave/${encodeURIComponent(w.id)}/players`).then(r => r.ok ? r.json() : { players: [] }).then(j => j.players).catch(() => []);
   renderPlayers();
   const startDim = at && w.dims[at.dim] ? at.dim : w.dims.overworld ? "overworld" : Object.keys(w.dims)[0];
@@ -236,6 +260,9 @@ function openDim(d, at) {
   for (const c of chunks.values()) dispose(c);
   chunks.clear();
   mapTiles.clear();
+  far.clear();
+  things.clear(); chunkThings.clear(); knownSigns.clear(); serverSigns = null;
+  loadServerSigns();
   if (worker) worker.terminate();
   worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
   worker.onmessage = onWorker;
@@ -256,7 +283,9 @@ function openDim(d, at) {
   checkInside = !waitingForGround;
   const look = DIM_LOOK[d];
   uniforms.ambient.value = look.ambient;
+  setCut(null);
   applyTime();
+  renderSigns();
   lastSent = "";
   sendView(true);
   updateHash(true);
@@ -265,6 +294,22 @@ function openDim(d, at) {
 function dispose(c) {
   scene.remove(c.group);
   for (const m of c.group.children) m.geometry.dispose();
+}
+
+/** A chunk's signs / containers / lecterns arrived (or the chunk went: list = null). */
+function setThings(k, list) {
+  for (const p of chunkThings.get(k) || []) things.delete(p);
+  chunkThings.delete(k);
+  if (!list || !list.length) return;
+  const keys = [];
+  let newSign = false;
+  for (const t of list) {
+    const p = t.x + "," + t.y + "," + t.z;
+    things.set(p, t); keys.push(p);
+    if (t.kind === "sign" && !knownSigns.has(p)) { knownSigns.set(p, t); newSign = true; }
+  }
+  chunkThings.set(k, keys);
+  if (newSign && !$("people").hidden) renderSigns();
 }
 
 function onWorker(e) {
@@ -295,11 +340,12 @@ function onWorker(e) {
     group.matrixAutoUpdate = false;
     scene.add(group);
     chunks.set(k, { group, blocks: m.blocks, height: m.height });
+    setThings(k, m.things);
     const img = new ImageData(new Uint8ClampedArray(m.top.buffer), 16, 16);   // explored chunks show on the map at once
     mapTiles.set(k, img);
     mapDirty = true;
   } else if (m.type === "drop") {
-    for (const k of m.keys) { const c = chunks.get(k); if (c) { dispose(c); chunks.delete(k); } }
+    for (const k of m.keys) { const c = chunks.get(k); if (c) { dispose(c); chunks.delete(k); } setThings(k, null); }
   } else if (m.type === "status") {
     if (m.queued > 0) showLoading(`Loading chunks… ${m.meshed} drawn, ${m.queued} on the way`);
     else if (m.error && !m.loaded) showLoading("Couldn't load this area: " + m.error);
@@ -465,7 +511,8 @@ canvas.addEventListener("wheel", e => {
   saveSettings(); syncSettings();
 }, { passive: true });
 addEventListener("keydown", e => {
-  if (e.target.closest && e.target.closest("input, textarea")) return;
+  // typing in a text box doesn't move you (but a ticked box or a slider keeps the keys working)
+  if (e.target.closest && e.target.closest("input:not([type=checkbox]):not([type=range]), textarea")) return;
   if ($("hud").hidden) return;
   keys.add(e.code);
   if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
@@ -474,7 +521,15 @@ addEventListener("keydown", e => {
   if (e.code === "KeyM") toggleMap();
   if (e.code === "KeyP") togglePanel("people");
   if (e.code === "KeyH") togglePanel("help");
-  if (e.code === "KeyT") { timeIdx = (timeIdx + 1) % TIMES.length; applyTime(); }
+  if (e.code === "KeyT") nextTime();
+  if (e.code === "KeyC") toggleCut();
+  if (e.code === "BracketLeft" && cut != null) setCut(cut - (e.ctrlKey ? 8 : 1));
+  if (e.code === "BracketRight" && cut != null) setCut(cut + (e.ctrlKey ? 8 : 1));
+  if (e.code === "KeyE") openLooked();
+  if (e.code === "KeyN") { settings.mini = !settings.mini; saveSettings(); syncSettings(); }
+  if (e.code === "KeyO") takePhoto();
+  if (e.code === "KeyB") { togglePanel("people", true); $("saveSpot").elements.name.focus(); e.preventDefault(); }
+  if (e.code === "Escape" && !$("thing").hidden) $("thing").hidden = true;
   if (e.code === "Escape" && !$("map").hidden) toggleMap(false);
 });
 addEventListener("keyup", e => keys.delete(e.code));
@@ -510,38 +565,62 @@ for (const [id, k] of [["tUp", "up"], ["tDown", "down"]]) {
 
 // ---- Panels -----------------------------------------------------------------------------------------------------------
 function togglePanel(name, open) {
+  $("thing").hidden = true;
   for (const p of ["people", "settings", "help"]) {
     const el = $(p);
     el.hidden = p === name ? (open != null ? !open : !el.hidden) : true;
   }
   if (!$(name).hidden) document.exitPointerLock?.();
+  if (name === "people" && !$("people").hidden) { renderPlaces(); renderSigns(); }
 }
 $("peopleBtn").onclick = () => togglePanel("people");
 $("setBtn").onclick = () => togglePanel("settings");
 $("helpBtn").onclick = () => togglePanel("help");
 $("modeBtn").onclick = () => setFly(!player.fly);
-$("timeBtn").onclick = () => { timeIdx = (timeIdx + 1) % TIMES.length; applyTime(); };
+$("timeBtn").onclick = nextTime;
+$("cutBtn").onclick = toggleCut;
+$("photoBtn").onclick = () => takePhoto();
 $("mapBtn").onclick = () => toggleMap();
 $("back").onclick = () => {
   if (worker) worker.terminate();
   worker = null;
   for (const c of chunks.values()) dispose(c);
   chunks.clear();
+  far.clear();
+  things.clear(); chunkThings.clear(); knownSigns.clear();
+  for (const el of signEls) el.hidden = true;
+  $("thing").hidden = true;
   world = null;
   $("hud").hidden = true; $("start").hidden = false;
   history.replaceState(null, "", location.pathname + location.search);
 };
 
+/** Daylight (0.12 at night .. 1 at noon) and how orange the sky is, for an hour of the day (0-24). */
+function dayAt(hour) {
+  // sun up from 6 to 18, with an hour of dawn and dusk either side
+  const up = Math.max(0, Math.min(1, (Math.min(hour - 5, 19 - hour)) / 2));
+  const glow = Math.max(0, 1 - Math.abs(hour - 6) / 1.3) + Math.max(0, 1 - Math.abs(hour - 18.2) / 1.3);
+  return { light: 0.12 + 0.88 * up * up * (3 - 2 * up), glow: Math.min(1, glow) };
+}
+const hourText = h => { const hh = Math.floor(h) % 24, mm = Math.round((h % 1) * 60); return `${hh % 12 || 12}:${String(mm).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}`; };
 function applyTime() {
-  const [name, light] = TIMES[timeIdx];
   const look = DIM_LOOK[dim];
-  const daylight = dim === "overworld" ? light : 0;
-  uniforms.daylight.value = daylight;
+  const { light, glow } = dayAt(settings.hour);
   const sky = new THREE.Color(look.night).lerp(new THREE.Color(look.day), dim === "overworld" ? (light - 0.12) / 0.88 : 1);
-  if (dim === "overworld" && name === "Sunset") sky.lerp(new THREE.Color(0xe0905a), 0.35);
+  if (dim === "overworld") sky.lerp(new THREE.Color(0xf2a35e), glow * 0.5);
+  uniforms.daylight.value = dim === "overworld" ? light : 0;
   scene.background = sky;
   uniforms.fogColor.value.copy(sky);
-  $("timeBtn").textContent = dim === "overworld" ? name : "Time";
+  // far-away land has no stored light: full daylight in the Overworld, a steady dim light in the End
+  far.uniforms.farLight.value = dim === "overworld" ? look.ambient + (1 - look.ambient) * light : 0.7;
+  const named = TIMES.find(t => Math.abs(t[1] - settings.hour) < 0.01);
+  $("timeBtn").textContent = dim === "overworld" ? (named ? named[0] : hourText(settings.hour)) : "Time";
+  $("hour").value = settings.hour; $("hourOut").textContent = hourText(settings.hour);
+}
+function nextTime() {
+  timeIdx = (TIMES.findIndex(t => Math.abs(t[1] - settings.hour) < 0.01) + 1) % TIMES.length;
+  settings.hour = TIMES[timeIdx][1];
+  saveSettings(); applyTime();
 }
 
 function goTo(x, y, z, d = dim, yaw) {
@@ -587,6 +666,10 @@ $("copyLink").onclick = async () => {
 function syncSettings() {
   for (const k of ["dist", "speed", "sens", "fov"]) { $(k).value = settings[k]; $(k + "Out").textContent = settings[k] + (k === "dist" ? " chunks" : k === "fov" ? "°" : ""); }
   $("fog").checked = settings.fog; $("invert").checked = settings.invert;
+  $("far").value = settings.far;
+  $("farOut").textContent = settings.far ? `${(FAR_STEPS[settings.far] / 1000).toFixed(1).replace(".0", "")} km` + (world && world.local ? " (games server worlds only)" : "") : "Off";
+  $("signsOn").checked = settings.signs; $("miniOn").checked = settings.mini;
+  $("mini").hidden = !settings.mini;
 }
 function saveSettings() { store.set("settings", settings); }
 for (const k of ["dist", "speed", "sens", "fov"]) $(k).addEventListener("input", e => {
@@ -595,6 +678,10 @@ for (const k of ["dist", "speed", "sens", "fov"]) $(k).addEventListener("input",
   if (k === "dist") sendView(true);
 });
 $("fog").onchange = e => { settings.fog = e.target.checked; saveSettings(); };
+$("far").addEventListener("input", e => { settings.far = +e.target.value; saveSettings(); syncSettings(); farAt = 0; });
+$("hour").addEventListener("input", e => { settings.hour = +e.target.value; saveSettings(); applyTime(); });
+$("signsOn").onchange = e => { settings.signs = e.target.checked; saveSettings(); };
+$("miniOn").onchange = e => { settings.mini = e.target.checked; saveSettings(); syncSettings(); };
 $("invert").onchange = e => { settings.invert = e.target.checked; saveSettings(); };
 syncSettings();
 
@@ -633,10 +720,13 @@ function topColour(name) {
   if (!c) { const t = blockInfo(name).top; c = [(t >> 16) & 255, (t >> 8) & 255, t & 255]; mapColour.set(name, c); }
   return c;
 }
+let mapFetches = 0;                // region map downloads under way (a few at once, nearest asked first)
 async function loadRegionMap(rx, rz) {
   const k = dim + ":" + rx + "," + rz;
   const have = regionMaps.get(k);
   if (have && (have.state === "loading" || have.state === "ready" || have.state === "none" || (have.state === "wait" && performance.now() < have.retry))) return;
+  if (mapFetches >= 4) return;
+  mapFetches++;
   regionMaps.set(k, { state: "loading" });
   try {
     const r = await fetch(`${SERVER}/api/mcsave/${encodeURIComponent(world.id)}/${dim}/map/r.${rx}.${rz}`);
@@ -666,12 +756,73 @@ async function loadRegionMap(rx, rz) {
       img.data[q] = cr; img.data[q + 1] = cg; img.data[q + 2] = cb; img.data[q + 3] = 255;
     }
     cv.getContext("2d").putImageData(img, 0, 0);
-    regionMaps.set(k, { state: "ready", canvas: cv });
+    // the far-away land's grid comes from the same cells (small, so it's kept; the cells themselves aren't)
+    regionMaps.set(k, { state: "ready", canvas: cv, lod: lodFromMap(cells, names, topColour) });
     mapDirty = true;
   } catch {
     regionMaps.set(k, { state: "wait", retry: performance.now() + 8000 });
+  } finally {
+    mapFetches--;
   }
 }
+/** Explored chunks, from their top-down colours (they fill in places the region maps haven't got to yet). */
+const tile = document.createElement("canvas"); tile.width = tile.height = 16;
+const tg = tile.getContext("2d");
+function drawTiles(g, ox, oz, s, w, h) {
+  for (const [k, img] of mapTiles) {
+    const [x, z] = k.split(",").map(Number);
+    const px = ox + x * 16 * s, pz = oz + z * 16 * s;
+    if (px > w || pz > h || px + 16 * s < 0 || pz + 16 * s < 0) continue;
+    tg.putImageData(img, 0, 0);
+    g.drawImage(tile, px, pz, 16 * s + 0.5, 16 * s + 0.5);
+  }
+}
+/** Spawn, saved places, players' last spots and (on the big map, if ticked) signs. */
+function drawMarkers(g, ox, oz, s, small) {
+  const labels = [];                     // name boxes already drawn: a name that would overlap one is left out
+  const label = (x, z, text, colour) => {
+    g.font = `700 ${small ? 10 : 12}px Manrope, sans-serif`; g.textAlign = "center";
+    const w = g.measureText(text).width + 6, box = [x - w / 2, z - 22, x + w / 2, z - 6];
+    if (labels.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return;
+    labels.push(box);
+    g.fillStyle = "rgba(0,0,0,.75)"; g.fillText(text, x + 1, z - 8); g.fillStyle = colour; g.fillText(text, x, z - 9);
+  };
+  const dot = (x, z, colour, r) => { g.fillStyle = colour; g.strokeStyle = "rgba(0,0,0,.7)"; g.lineWidth = 1.5; g.beginPath(); g.arc(x, z, r, 0, 7); g.fill(); g.stroke(); };
+  if (!small && $("mapSigns").checked) {
+    for (const t of allSigns()) dot(ox + (t.x + 0.5) * s, oz + (t.z + 0.5) * s, "#c9a46a", 3);
+  }
+  if (dim === "overworld" && world.spawn) {
+    const x = ox + (world.spawn[0] + 0.5) * s, z = oz + (world.spawn[2] + 0.5) * s;
+    g.fillStyle = "#fff"; g.strokeStyle = "#000"; g.lineWidth = 1.5;
+    g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 2.5 : 6; g.lineTo(x + Math.cos(a) * r, z + Math.sin(a) * r); }
+    g.closePath(); g.fill(); g.stroke();
+    if (!small) label(x, z, "Spawn", "#fff");
+  }
+  if (small || $("mapPlaces").checked) {
+    for (const p of getPlaces()) {
+      if (p.dim !== dim) continue;
+      const x = ox + p.pos[0] * s, z = oz + p.pos[2] * s;
+      dot(x, z, "#45c58a", 4.5);
+      label(x, z, p.name, "#bff5d9");
+    }
+  }
+  if (small || $("mapPlayers").checked) {
+    for (const p of players) {
+      if (p.dim !== dim) continue;
+      const x = ox + p.pos[0] * s, z = oz + p.pos[2] * s;
+      dot(x, z, "#fff3a3", 4);
+      if (!small) label(x, z, p.name, "#fff");
+    }
+  }
+}
+/** You: an arrow pointing the way you're facing. */
+function drawMe(g, x, z) {
+  g.save(); g.translate(x, z); g.rotate(-player.yaw);
+  g.fillStyle = "#45c58a"; g.strokeStyle = "#07140d"; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.stroke(); g.fill();
+  g.restore();
+}
+
 function toggleMap(open) {
   const el = $("map");
   el.hidden = open != null ? !open : !el.hidden;
@@ -708,38 +859,16 @@ function drawMap() {
   }
   $("mapWait").hidden = !waiting;
   if (waiting) $("mapWait").textContent = `Drawing the map of ${waiting} more region${waiting > 1 ? "s" : ""} (the first look at a world takes a while)…`;
-  // explored chunks, from their top-down colours
-  const tile = document.createElement("canvas"); tile.width = tile.height = 16;
-  const tg = tile.getContext("2d");
-  for (const [k, img] of mapTiles) {
-    const [x, z] = k.split(",").map(Number);
-    const px = ox + x * 16 * s, pz = oz + z * 16 * s;
-    if (px > innerWidth || pz > innerHeight || px + 16 * s < 0 || pz + 16 * s < 0) continue;
-    tg.putImageData(img, 0, 0);
-    g.drawImage(tile, px, pz, 16 * s + 0.5, 16 * s + 0.5);
-  }
-  // players' last spots and you
-  g.font = "700 12px Manrope, sans-serif"; g.textAlign = "center";
-  const labels = [];                     // name boxes already drawn: a name that would overlap one is left out
-  for (const p of players) {
-    if (p.dim !== dim) continue;
-    const x = ox + p.pos[0] * s, z = oz + p.pos[2] * s;
-    g.fillStyle = "#fff3a3"; g.beginPath(); g.arc(x, z, 4, 0, 7); g.fill();
-    const w = g.measureText(p.name).width + 6, box = [x - w / 2, z - 22, x + w / 2, z - 6];
-    if (labels.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-    labels.push(box);
-    g.fillStyle = "rgba(0,0,0,.7)"; g.fillText(p.name, x + 1, z - 8); g.fillStyle = "#fff"; g.fillText(p.name, x, z - 9);
-  }
-  const me = [ox + player.pos.x * s, oz + player.pos.z * s];
-  g.save(); g.translate(me[0], me[1]); g.rotate(-player.yaw);
-  g.fillStyle = "#45c58a"; g.strokeStyle = "#07140d"; g.lineWidth = 2;
-  g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.stroke(); g.fill();
-  g.restore();
+  drawTiles(g, ox, oz, s, innerWidth, innerHeight);
+  drawMarkers(g, ox, oz, s, false);
+  drawMe(g, ox + player.pos.x * s, oz + player.pos.z * s);
   mapDirty = false;
 }
 const mc = $("mapCanvas");
 mc.addEventListener("pointerdown", e => { map.drag = { x: e.clientX, y: e.clientY, cx: map.cx, cz: map.cz, moved: false }; mc.setPointerCapture(e.pointerId); });
 mc.addEventListener("pointermove", e => {
+  const bx = Math.floor(map.cx + (e.clientX - innerWidth / 2) / map.scale), bz = Math.floor(map.cz + (e.clientY - innerHeight / 2) / map.scale);
+  $("mapAt").textContent = `x ${bx}  z ${bz} · region ${bx >> 9}, ${bz >> 9}`;
   if (!map.drag) return;
   const dx = e.clientX - map.drag.x, dy = e.clientY - map.drag.y;
   if (Math.abs(dx) + Math.abs(dy) > 4) map.drag.moved = true;
@@ -753,6 +882,14 @@ mc.addEventListener("pointerup", e => {
   toggleMap(false);
   goTo(x, null, z);
 });
+function zoomMap(k) {
+  map.scale = Math.max(0.05, Math.min(12, map.scale * k));
+  drawMap();
+}
+$("zoomIn").onclick = () => zoomMap(1.5);
+$("zoomOut").onclick = () => zoomMap(1 / 1.5);
+$("zoomMe").onclick = () => { map.cx = player.pos.x; map.cz = player.pos.z; drawMap(); };
+for (const id of ["mapPlayers", "mapPlaces", "mapSigns"]) $(id).onchange = () => drawMap();
 mc.addEventListener("wheel", e => {
   e.preventDefault();
   const k = e.deltaY < 0 ? 1.25 : 0.8;
@@ -761,6 +898,304 @@ mc.addEventListener("wheel", e => {
   map.cx = mx - (e.clientX - innerWidth / 2) / map.scale; map.cz = mz - (e.clientY - innerHeight / 2) / map.scale;
   drawMap();
 }, { passive: false });
+
+// ---- Cut-away view ----------------------------------------------------------------------------------------------------
+// Everything above the cut height isn't drawn (the chunks' and far land's shaders throw it away), so from above you
+// look straight into rooms, mines and caves, like Dynmap's cave view. Blocks inside solid ground have no faces, so
+// solid rock turns see-through and only the open spaces show.
+/** C: slice at the block you're looking at (a roof, say, so you see the room under it), else just above your feet. */
+function toggleCut() {
+  if (cut != null) return setCut(null);
+  const hit = lookingAt();
+  setCut(hit ? hit.y : Math.floor(player.pos.y - (player.fly ? EYE : 0)) + 1);
+}
+function setCut(y) {
+  cut = y == null ? null : Math.max(MIN_Y, Math.min(MIN_Y + H, y));
+  uniforms.cutY.value = cut == null ? 1e6 : cut;
+  MATS[0].side = cut == null ? THREE.FrontSide : THREE.DoubleSide;
+  $("cutBtn").classList.toggle("on", cut != null);
+  $("cutChip").hidden = cut == null;
+  if (cut != null) $("cutChip").textContent = `Cut-away at y ${cut} · [ ] to move it · C to turn off`;
+}
+
+// ---- Signs, chests and lecterns ---------------------------------------------------------------------------------------
+const signText = t => t.front.filter(Boolean).join("\n") || (t.back || []).filter(Boolean).join("\n");
+const BOXES = { chest: "Chest", trapped_chest: "Trapped Chest", barrel: "Barrel", hopper: "Hopper", dispenser: "Dispenser", dropper: "Dropper",
+  furnace: "Furnace", blast_furnace: "Blast Furnace", smoker: "Smoker", brewing_stand: "Brewing Stand", chiseled_bookshelf: "Bookshelf",
+  crafter: "Crafter", decorated_pot: "Pot", jukebox: "Jukebox", campfire: "Campfire", soul_campfire: "Soul Campfire" };
+function thingTitle(t) {
+  if (t.kind === "sign") return "Sign";
+  if (t.kind === "book") return t.title || "Book on a lectern";
+  const short = t.id.replace(/^[a-z0-9_.-]+:/, "");
+  return t.name || BOXES[short] || (short.endsWith("shulker_box") ? prettyId(short) : prettyId(short));
+}
+function thingLine(t) {
+  if (t.kind === "sign") return `“${signText(t).replace(/\n/g, " ")}”`;
+  if (t.kind === "book") return `${t.pages.length} page${t.pages.length === 1 ? "" : "s"}`;
+  const n = t.items.reduce((a, i) => a + i.n, 0);
+  return t.items.length ? `${n} item${n === 1 ? "" : "s"}` : t.loot ? "never opened (its loot is rolled when someone opens it)" : "empty";
+}
+
+/** The thing at a block, or for double chests, the block it's stored on (the game keeps each half's items apart). */
+function thingAt(x, y, z) { return things.get(x + "," + y + "," + z) || null; }
+
+let looked = null;            // what the crosshair is on: { id, x, y, z, thing }
+function openLooked() { if (looked && looked.thing) openThing(looked.thing); }
+$("look").onclick = openLooked;
+
+let bookPage = 0;
+function openThing(t) {
+  document.exitPointerLock?.();
+  for (const p of ["people", "settings", "help"]) $(p).hidden = true;
+  const box = $("thingBody");
+  const where = `${t.x}, ${t.y}, ${t.z}`;
+  if (t.kind === "sign") {
+    box.innerHTML = `<h2>Sign</h2><p class="sub">${where}</p><div class="signface">${esc(t.front.join("\n").trim() || " ")}</div>` +
+      (t.back ? `<h3>On the back</h3><div class="signface">${esc(t.back.join("\n").trim())}</div>` : "");
+  } else if (t.kind === "book") {
+    bookPage = 0;
+    const draw = () => {
+      box.innerHTML = `<h2>${esc(t.title || "Book")}</h2><p class="sub">${t.author ? "by " + esc(t.author) + " · " : ""}on a lectern at ${where}</p>
+        <div class="page">${esc(t.pages[bookPage] || "")}</div>
+        <div class="pager"><button class="btn small ghost" id="pgPrev" ${bookPage ? "" : "disabled"}>‹ Back</button>
+        <span>Page ${bookPage + 1} of ${t.pages.length}</span>
+        <button class="btn small ghost" id="pgNext" ${bookPage < t.pages.length - 1 ? "" : "disabled"}>Next ›</button></div>`;
+      $("pgPrev").onclick = () => { bookPage--; draw(); };
+      $("pgNext").onclick = () => { bookPage++; draw(); };
+    };
+    draw();
+  } else {
+    const slot = i => `<div class="slot"><span class="n">${i.n}</span><b>${esc(i.name || prettyId(i.id))}</b>${i.name ? `<small>${esc(prettyId(i.id))}</small>` : ""}` +
+      (i.inside && i.inside.length ? `<small>holds ${esc(i.inside.map(x => x.n + " " + (x.name || prettyId(x.id))).join(", "))}</small>` : "") + `</div>`;
+    box.innerHTML = `<h2>${esc(thingTitle(t))}</h2><p class="sub">${where} · ${esc(thingLine(t))}</p>` +
+      (t.items.length ? `<div class="slots">${t.items.map(slot).join("")}</div>` : "");
+  }
+  $("thing").hidden = false;
+}
+$("thingClose").onclick = () => { $("thing").hidden = true; };
+
+// Floating sign labels: the nearest signs in front of you that you can actually see (not behind a wall)
+const signEls = [];
+function clearLine(x0, y0, z0, x1, y1, z1) {
+  // walks the blocks between the eye and the sign; true if nothing solid is in the way
+  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 2);
+  for (let i = 1; i < n - 1; i++) {
+    const t = i / n;
+    const x = Math.floor(x0 + (x1 - x0) * t), y = Math.floor(y0 + (y1 - y0) * t), z = Math.floor(z0 + (z1 - z0) * t);
+    const id = blockAt(x, y, z);
+    if (id > 0 && palette.collide[id] >= 1 && !palette.liquid[id] && thingAt(x, y, z) == null && (cut == null || y < cut)) return false;
+  }
+  return true;
+}
+let shownSigns = [];          // [{ t, el }] picked a few times a second, moved every frame
+function pickSigns() {
+  shownSigns = [];
+  if (!settings.signs) { for (const el of signEls) el.hidden = true; return; }
+  const c = camera.position, list = [];
+  for (const t of things.values()) {
+    if (t.kind !== "sign") continue;
+    if (cut != null && t.y > cut) continue;
+    const d = Math.hypot(t.x + 0.5 - c.x, t.y + 0.5 - c.y, t.z + 0.5 - c.z);
+    if (d < 40) list.push([d, t]);
+  }
+  list.sort((a, b) => a[0] - b[0]);
+  let i = 0;
+  for (const [, t] of list) {
+    if (i >= 16) break;
+    if (!clearLine(c.x, c.y, c.z, t.x + 0.5, t.y + 0.5, t.z + 0.5)) continue;
+    let el = signEls[i];
+    if (!el) { el = document.createElement("div"); el.className = "sign"; $("labels").appendChild(el); signEls.push(el); }
+    const text = signText(t);
+    if (el.textContent !== text) el.textContent = text;
+    el.classList.toggle("glow", !!t.glow);
+    shownSigns.push({ t, el });
+    i++;
+  }
+  for (; i < signEls.length; i++) signEls[i].hidden = true;
+}
+const _v = new THREE.Vector3();
+function placeSigns() {
+  const w = innerWidth, h = innerHeight;
+  for (const { t, el } of shownSigns) {
+    const d = Math.hypot(t.x + 0.5 - camera.position.x, t.y + 0.5 - camera.position.y, t.z + 0.5 - camera.position.z);
+    _v.set(t.x + 0.5, t.y + 1.15, t.z + 0.5).project(camera);
+    if (_v.z > 1 || _v.z < -1 || Math.abs(_v.x) > 1.2 || Math.abs(_v.y) > 1.2) { el.hidden = true; continue; }
+    el.hidden = false;
+    const k = Math.max(0.55, Math.min(1.1, 9 / d));       // smaller further away
+    el.style.opacity = d > 30 ? String(Math.max(0, (40 - d) / 10)) : "1";
+    el.style.transform = `translate(${(_v.x + 1) / 2 * w}px, ${(1 - _v.y) / 2 * h}px) translate(-50%, -100%) scale(${k.toFixed(3)})`;
+  }
+}
+
+/** The sign list in Places: every sign seen so far plus the games server's whole-world index, searchable. */
+async function loadServerSigns() {
+  if (!world || world.local) return;
+  const forDim = dim;
+  try {
+    const r = await fetch(`${SERVER}/api/mcsave/${encodeURIComponent(world.id)}/${dim}/signs`);
+    if (!r.ok || forDim !== dim) return;
+    serverSigns = await r.json();
+    if (!$("people").hidden) renderSigns();
+    if (serverSigns.building && !$("people").hidden) setTimeout(() => forDim === dim && loadServerSigns(), 6000);
+  } catch { /* the list just shows the signs seen so far */ }
+}
+function allSigns() {
+  const out = new Map(knownSigns);
+  for (const t of (serverSigns && serverSigns.signs) || []) {
+    const p = t.x + "," + t.y + "," + t.z;
+    if (!out.has(p)) out.set(p, { kind: "sign", x: t.x, y: t.y, z: t.z, front: t.front || [], back: t.back || null });
+  }
+  return [...out.values()];
+}
+function renderSigns() {
+  const box = $("signList"), q = $("signSearch").value.trim().toLowerCase();
+  const me = player.pos;
+  let list = allSigns().filter(t => !q || [...t.front, ...(t.back || [])].join(" ").toLowerCase().includes(q));
+  list.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
+  const total = list.length;
+  list = list.slice(0, 60);
+  const idx = serverSigns;
+  $("signNote").textContent = world && world.local ? "Signs show up here as you explore." :
+    !idx ? "Signs you pass show up here." :
+    idx.building ? `Reading the whole world for signs: ${idx.done} of ${idx.total} regions so far…` :
+    `${total} sign${total === 1 ? "" : "s"}${q ? " match" : " in this world"}, nearest first.`;
+  box.innerHTML = "";
+  for (const t of list) {
+    const b = document.createElement("button");
+    b.className = "player";
+    const d = Math.round(Math.hypot(t.x - me.x, t.z - me.z));
+    b.innerHTML = `<i class="sg"></i><span><b>${esc(signText(t).replace(/\n/g, " · ") || "(blank)")}</b><small>${t.x}, ${t.y}, ${t.z} · ${d} blocks away</small></span>`;
+    b.onclick = () => { goToSign(t); togglePanel("people", false); };
+    box.appendChild(b);
+  }
+}
+$("signSearch").addEventListener("input", renderSigns);
+
+/** Stands three blocks in front of a sign, looking at it. Which way it faces comes from its block (when that
+ *  chunk is loaded): standing signs have rotation 0-15 (0 = facing south, +z), wall signs a facing. */
+function goToSign(t) {
+  let a = 0;                                   // angle the sign's front faces, radians, 0 = south, clockwise
+  const id = blockAt(t.x, t.y, t.z);
+  const st = id > 0 ? palette.state[id] : "";
+  const rot = /rotation=(\d+)/.exec(st), face = /facing=(\w+)/.exec(st);
+  if (rot) a = +rot[1] * Math.PI / 8;
+  else if (face) a = { south: 0, west: Math.PI / 2, north: Math.PI, east: Math.PI * 1.5 }[face[1]] ?? 0;
+  const dx = -Math.sin(a), dz = Math.cos(a);   // a step out of the sign's front
+  setFly(true);
+  // our yaw: 0 looks toward -z, turning left is +; face back toward the sign
+  goTo(t.x + 0.5 + dx * 3, t.y + 0.2, t.z + 0.5 + dz * 3, dim, Math.atan2(dx, dz));
+  player.pitch = -0.12;
+}
+
+// ---- Saved places (kept in this browser, per world) -------------------------------------------------------------------
+const placesKey = () => "places-" + (world ? world.id : "");
+const getPlaces = () => store.get(placesKey(), []);
+function renderPlaces() {
+  const box = $("placeList");
+  const list = getPlaces().filter(p => p.dim === dim || world.dims[p.dim]);
+  if (!list.length) { box.innerHTML = `<p class="note">Name a spot above (or press B) to come back to it later.</p>`; return; }
+  box.innerHTML = "";
+  list.forEach(p => {
+    const b = document.createElement("button");
+    b.className = "player";
+    b.innerHTML = `<i style="background:#45c58a"></i><span><b>${esc(p.name)}</b><small>${esc(DIM_NAMES[p.dim] || p.dim)} · ${p.pos.map(v => Math.round(v)).join(", ")}</small></span><span class="del" title="Forget this place">✕</span>`;
+    b.onclick = e => {
+      if (e.target.classList.contains("del")) {
+        store.set(placesKey(), getPlaces().filter(q => q.at !== p.at)); renderPlaces(); mapDirty = true; return;
+      }
+      setFly(p.fly !== false);
+      goTo(p.pos[0], p.pos[1], p.pos[2], p.dim, p.yaw); player.pitch = p.pitch || 0;
+      togglePanel("people", false);
+    };
+    box.appendChild(b);
+  });
+}
+$("saveSpot").addEventListener("submit", e => {
+  e.preventDefault();
+  const input = e.target.elements.name;
+  const name = input.value.trim() || `Spot ${getPlaces().length + 1}`;
+  const p = player.pos;
+  const feet = player.fly ? p.y - EYE : p.y;
+  store.set(placesKey(), [...getPlaces(), { name, dim, pos: [p.x, feet, p.z].map(v => Math.round(v * 10) / 10), yaw: player.yaw, pitch: player.pitch, fly: player.fly, at: Date.now() }]);
+  input.value = ""; input.blur();
+  renderPlaces(); mapDirty = true;
+  toast(`Saved “${name}”`);
+});
+
+let toastTimer = 0;
+function toast(text) {
+  const el = $("toast");
+  el.textContent = text; el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 1600);
+}
+
+// ---- Photo ------------------------------------------------------------------------------------------------------------
+/** Draws one frame at twice the screen's resolution and saves it as a PNG (the HUD isn't in it). */
+function takePhoto() {
+  if (!world) return;
+  const was = renderer.getPixelRatio();
+  renderer.setPixelRatio(Math.min(3, Math.max(2, devicePixelRatio)));
+  renderer.setSize(innerWidth, innerHeight, false);
+  renderer.render(scene, camera);
+  const p = player.pos;
+  const name = `${world.name} ${Math.round(p.x)} ${Math.round(p.y)} ${Math.round(p.z)}.png`.replace(/[\\/:*?"<>|]/g, "");
+  canvas.toBlob(b => {
+    if (!b) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(b); a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, "image/png");
+  renderer.setPixelRatio(was);
+  renderer.setSize(innerWidth, innerHeight, false);
+  toast("Photo saved");
+}
+
+// ---- Minimap ----------------------------------------------------------------------------------------------------------
+// North-up, 1 pixel per block, the same tiles as the big Map; click it to open the Map.
+const mini = $("mini");
+$("mini").onclick = () => toggleMap(true);
+function drawMini() {
+  if (mini.hidden || !world) return;
+  const size = mini.clientWidth || 180, dpr = Math.min(devicePixelRatio, 2);
+  if (mini.width !== size * dpr) { mini.width = mini.height = size * dpr; }
+  const g = mini.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = "#0a0c10"; g.fillRect(0, 0, size, size);
+  const s = 1, ox = size / 2 - player.pos.x * s, oz = size / 2 - player.pos.z * s;
+  const regs = world.local ? world.dims[dim].list : world.dims[dim].regions;
+  for (const [rx, rz] of regs || []) {
+    const x = ox + rx * 512 * s, z = oz + rz * 512 * s;
+    if (x > size || z > size || x + 512 * s < 0 || z + 512 * s < 0) continue;
+    const rm = regionMaps.get(dim + ":" + rx + "," + rz);
+    if (rm && rm.state === "ready") g.drawImage(rm.canvas, x, z, 512 * s, 512 * s);
+    else if (!world.local && (!rm || rm.state === "wait")) loadRegionMap(rx, rz);
+  }
+  drawTiles(g, ox, oz, s, size, size);
+  drawMarkers(g, ox, oz, s, true);
+  drawMe(g, size / 2, size / 2);
+  // N marker on the rim
+  g.font = "800 11px Manrope, sans-serif"; g.textAlign = "center"; g.fillStyle = "#fff"; g.fillText("N", size / 2, 13);
+}
+
+// ---- Far-away land ----------------------------------------------------------------------------------------------------
+let farAt = 0;
+function updateFar(now) {
+  if (now - farAt < 250) return;
+  farAt = now;
+  const radius = world && !world.local && dim !== "nether" ? FAR_STEPS[settings.far] || 0 : 0;
+  const cx = Math.floor(player.pos.x) >> 4, cz = Math.floor(player.pos.z) >> 4;
+  const regs = radius ? world.dims[dim].regions || [] : [];
+  far.update(player.pos.x, player.pos.z, cx * 16 + 8, cz * 16 + 8, settings.dist * 16 - 4, radius, regs, (rx, rz) => {
+    const rm = regionMaps.get(dim + ":" + rx + "," + rz);
+    if (rm && rm.state === "ready") return rm.lod;
+    if (!rm || rm.state === "wait") loadRegionMap(rx, rz);
+    return null;
+  });
+}
+const farRadius = () => world && !world.local && dim !== "nether" ? FAR_STEPS[settings.far] || 0 : 0;
 
 // ---- HUD lines --------------------------------------------------------------------------------------------------------
 const FACING = ["north (-z)", "west (-x)", "south (+z)", "east (+x)"];
@@ -775,14 +1210,14 @@ function lookingAt() {
   for (let i = 0; i < 160; i++) {
     const id = blockAt(x, y, z);
     if (id < 0) return null;
-    if (id > 0 && palette.drawn[id] && !palette.liquid[id]) return { id, x, y, z };   // skip invisible light/barrier blocks
+    if (id > 0 && palette.drawn[id] && !palette.liquid[id] && (cut == null || y < cut)) return { id, x, y, z };   // skip invisible light/barrier blocks (and what the cut-away hides)
     const a = tMax[0] < tMax[1] ? (tMax[0] < tMax[2] ? 0 : 2) : (tMax[1] < tMax[2] ? 1 : 2);
     if (a === 0) x += step[0]; else if (a === 1) y += step[1]; else z += step[2];
     tMax[a] += tDelta[a];
   }
   return null;
 }
-let hudTimer = 0, frames = 0, fps = 0, fpsAt = performance.now();
+let hudTimer = 0, miniAt = 0, frames = 0, fps = 0, fpsAt = performance.now();
 function hud() {
   const p = player.pos;
   const yawDeg = ((player.yaw * 180 / Math.PI) % 360 + 360) % 360;
@@ -790,8 +1225,15 @@ function hud() {
   $("coords").textContent = `XYZ ${p.x.toFixed(1)} / ${(player.fly ? p.y - EYE : p.y).toFixed(1)} / ${p.z.toFixed(1)}\nChunk ${Math.floor(p.x) >> 4}, ${Math.floor(p.z) >> 4} · facing ${face}\n${fps} fps · ${chunks.size} chunks`;
   const hit = lookingAt();
   const look = $("look");
-  if (hit) { look.hidden = false; look.textContent = `${palette.label[hit.id] || "Block"} · ${hit.x} ${hit.y} ${hit.z}`; }
-  else look.hidden = true;
+  looked = hit ? { ...hit, thing: thingAt(hit.x, hit.y, hit.z) } : null;
+  if (hit) {
+    look.hidden = false;
+    const t = looked.thing;
+    const html = t ? `${esc(thingTitle(t))} · ${esc(thingLine(t)).slice(0, 80)}<kbd>E</kbd>`
+      : `${esc(palette.label[hit.id] || "Block")} · ${hit.x} ${hit.y} ${hit.z}`;
+    if (look.innerHTML !== html) look.innerHTML = html;
+    look.classList.toggle("can", !!t);
+  } else look.hidden = true;
 }
 
 // ---- Main loop --------------------------------------------------------------------------------------------------------
@@ -806,17 +1248,22 @@ function frame(now) {
     // the camera is the player's eyes when walking (pos = feet), or the pos itself when flying
     camera.position.set(player.pos.x, player.pos.y + (player.fly ? 0 : EYE), player.pos.z);
     camera.rotation.set(player.pitch, player.yaw, 0);
-    const far = settings.dist * 16;
-    uniforms.fogFar.value = settings.fog ? far : far * 4;
-    uniforms.fogNear.value = settings.fog ? far * 0.6 : far * 3;
-    camera.far = far * 1.5 + 64;
+    // how far there is anything to see: the chunks, or the far-away land past them
+    const near = settings.dist * 16, edge = Math.max(near, farRadius());
+    uniforms.fogFar.value = settings.fog ? edge : edge * 4;
+    uniforms.fogNear.value = settings.fog ? (edge > near ? edge * 0.45 : near * 0.6) : edge * 3;
+    camera.far = edge * 1.5 + 64;
+    camera.near = edge > 1000 ? 0.15 : 0.08;                 // a little less depth precision up close buys a lot far away
     camera.updateProjectionMatrix();
+    updateFar(now);
     renderer.render(scene, camera);
+    placeSigns();
     sendView();
     updateHash();
     frames++;
     if (now - fpsAt > 1000) { fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; }
-    if (now - hudTimer > 150) { hudTimer = now; hud(); }
+    if (now - hudTimer > 150) { hudTimer = now; hud(); pickSigns(); }
+    if (now - miniAt > 200) { miniAt = now; drawMini(); }
   } else if (mapDirty || (!$("mapWait").hidden && now - mapRedrawAt > 1500)) { mapRedrawAt = now; drawMap(); }
 }
 let mapRedrawAt = 0;
@@ -825,13 +1272,25 @@ let mapRedrawAt = 0;
 resize();
 updateMode();
 requestAnimationFrame(frame);
-(async () => {
-  const worlds = await listWorlds();
-  // a shared link: #w=<id>&d=<dim>&p=x,y,z,yaw,pitch
+let worldList = [];
+/** A shared link: #w=<id>&d=<dim>&p=x,y,z,yaw,pitch. Pasting one into the address bar of an open viewer works too. */
+function followLink() {
   const h = new URLSearchParams(location.hash.slice(1));
-  const w = worlds.find(x => x.id === h.get("w"));
-  if (w) {
-    const p = (h.get("p") || "").split(",").map(Number);
-    enter({ ...w }, p.length >= 3 && p.every(Number.isFinite) ? { dim: h.get("d"), pos: p.slice(0, 3), yaw: p[3] || 0, pitch: p[4] || 0 } : { dim: h.get("d") });
-  }
+  const w = worldList.find(x => x.id === h.get("w"));
+  if (!w) return;
+  const p = (h.get("p") || "").split(",").map(Number);
+  const at = p.length >= 3 && p.every(Number.isFinite) ? { dim: h.get("d"), pos: p.slice(0, 3), yaw: p[3] || 0, pitch: p[4] || 0 } : { dim: h.get("d") };
+  if (world && world.id === w.id && at.pos) {
+    // already in this world: just go there (the link's height is the eye)
+    setFly(true);
+    if (at.dim && at.dim !== dim && w.dims[at.dim]) return openDim(at.dim, at);
+    player.pos.set(...at.pos); player.yaw = at.yaw; player.pitch = at.pitch; player.vel.set(0, 0, 0);
+    checkInside = true; sendView(true);
+  } else enter({ ...w }, at);
+}
+(async () => {
+  worldList = await listWorlds();
+  followLink();
 })();
+// our own updateHash uses replaceState, which doesn't fire this; only a pasted or typed link does
+addEventListener("hashchange", followLink);
