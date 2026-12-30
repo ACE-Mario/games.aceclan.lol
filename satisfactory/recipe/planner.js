@@ -179,6 +179,17 @@
         if (again.status !== "optimal") break;
         sol = again;
       }
+      // still in fractions after that: pin every Somersloop column to its whole machines (rounded down) and solve
+      // once more; if even that can't be made, plan with no Somersloops at all
+      const fracLeft = () => sl.some((s, j) => s && Math.abs(sol.x[j] - Math.round(sol.x[j])) > 1e-6);
+      if (nSloops && fracLeft()) {
+        const pin = (val) => sl.forEach((s, j) => { if (s) rows.push({ a: { [j]: 1 }, op: "<=", b: val(j) }, { a: { [j]: 1 }, op: ">=", b: val(j) }); });
+        const keep = rows.length;
+        pin((j) => Math.floor(sol.x[j] + 1e-6));
+        let last = LP.solve({ n, cost, rows });
+        if (last.status !== "optimal") { rows.length = keep; pin(() => 0); last = LP.solve({ n, cost, rows }); }
+        if (last.status === "optimal") sol = last;
+      }
       const ctx = { recList, sl, net, colMW, resList, haveList, nR, nE, max, S, targets, want, mining: o.mining || null };
       const first = summarise(sol.x, ctx);
       if (max) return first;

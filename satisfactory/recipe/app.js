@@ -303,7 +303,7 @@
       <button class="btn sm" data-act="allmine">Tick all</button><button class="btn sm ghost" data-act="nomine">Untick all</button>
       ${banned.size ? `<button class="btn sm ghost" data-act="unban">Allow every recipe again (${banned.size})</button>` : ""}</div>
       ${saveNote ? `<p class="note good">${saveNote}${undoMine ? ` <button class="linkbtn" data-act="undomine">Put my old ticks back</button>` : ""}</p>` : ""}
-      <p class="note">Tick the alternates you've unlocked (or <b>Read my save file</b> to tick them for you), then pick <b>Only ones I've unlocked</b> on the left. Saves are in <code>%LOCALAPPDATA%\FactoryGame\Saved\SaveGames</code>. "Never" keeps a recipe out of every plan (handy for converter or nuclear recipes you don't want).</p><div class="rgroups">`;
+      <p class="note">Tick the alternates you've unlocked (or <b>Read my save file</b> to tick them for you), then pick <b>Only ones I've unlocked</b> on the left. Saves are in <code>%LOCALAPPDATA%\\FactoryGame\\Saved\\SaveGames</code>. "Never" keeps a recipe out of every plan (handy for converter or nuclear recipes you don't want).</p><div class="rgroups">`;
     for (const it of Object.keys(groups).sort((a, b) => nameOf(a).localeCompare(nameOf(b)))) {
       const ids = groups[it].filter((id) => !q || D.recipes[id].n.toLowerCase().includes(q) || nameOf(it).toLowerCase().includes(q));
       if (!ids.length) continue;
