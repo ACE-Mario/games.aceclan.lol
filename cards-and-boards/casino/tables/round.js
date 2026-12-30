@@ -1,5 +1,12 @@
 // The parts roulette, the money wheel and baccarat share: everyone bets, then one result for the table.
-// Builds the dock (countdown, chip rack, Clear / Repeat / Double / Go), the status banner and the win/lose pop.
+// Builds the dock (countdown, chip rack, Undo / Clear / Repeat / Double / Go, three saved layouts), the status banner
+// and the win/lose pop.
+//
+// Dec 29: Undo takes back the last thing you put down (one chip, or a whole Repeat / Double / called bet / layout).
+// Saved layouts: three slots per table type, kept in this browser (AceLive.store "casino-layouts-<table>"). Tap an
+// empty slot with chips down to save them; tap a saved one to put it all down again (all or nothing, server "layout");
+// right-click or long-press a saved slot to save over it (or forget it when you've nothing down).
+// Keys: Ctrl+Z / Backspace = Undo, Space = Go.
 //
 //   const r = Casino.roundUI(root, ctx, { goLabel: "Spin now", spinWord: "No more bets", resultText: s => "17 RED" });
 //   r.render(s, prev)   call from the table's render; returns { entering, spinning, settled } for this update
@@ -12,29 +19,94 @@ window.Casino.roundUI = (root, ctx, opts) => {
     <div class="group"><div class="tmr"></div><div class="mybets"><small class="muted">Your bets</small><b>$0</b></div></div>
     <div class="group chips-row"></div>
     <div class="group">
+      <button class="btn ghost" data-a="undo" type="button" title="Take back the last chip (or the last Repeat / called bet). Ctrl+Z">Undo</button>
       <button class="btn ghost" data-a="clear" type="button">Clear</button>
       <button class="btn ghost" data-a="repeat" type="button">Repeat</button>
       <button class="btn ghost" data-a="double" type="button">Double</button>
       <button class="btn green" data-a="ready" type="button">${opts.goLabel || "Go"}</button>
+    </div>
+    <div class="group layouts" title="Saved layouts. Tap an empty one with chips down to save them, tap a saved one to bet it again. Right-click (or hold) a saved one to save over it.">
+      <small class="muted">Saved</small>${[0, 1, 2].map(i => `<button class="btn ghost slot" data-slot="${i}" type="button"></button>`).join("")}
     </div>`;
   const t = ctx.timer(root.dock.querySelector(".tmr"));
   const rack = ctx.rack(root.dock.querySelector(".chips-row"));
   root.dock.querySelectorAll("[data-a]").forEach(b => {
-    b.onclick = () => ctx.send(b.dataset.a).then(ok => { if (ok && b.dataset.a !== "clear") ctx.FX.sound("chip"); });
+    b.onclick = () => ctx.send(b.dataset.a).then(ok => { if (ok && !["clear", "undo"].includes(b.dataset.a)) ctx.FX.sound("chip"); });
   });
-  let shownResultFor = -1;
+  let shownResultFor = -1, last = null;
+
+  // ---- Saved layouts ----
+  const kind = document.body.dataset.table || "round";
+  const storeKey = "casino-layouts-" + kind;
+  const loadSlots = () => { try { const a = JSON.parse(AceLive.store.get(storeKey) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
+  let slots = loadSlots();
+  const saveSlots = () => AceLive.store.set(storeKey, JSON.stringify(slots));
+  const sum = bets => Object.values(bets || {}).reduce((a, b) => a + b, 0);
+  function drawSlots() {
+    const open = last && (last.phase === "open" || last.phase === "bets");
+    const staked = last ? sum(last.mine) : 0;
+    root.dock.querySelectorAll(".slot").forEach(b => {
+      const sl = slots[b.dataset.slot];
+      b.classList.toggle("saved", !!sl);
+      b.textContent = sl ? ctx.money(sum(sl.bets)) : "+";
+      b.title = sl ? `Bet this layout again (${Object.keys(sl.bets).length} spot${Object.keys(sl.bets).length === 1 ? "" : "s"}, ${ctx.money(sum(sl.bets))}). Right-click or hold to save over it.`
+        : "Empty. Put chips down, then tap here to save them as a layout.";
+      b.disabled = !open || (sl ? sum(sl.bets) > (last.balance || 0) : !staked);
+    });
+  }
+  function storeSlot(i) {
+    if (!last || !sum(last.mine)) {
+      if (slots[i]) { slots[i] = null; saveSlots(); drawSlots(); ctx.toast(`Forgot saved layout ${i + 1}.`); }
+      return;
+    }
+    slots[i] = { bets: { ...last.mine } };
+    saveSlots();
+    drawSlots();
+    ctx.toast(`Saved this layout (${ctx.money(sum(last.mine))}) to slot ${i + 1}.`);
+  }
+  root.dock.querySelectorAll(".slot").forEach(b => {
+    const i = Number(b.dataset.slot);
+    let held = 0, wasHeld = false;
+    b.onclick = () => {
+      if (wasHeld) { wasHeld = false; return; }
+      const sl = slots[i];
+      if (!sl) return storeSlot(i);
+      ctx.send("layout", { bets: sl.bets }).then(ok => ok && ctx.FX.sound("chip"));
+    };
+    b.oncontextmenu = e => { e.preventDefault(); if (slots[i]) storeSlot(i); };
+    // A long press on a phone does what right-click does
+    b.onpointerdown = e => { if (e.pointerType !== "mouse") held = setTimeout(() => { wasHeld = true; if (slots[i]) storeSlot(i); }, 550); };
+    b.onpointerup = b.onpointerleave = () => clearTimeout(held);
+  });
+
+  // ---- Keys: Ctrl+Z / Backspace = Undo, Space = Go. Gone once this table's dock is.
+  const marker = root.dock.querySelector(".layouts");
+  function onKey(e) {
+    if (!document.contains(marker)) { document.removeEventListener("keydown", onKey); return; }
+    if (e.target.closest("input, textarea, select, [contenteditable]")) return;
+    const k = e.key.toLowerCase();
+    const a = (k === "z" && (e.ctrlKey || e.metaKey)) || (k === "backspace" && !e.ctrlKey) ? "undo" : k === " " && !e.ctrlKey ? "ready" : null;
+    const b = a && root.dock.querySelector(`[data-a="${a}"]`);
+    if (!b || b.disabled) return;
+    e.preventDefault();
+    b.click();
+  }
+  document.addEventListener("keydown", onKey);
 
   function render(s, prev) {
+    last = s;
     const open = s.phase === "open" || s.phase === "bets";
     const staked = Object.values(s.mine || {}).reduce((a, b) => a + b, 0);
     rack.draw(s.balance);
     root.dock.querySelector(".mybets b").textContent = ctx.money(staked);
     const btn = a => root.dock.querySelector(`[data-a="${a}"]`);
+    btn("undo").disabled = !open || !s.canUndo;
     btn("clear").disabled = !open || !staked;
     btn("repeat").disabled = !open || !s.canRepeat || staked > 0;
     btn("double").disabled = !open || !staked || staked > s.balance;
     btn("ready").disabled = s.phase !== "bets" || !staked || s.ready;
     btn("ready").textContent = s.ready ? "Waiting for others" : (opts.goLabel || "Go");
+    drawSlots();
     t.set(s.phase === "bets" ? s.left : null, s.duration);
     status.textContent = s.phase === "open" ? "Place your bets"
       : s.phase === "bets" ? (s.everyone.length > 1 ? `Place your bets · ${s.everyone.length} at the table` : "Place your bets")

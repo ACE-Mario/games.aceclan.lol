@@ -50,7 +50,10 @@ Casino.register("blackjack", {
         <button class="btn green big" data-a="insure" type="button">Insurance</button>
         <button class="btn ghost" data-a="noinsure" type="button">No thanks</button></div>
       <p class="hint"></p>
-      <div class="group"><button class="btn ghost" data-a="leave" type="button">Stand up</button></div>`;
+      <div class="group">
+        <button class="btn ghost coach-btn" type="button" aria-pressed="false" title="Coach: lights up the book move (basic strategy for this table's rules) and keeps score of how often you played it. Keys: H hit, S stand, D double, P split, R surrender, Space deal">Coach</button>
+        <span class="coach-score" hidden></span>
+        <button class="btn ghost" data-a="leave" type="button">Stand up</button></div>`;
     const t = ctx.timer(root.dock.querySelector(".tmr"));
     // One circle each, so a chip tapped while you can bet goes straight onto your circle (tap your circle to add it again).
     const rack = ctx.rack(root.dock.querySelector(".chips-row"), () => {
@@ -59,8 +62,48 @@ Casino.register("blackjack", {
       ctx.send("bet", { amount: ctx.chip });
       return true;
     });
-    root.dock.querySelectorAll("[data-a]").forEach(b => { b.onclick = () => ctx.send(b.dataset.a).then(ok => ok && ["hit", "double", "split"].includes(b.dataset.a) && ctx.FX.sound("deal")); });
+    root.dock.querySelectorAll("[data-a]").forEach(b => {
+      b.onclick = () => {
+        judge(b.dataset.a);                                 // the coach scores the move before it's sent
+        ctx.send(b.dataset.a).then(ok => ok && ["hit", "double", "split"].includes(b.dataset.a) && ctx.FX.sound("deal"));
+      };
+    });
     const $d = a => root.dock.querySelector(`[data-a="${a}"]`);
+
+    // ---- Coach (Dec 29): the book move for your hand, lit up on its button, and a running score this sitting ----
+    // Off by default and only for you. bj-coach.js has the chart; `advice` is what it says for the hand whose turn it is.
+    const Coach = window.AceBJCoach;
+    const coachBtn = root.dock.querySelector(".coach-btn"), coachScore = root.dock.querySelector(".coach-score");
+    let coachOn = AceLive.store.get("casino-bj-coach") === "1", advice = null;
+    const score = { right: 0, all: 0 };
+    coachBtn.hidden = !Coach;
+    coachBtn.onclick = () => {
+      coachOn = !coachOn;
+      AceLive.store.set("casino-bj-coach", coachOn ? "1" : "0");
+      if (last) render(last, null);
+    };
+    // Called with the move you pressed: counts it against the book, and (Coach on) says so when it wasn't.
+    function judge(move) {
+      const want = advice && advice.move;
+      if (!want || !["hit", "stand", "double", "split", "surrender", "insure", "noinsure"].includes(move)) return;
+      score.all++;
+      if (move === want) score.right++;
+      else if (coachOn) ctx.toast(`The book says ${Coach.NAME[want] || "No insurance"} there. ${advice.why}`);
+      advice = null;                                        // one score per decision
+    }
+
+    // ---- Keys (Dec 29): H hit, S stand, D double, P split, R surrender, I insurance, N no thanks, Space / Enter deal,
+    // B rebet. A key only presses a button you could click (shown and not greyed out).
+    const KEYS = { h: "hit", s: "stand", d: "double", p: "split", r: "surrender", i: "insure", n: "noinsure", b: "rebet", " ": "deal", enter: "deal" };
+    function onKey(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, select, [contenteditable]")) return;
+      const a = KEYS[e.key.toLowerCase()];
+      const b = a && $d(a);
+      if (!b || b.disabled || b.closest("[hidden]") || b.hidden) return;
+      e.preventDefault();
+      b.click();
+    }
+    document.addEventListener("keydown", onKey);
 
     const cardKey = cards => cards.join(",");
     let last = null, poppedFor = -1;
@@ -116,7 +159,8 @@ Casino.register("blackjack", {
         p.hands.forEach((h, k) => {
           const hEl = hb.children[k];
           drawCards(hEl.querySelector(".cards"), h.cards, pp && pp.hands[k] && pp.hands[k].cards, 58);
-          hEl.querySelector(".tot").textContent = (h.soft && h.total < 21 ? "soft " : "") + h.total;
+          // a soft hand shows both ways it counts, "7 / 17" (an ace as 1 or 11), like the tables online
+          hEl.querySelector(".tot").textContent = h.soft && h.total < 21 ? `${h.total - 10} / ${h.total}` : h.total;
           hEl.classList.toggle("active", !!(s.turn && s.turn[0] === i && s.turn[1] === k && s.phase === "play"));
           const res = { win: "Win", blackjack: "Blackjack!", push: "Push", lose: "Lose", bust: "Bust", surrender: "Surrendered" }[h.result] || "";
           const rEl = hEl.querySelector(".res");
@@ -148,13 +192,30 @@ Casino.register("blackjack", {
         $d("split").hidden = !s.can.split;
         $d("surrender").hidden = !s.can.surrender;
       }
+      // Coach: what the book says right now (your hand on your turn, or the insurance offer), lit on its button
+      root.dock.querySelectorAll(".book").forEach(b => b.classList.remove("book"));
+      advice = null;
+      if (Coach && me != null) {
+        if (offer) advice = { move: "noinsure", why: "Insurance loses in the long run (it pays 2 to 1 on what's about a 1 in 3.3 shot), even on your own blackjack." };
+        else if (myTurn) {
+          const h = s.seats[me].hands[s.turn[1]];
+          if (h) advice = Coach.advise(h.cards, s.dealer[0], s.can || {});
+        }
+        if (coachOn && advice) $d(advice.move)?.classList.add("book");
+      }
+      coachBtn.classList.toggle("on", coachOn);
+      coachBtn.setAttribute("aria-pressed", String(coachOn));
+      coachBtn.hidden = !Coach || me == null;
+      coachScore.hidden = !coachOn || !score.all || me == null;
+      coachScore.textContent = `By the book ${score.right} of ${score.all}`;
       const turnName = s.turn ? s.seats[s.turn[0]].name : "";
       const hint = root.dock.querySelector(".hint");
       hint.textContent = me == null ? "Pick an empty seat to play. Everyone else can watch."
         : offer ? (s.insure.evenMoney ? "You have blackjack. Take even money (1 to 1, guaranteed) or play on for 3 to 2?"
           : `The dealer shows an ace. Insurance costs half your bet and pays 2 to 1 if they have blackjack.`)
         : s.phase === "insure" ? "Waiting for the table to decide on insurance…"
-        : betting && !s.seats[me].bet ? "Tap a chip to bet it. Tap your circle to add the same chip again." : !myTurn && s.phase === "play" ? `${turnName} is playing…` : "";
+        : betting && !s.seats[me].bet ? "Tap a chip to bet it. Tap your circle to add the same chip again." : !myTurn && s.phase === "play" ? `${turnName} is playing…`
+        : myTurn && coachOn && advice ? "Coach: " + advice.why : "";
       t.set(s.phase === "bets" || s.phase === "play" || s.phase === "insure" ? s.left : null, s.duration);
       status.textContent = { open: "Place your bets", bets: "Place your bets", insure: "Insurance?", play: myTurn ? "Your move" : `${turnName}'s turn`,
         dealer: "Dealer's turn", done: "Next hand coming up" }[s.phase] || "";
@@ -188,6 +249,6 @@ Casino.register("blackjack", {
       }
       if (offer && !(prev && prev.insure && !prev.insure.decided)) ctx.FX.sound("ding");
     }
-    return { render, leave: () => last && last.mySeat != null && ctx.send("leave") };
+    return { render, leave: () => { document.removeEventListener("keydown", onKey); if (last && last.mySeat != null) ctx.send("leave"); } };
   },
 });

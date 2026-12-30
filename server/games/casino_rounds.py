@@ -103,11 +103,7 @@ class Roulette(RoundTable):
         need = unit * sum(c for _, c in chips)
         if wallet.balance(pid) < need:
             return f"That needs {money(need)} ({sum(c for _, c in chips)} chips). You have {money(wallet.balance(pid))}."
-        for key, c in chips:
-            err = self._bet(room, s, pid, key, unit * c)
-            if err:
-                return err
-        return None
+        return self._place_all(room, s, pid, [(key, unit * c) for key, c in chips])   # one Undo takes it all back
 
     def _settle(self, room, s):
         super()._settle(room, s)
@@ -255,6 +251,20 @@ class Baccarat(RoundTable):
         if key == "tie":
             return 9 if o["winner"] == "tie" else 0
         return 12 if o[key] else 0
+
+    def paid_back(self, s, pid, key, amount, o):
+        """A Banker win pays 95 cents on the dollar. Whole dollars only, so the cents that don't make a dollar are kept
+        for you (s["carry"], in cents) and added to your next Banker win: over a night it comes to exactly 5%, and a
+        $1 Banker bet isn't a free loss any more (it used to pay $1.95 rounded down = just the stake back)."""
+        if key != "banker" or o["winner"] != "banker":
+            return super().paid_back(s, pid, key, amount, o)
+        carry = s.setdefault("carry", {})
+        cents = amount * 195 + carry.get(pid, 0)
+        carry[pid] = cents % 100
+        return cents // 100
+
+    def table_view(self, room, s, pid):
+        return {**super().table_view(room, s, pid), "carry": (s.get("carry") or {}).get(pid, 0)}
 
     def describe_short(self, o):
         w = o["winner"]
