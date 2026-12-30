@@ -8,16 +8,19 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://cdn.discordapp.com data:; connect-src 'self' https://play.aceclan.lol http://localhost:5050 http://127.0.0.1:5050; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Admin · ACE Games</title>
 <link rel="stylesheet" href="../shared/site.css?v=20261209d">
-<link rel="stylesheet" href="admin.css?v=20261224">
+<link rel="stylesheet" href="admin.css?v=20261229">
 </head>
 <body>
 <header class="top">
   <a class="logo" href="/">ACE.<span>Games</span></a>
   <b class="title">Admin</b>
+  <span id="updated" class="updated" title="How fresh the numbers on this page are (they refresh every 4 seconds)"></span>
   <span class="grow"></span>
   <span id="who" class="who"></span>
   <button id="signout" class="btn ghost sm" hidden>Sign out</button>
 </header>
+<!-- Anything not normal right now (paused, games off, a planned restart, server not answering, sign-in ending). -->
+<div id="alerts" class="alerts" role="status" hidden></div>
 
 <main id="gate" class="gate" hidden>
   <div class="ace-panel">
@@ -29,6 +32,16 @@
 
 <main id="app" class="app" hidden>
   <section class="row stats" id="stats"></section>
+
+  <section class="ace-panel graph-panel">
+    <div class="head">
+      <span class="ace-eyebrow">People on, last 24 hours</span>
+      <span class="grow"></span>
+      <small id="graph-tip" class="note tip"></small>
+      <small id="graph-peak" class="note"></small>
+    </div>
+    <div id="graph" class="graph"></div>
+  </section>
 
   <section class="grid2">
     <div class="ace-panel">
@@ -55,8 +68,18 @@
     <div class="ace-panel">
       <span class="ace-eyebrow">Message everyone</span>
       <p class="note">Shows a banner on every page connected to the server: game pages, the Hangout, Discord.</p>
-      <textarea id="notice" maxlength="300" rows="2" placeholder="Back in 5, grabbing food"></textarea>
-      <div class="buttons"><button class="btn primary" id="send-notice">Send to everyone</button></div>
+      <form id="notice-form">
+        <textarea id="notice" maxlength="300" rows="2" placeholder="Back in 5, grabbing food"></textarea>
+        <div class="buttons">
+          <select id="notice-kind" aria-label="Banner colour">
+            <option value="info">Normal (purple)</option>
+            <option value="warn">Warning (orange)</option>
+          </select>
+          <button class="btn primary" id="send-notice" type="submit">Send to everyone</button>
+          <small class="note">Ctrl+Enter sends. To message one room, use Message on its card below.</small>
+        </div>
+        <div id="recent-notices" class="chips" aria-label="Messages sent before"></div>
+      </form>
       <hr>
       <span class="ace-eyebrow">New games</span>
       <label class="switch"><input type="checkbox" id="pause"> Pause new games (rooms already open carry on)</label>
@@ -67,8 +90,9 @@
   <section class="ace-panel">
     <div class="head">
       <span class="ace-eyebrow">Live rooms</span>
+      <small id="rooms-count" class="note"></small>
       <span class="grow"></span>
-      <input id="room-filter" placeholder="Filter by game, code or player">
+      <input id="room-filter" type="search" placeholder="Find a game, code or player" title="Press / to jump here" aria-label="Filter rooms">
     </div>
     <div id="rooms" class="rooms"></div>
   </section>
@@ -76,7 +100,10 @@
   <section class="ace-panel">
     <div class="head">
       <span class="ace-eyebrow">Games</span>
+      <small id="games-count" class="note"></small>
       <span class="grow"></span>
+      <button class="btn sm" id="all-on" hidden>Turn all back on</button>
+      <input id="game-filter" type="search" placeholder="Find a game" aria-label="Filter games">
       <label class="switch small"><input type="checkbox" id="only-active"> Only games with rooms open</label>
     </div>
     <p class="note">"Off" stops new rooms of that game until you turn it back on (kept across restarts). To hide a game from the home page, use Jerry's Games tab.</p>
@@ -87,10 +114,14 @@
     <div class="ace-panel">
       <div class="head">
         <span class="ace-eyebrow">Server log</span>
+        <small id="log-count" class="note"></small>
         <span class="grow"></span>
         <label class="switch small"><input type="checkbox" id="log-problems"> Problems only</label>
+        <label class="switch small" title="Fetch the log again every 12 seconds"><input type="checkbox" id="log-live"> Auto</label>
         <button class="btn ghost sm" id="log-refresh">Refresh</button>
+        <button class="btn ghost sm" id="log-copy">Copy</button>
       </div>
+      <input id="log-search" type="search" placeholder="Search the log (a room code, a name, an error)" aria-label="Search the log">
       <pre id="log" class="log"></pre>
     </div>
     <div class="ace-panel">
@@ -109,6 +140,6 @@
 <div id="toast" class="toast" hidden></div>
 <script src="../shared/live.js?v=20261224"></script>
 <script src="../shared/paths.js"></script>
-<script src="admin.js?v=20261224"></script>
+<script src="admin.js?v=20261229"></script>
 </body>
 </html>

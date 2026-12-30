@@ -160,6 +160,9 @@ TESTS = [
          timeout=240),
     Test("daily-browsers", {"pr"}, node("server/playtest/daily_browsers.js"),
          "every daily game screen at desktop + phone size with mocked Riot data", needs="server", timeout=900),
+    Test("admin-panel", {"pr"}, py("server/playtest/admin_panel_check.py"),
+         "admin page: every admin action on its own test server, then the page in a browser (Sure? buttons, room "
+         "messages, filter, phone size)", timeout=300),
     Test("casino-browsers", {"pr"}, node("server/playtest/casino_browsers.js"),
          "ACE Casino: roulette Undo + saved layouts, baccarat dock, blackjack Coach + keys, hold'em Odds", needs="server", timeout=600),
     Test("leader-tools", {"pr"}, node("server/playtest/leader_tools_browsers.js"),

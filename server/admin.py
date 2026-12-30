@@ -9,9 +9,11 @@ Discord app's secret (which never leaves this PC), good for ADMIN_HOURS, and onl
 sends the token in its body (text/plain, so no CORS preflight), and every change is written to
 server/saved/admin/actions.jsonl and the server log.
 
-What it can do: see every room, player and watcher; close a room; remove a player; send everyone (or one room) a
-message; pause new games; switch single games off (no new rooms, optionally closing the open ones); restart or
-stop the games server. Off games and the pause are kept in server/saved/admin/settings.json, so they survive a
+What it can do: see every room, player and watcher; close a room; remove a player (and let them back in early from
+the list of removed people); make someone a room's leader; send everyone (or one room) a message, as a normal or a
+warning banner; pause new games; switch single games off (no new rooms, optionally closing the open ones), or all
+back on at once; restart or stop the games server. It also keeps a 24 hour graph of how many people were on (one
+sample a minute, kept in memory only, so it starts again after a restart). Off games and the pause are kept in server/saved/admin/settings.json, so they survive a
 restart.
 
 Restart and stop never kill this process from inside: they hand the job to ACE Status
@@ -21,8 +23,8 @@ ends this process; pythonw and CREATE_NO_WINDOW keep it hidden. Stop also tells 
 bring the server back; start it again from Jerry's PC tab or ACE Status.
 
 Routes (all POST, all need the token): /api/admin/me (who am I), /api/admin/status (everything the panel shows),
-/api/admin/log (the server log's tail) and /api/admin/action ({"op": notice | close_room | close_game | kick | pause |
-game_off | restart | stop | cancel | signout_all, ...}; answers with the new status). server.py calls blocked() /
+/api/admin/log (the server log's tail) and /api/admin/action ({"op": notice | close_room | close_game | kick | unban |
+leader | pause | game_off | all_on | restart | stop | cancel | signout_all, ...}; answers with the new status). server.py calls blocked() /
 off_games() before making a room, and runs restart_loop() in the background.
 """
 import base64
@@ -54,6 +56,10 @@ ACE_STATUS_KEY = os.environ.get("ACE_STATUS_KEY", "games")           # the games
 AUTO_DEPLOY_STATE = os.path.join(os.path.dirname(ACE_STATUS), "logs", "auto-deploy.json")
 LOG_TAIL = collections.deque(maxlen=500)                              # the server log's last lines (server.log adds them)
 STARTED = time.time()
+SAMPLE_EVERY = 60                                                     # seconds between samples for the "people on" graph
+HISTORY = collections.deque(maxlen=24 * 3600 // SAMPLE_EVERY)         # (time, people on, rooms open, games played)
+GRAPH_STEP = 5 * 60                                                   # the panel gets one point per 5 minutes (the busiest)
+_ban_names = {}                                                       # player id -> name, for the "removed" list
 
 _settings = {"epoch": 1, "paused": False, "pause_text": "", "off": []}
 _restart = {"mode": None, "at": 0.0, "by": "", "verb": "restart", "handed": False}
@@ -250,6 +256,47 @@ def _auto_deploy():
     return {"games": small or None, "at": data.get("at") or data.get("updated")}
 
 
+def _sample():
+    """One point for the "people on" graph: people connected (not bots), rooms open, games being played."""
+    with srv.lock:
+        online = sum(1 for room in srv.rooms.values() for p in room.players.values()
+                     if p["sids"] and not p.get("bot"))
+        playing = sum(1 for room in srv.rooms.values() if srv.closes_when_empty(room) and srv.in_progress(room))
+        HISTORY.append((int(time.time()), online, len(srv.rooms), playing))
+
+
+def _graph():
+    """The last 24 hours for the panel, squeezed to one point per GRAPH_STEP: the busiest minute in each step (so a
+    short game night still shows), as [time, people on, rooms open, games played]."""
+    out = []
+    for t, online, rooms, playing in list(HISTORY):
+        slot = t - t % GRAPH_STEP
+        if out and out[-1][0] == slot:
+            last = out[-1]
+            last[1], last[2], last[3] = max(last[1], online), max(last[2], rooms), max(last[3], playing)
+        else:
+            out.append([slot, online, rooms, playing])
+    return out
+
+
+def _bans(room):
+    """People removed from a room who still have to wait to get back in: [{player, name, left (seconds)}]. Several
+    ids of one person (a new device, see server.reclaim) show once, under the name we know."""
+    now = time.time()
+    seen, out = set(), []
+    for pid, until in sorted(room.banned.items(), key=lambda kv: -kv[1]):
+        if until <= now:
+            continue
+        p = room.players.get(pid)
+        name = (p or {}).get("name") or _ban_names.get(pid) or ""
+        key = name or pid
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({"player": pid, "name": name or "Someone", "left": int(until - now)})
+    return out
+
+
 def _room_row(room):
     """One room for the panel: its game, phase and everyone in it (call holding srv.lock)."""
     s = room.state if isinstance(room.state, dict) else {}
@@ -259,12 +306,14 @@ def _room_row(room):
         people.append({"id": pid, "name": p["name"], "online": bool(p["sids"]), "bot": bool(p.get("bot")),
                        "watching": bool(p.get("spectator")), "seat": seats.index(pid) if pid in seats else None,
                        "host": pid == room.host, "discord": pid.startswith("d") and pid[1:].isdigit(),
-                       "outside": any(srv.bridge.is_ext(sid) for sid in p["sids"]), "kicked": bool(p.get("kicked"))})
+                       "outside": any(srv.bridge.is_ext(sid) for sid in p["sids"]), "kicked": bool(p.get("kicked")),
+                       # seconds since they dropped out (0 while they're on): "away 3m" on their chip
+                       "away": int(time.time() - p.get("left_at", time.time())) if not p["sids"] else 0})
     people.sort(key=lambda x: (x["watching"], x["bot"], not x["online"], x["name"].casefold()))
     return {"room": room.code, "game": room.game.id, "title": room.game.name, "phase": str(s.get("phase") or ""),
             "inGame": srv.in_progress(room), "people": people, "discord": bool(room.call),
             "keeps": not srv.closes_when_empty(room), "idle": int(time.time() - room.touched),
-            "online": sum(1 for p in people if p["online"] and not p["bot"])}
+            "online": sum(1 for p in people if p["online"] and not p["bot"]), "bans": _bans(room)}
 
 
 def status():
@@ -296,6 +345,7 @@ def status():
                    "watching": sum(1 for r in rooms for p in r["people"] if p["watching"] and p["online"])},
         "paused": _settings["paused"], "pauseText": _settings["pause_text"], "pending": pending,
         "games": games, "rooms": rooms, "autoDeploy": _auto_deploy(), "actions": _recent_actions(),
+        "graph": _graph(), "now": int(time.time()),
     }
 
 
@@ -392,8 +442,15 @@ def _quiet():
 
 def restart_loop(sleep):
     """Carries out a planned restart or stop: at its time, or once nobody is on (like the auto deploy waits)."""
+    next_sample = time.time()
     while True:
         sleep(1)
+        if time.time() >= next_sample:                   # the "people on" graph: one sample a minute
+            next_sample = time.time() + SAMPLE_EVERY
+            try:
+                _sample()
+            except Exception as e:                       # never let the graph stop a planned restart
+                srv.log(f"admin: graph sample failed: {e!r}")
         with _lock:
             mode, verb, at = _restart["mode"], _restart["verb"], _restart["at"]
             if not mode or _restart["handed"]:
@@ -466,8 +523,9 @@ def action(who, body):
         code = str(body.get("room") or "")
         if code and code not in srv.rooms:
             return "That room has closed."
-        notice(text, to=code or None)
-        _record(who, op, {"text": text[:300], "room": code})
+        kind = "warn" if body.get("kind") == "warn" else "info"     # warn = the orange banner
+        notice(text, to=code or None, kind=kind)
+        _record(who, op, {"text": text[:300], "room": code, "kind": kind})
         return None
     if op == "close_room":
         code = str(body.get("room") or "")
@@ -487,13 +545,52 @@ def action(who, body):
     if op == "kick":
         code, pid = str(body.get("room") or ""), str(body.get("player") or "")
         with srv.lock:
-            err = remove_player(code, pid, who)
             room = srv.rooms.get(code)
+            name = room.players[pid]["name"] if room and pid in room.players else ""
+            err = remove_player(code, pid, who)
             if not err and room:
+                if name:
+                    _ban_names[pid] = name                # so the "removed" list can still name them
                 srv.broadcast(room)
         if not err:
-            _record(who, op, {"room": code, "player": pid})
+            _record(who, op, {"room": code, "player": pid, "name": name})
         return err
+    if op == "unban":
+        # Let someone removed from a room back in now instead of after the 10 minutes (every id they used there).
+        code, pid = str(body.get("room") or ""), str(body.get("player") or "")
+        with srv.lock:
+            room = srv.rooms.get(code)
+            if not room:
+                return "That room has closed."
+            if pid not in room.banned:
+                return "They can already come back in."
+            name = _ban_names.get(pid) or (room.players.get(pid) or {}).get("name") or ""
+            ids = {pid} | {new for new, old in room.alias.items() if old == pid} | \
+                  {old for new, old in room.alias.items() if new == pid}
+            for i in ids:
+                room.banned.pop(i, None)
+        _record(who, op, {"room": code, "player": pid, "name": name})
+        return None
+    if op == "leader":
+        # Make someone the room's leader (the person who runs Leader tools), e.g. when the leader has gone quiet.
+        code, pid = str(body.get("room") or ""), str(body.get("player") or "")
+        with srv.lock:
+            room = srv.rooms.get(code)
+            if not room:
+                return "That room has closed."
+            p = room.players.get(pid)
+            if not p:
+                return "That player has already gone."
+            if p.get("bot") or p.get("spectator"):
+                return "Bots and people only watching can't be the leader."
+            if room.host == pid:
+                return f"{p['name']} is already the leader."
+            room.host = pid
+            srv.note_leader(room, f"[Admin] The ACE host made {p['name']} the leader.")
+            srv.broadcast(room)
+            name = p["name"]
+        _record(who, op, {"room": code, "player": pid, "name": name})
+        return None
     if op == "pause":
         with _lock:
             _settings["paused"] = bool(body.get("on"))
@@ -514,6 +611,16 @@ def action(who, body):
             _settings["off"] = sorted(off)
             _save()
         _record(who, op, {"game": gid, "off": bool(body.get("on"))})
+        return None
+    if op == "all_on":
+        # Every game that was switched off goes back on in one press.
+        with _lock:
+            was = list(_settings["off"])
+            _settings["off"] = []
+            _save()
+        if not was:
+            return "No game is switched off."
+        _record(who, op, {"games": was})
         return None
     if op in ("restart", "stop"):
         mode = str(body.get("when") or "now")
