@@ -2,6 +2,20 @@
 // their own evidence and keeps the answer. This page draws the desk: your evidence on the left, the shared
 // cork board in the middle, the shared accusation on the right, a big viewer for reading a card, the case
 // briefing, and the reveal with the full solution.
+//
+// Dec 29 deep pass:
+//   * The cork board is a real board on wide screens: drag cards anywhere (everyone sees where), and tie red
+//     string between two cards with a short tag ("same time!", "lies"). Phones keep the tidy grid, and the
+//     card viewer lists a card's strings there.
+//   * A Timeline view pulls every clock time out of the cards you can see (board + your own hand) and lines them
+//     up in order: most cases are cracked by spotting who was where when.
+//   * Find box: type a name, a time or a word and the matching cards light up in your hand and on the board.
+//   * Hunches: besides the one shared accusation, each detective can mark their own hunch (coloured dots on the
+//     notebook), so the quiet player's view is on screen and nobody has to fight over the shared pick.
+//   * Leads & hints panel: sealed leads as before, plus the chief's hints (each names the cards behind one step
+//     of the solution and where they are, never the answer, -5) and one theory check per case ("2 of 3 right", -10).
+//   * Private notes (this browser only), and after the reveal a detective report: who held the key cards,
+//     which key cards never made the board, and who suspected the culprit first.
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
@@ -15,6 +29,15 @@
   let boardSize = "normal";
   let lastBoard = -1, lastStep = -1, lastPhase = "", lastReady = 0;
   let leadArm = "", leadTimer = 0;
+  let boardView = "cork";              // "cork" (the board) or "time" (the timeline)
+  let find = "";                       // the Find box: lights up cards that mention this
+  let tying = "";                      // first card of a red string being tied ("" = not tying)
+  let noteEdit = null;                 // { a, b } string whose tag is being edited
+  let tapMode = "team";                // the notebook: "team" sets the shared pick, "hunch" sets your own hunch
+  let drag = null;                     // a card being dragged on the cork board
+  let justDragged = 0;                 // time of the last drop, so the drop doesn't also open the card
+  const localSpots = {};               // spots we've just dropped, shown before the server echoes them back
+  const CARD_W = 168, CARD_H = 112;    // a card's size on the free cork board (style.css .cf-free .mini)
 
   const KINDS = {
     statement: "Witness statement", cctv: "Camera still", receipt: "Receipt", texts: "Messages", log: "Printout",
@@ -110,7 +133,9 @@
     if (c.key) tags.push(`<span class="mini-tag key">Key</span>`);
     if (c.lead && !c.on) tags.push(`<span class="mini-tag lead">Lead</span>`);
     const pc = c.on === "pin" && c.by ? FX.color(seatOfName(c.by)) : c.on === "lead" ? "#e5484d" : "#e0b64a";
-    return `<button type="button" class="mini mini-${esc(c.type)}${extra.pinned ? " is-pinned" : ""}" data-card="${esc(c.id)}" data-list="${extra.list}" style="--pc:${pc}">
+    const lit = find ? (matches(c) ? " hit" : " dim") : "";
+    const tie = tying === c.id ? " tying" : "";
+    return `<button type="button" class="mini mini-${esc(c.type)}${extra.pinned ? " is-pinned" : ""}${lit}${tie}" data-card="${esc(c.id)}" data-list="${extra.list}" style="--pc:${pc}${extra.style || ""}">
       <span class="mini-kind">${icon(c.type)}${esc(KINDS[c.type] || "Evidence")}</span>
       <b>${esc(c.title)}</b><span class="mini-snip">${esc(snippet(c))}</span>
       ${tags.length ? `<span class="mini-tags">${tags.join("")}</span>` : ""}</button>`;
@@ -150,41 +175,279 @@
     $("tabHand").textContent = S.mySeat != null && S.hand ? S.hand.length : "";
   }
 
+  // Is the cork board drawn free-form (drag + strings)? Wide screens only: phones keep the grid.
+  const freeBoard = () => boardView === "cork" && !matchMedia("(max-width: 860px)").matches;
+
+  // Where each board card sits on the free board, in pixels. Shared spots are fractions of the free space
+  // (so a card never hangs off the edge whatever the window size); cards nobody has moved fill a grid.
+  function layout(W, H) {
+    const cols = Math.max(1, Math.floor((W + 14) / (CARD_W + 14)));
+    const free = { x: Math.max(0, W - CARD_W), y: Math.max(0, H - CARD_H) };
+    const out = {};
+    let slot = 0;
+    for (const c of S.board) {
+      const sp = localSpots[c.id] || (S.spots || {})[c.id];
+      if (sp) out[c.id] = { x: sp[0] * free.x, y: sp[1] * free.y };
+      else {
+        const col = slot % cols, row = Math.floor(slot / cols);
+        slot++;
+        out[c.id] = { x: Math.min(free.x, col * (CARD_W + 14)), y: Math.min(free.y, row * (CARD_H + 22)) };
+      }
+    }
+    return out;
+  }
+
   function drawBoard() {
     const box = $("board");
-    const html = S.board.map((c, i) => mini(c, { list: "board" }).replace('class="mini', `data-i="${i % 7}" class="mini`)).join("");
-    if (box.dataset.sig !== html) {
+    const cork = box.parentElement;
+    const free = freeBoard();
+    cork.classList.toggle("is-free", free);
+    cork.classList.toggle("is-time", boardView === "time");
+    box.className = boardView === "time" ? "cf-timeline" : free ? "cf-free" : "cf-board-grid";
+    let html;
+    if (boardView === "time") html = timelineHtml();
+    else if (free) {
+      const W = box.clientWidth || 600, H = box.clientHeight || 500;
+      const at = layout(W, H);
+      html = S.board.map((c, i) => mini(c, { list: "board", style: `;left:${Math.round(at[c.id].x)}px;top:${Math.round(at[c.id].y)}px` })
+        .replace('class="mini', `data-i="${i % 7}" class="mini`)).join("") + stringsHtml(at);
+    } else {
+      html = S.board.map((c, i) => mini(c, { list: "board" }).replace('class="mini', `data-i="${i % 7}" class="mini`)).join("");
+    }
+    if (box.dataset.sig !== html && !drag) {
       box.dataset.sig = html;
       box.innerHTML = html;
     }
+    $("tieBar").hidden = !tying;
     $("slots").innerHTML = S.open ? "" : `<b>${S.used}</b>/${S.limit} pinned`;
     $("slots").classList.toggle("full", S.used >= S.limit);
     $("tabBoard").textContent = S.board.length;
     if (lastBoard >= 0 && S.board.length > lastBoard) FX.sound("flip");
     lastBoard = S.board.length;
-    // Leads
+    document.querySelectorAll(".cf-view [data-view]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === boardView)));
+    drawHelp();
+  }
+
+  // ---- Red string -------------------------------------------------------------------------
+  // Strings run pin to pin (the pin sits at the top middle of each card) and sag a little, like real string.
+  // The knot in the middle carries the tag; tapping it edits the tag or cuts the string.
+  function stringsHtml(at) {
+    const list = (S.strings || []).filter(x => at[x.a] && at[x.b]);
+    if (!list.length && !noteEdit) return "";
+    const pin = id => ({ x: at[id].x + CARD_W / 2, y: at[id].y + 2 });
+    let paths = "", knots = "";
+    for (const x of list) {
+      const a = pin(x.a), b = pin(x.b);
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 + Math.min(60, Math.hypot(b.x - a.x, b.y - a.y) * 0.12);
+      const col = FX.color(seatOfName(x.by));
+      paths += `<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)} Q${mx.toFixed(1)} ${(my + (my - (a.y + b.y) / 2)).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}"/>`;
+      const editing = noteEdit && noteEdit.a === x.a && noteEdit.b === x.b;
+      knots += `<button type="button" class="knot${x.note ? " has-note" : ""}${editing ? " editing" : ""}" data-knot="${esc(x.a)}|${esc(x.b)}" style="left:${mx.toFixed(0)}px;top:${my.toFixed(0)}px;--pc:${col}" title="${esc(x.by)} tied this${x.note ? `: ${esc(x.note)}` : ""}. Tap to change the tag or cut it.">${x.note ? esc(x.note) : ""}</button>`;
+    }
+    return `<svg class="strings" aria-hidden="true">${paths}</svg>${knots}`;
+  }
+
+  // The little box for a string's tag (and the Cut button). Lives outside the board's innerHTML so typing survives redraws.
+  function openNote(a, b) {
+    noteEdit = { a, b };
+    const x = (S.strings || []).find(s => (s.a === a && s.b === b) || (s.a === b && s.b === a));
+    if (!x) { closeNote(); return; }
+    const box = $("noteBox");
+    const title = id => (S.board.find(c => c.id === id) || {}).title || "?";
+    box.innerHTML = `<label><span>String: ${esc(title(x.a))} ↔ ${esc(title(x.b))}</span>
+      <input id="noteIn" maxlength="40" placeholder="Tag it, e.g. same time, lies, both 20:14" value="${esc(x.note || "")}"></label>
+      <div class="row"><button type="button" class="btn primary" data-note="save">Save tag</button>
+      <button type="button" class="btn danger" data-note="cut">Cut string</button>
+      <button type="button" class="btn" data-note="close">Close</button></div>`;
+    box.hidden = false;
+    const inp = $("noteIn");
+    inp.focus();
+    inp.select();
+    inp.addEventListener("keydown", ev => {
+      if (ev.key === "Enter") { ev.preventDefault(); box.querySelector('[data-note="save"]').click(); }
+      if (ev.key === "Escape") { ev.stopPropagation(); closeNote(); }
+    });
+    drawBoard();
+  }
+  function closeNote() { noteEdit = null; $("noteBox").hidden = true; if (S && S.case) drawBoard(); }
+  $("noteBox").addEventListener("click", ev => {
+    const b = ev.target.closest("[data-note]");
+    if (!b || !noteEdit) return;
+    const { a, b: bb } = noteEdit;
+    if (b.dataset.note === "save") api.send("string_note", { a, b: bb, note: $("noteIn").value });
+    else if (b.dataset.note === "cut") { api.send("string", { a, b: bb }); FX.sound("flick"); }
+    closeNote();
+  });
+
+  // Start tying from this card: the next board card tapped gets the other end.
+  function startTie(id) {
+    tying = id;
+    if (window.AceStage) AceStage.toast("Tap another card on the board to tie the string to", "neutral");
+    if (matchMedia("(max-width: 860px)").matches) setTab("board");
+    if (boardView !== "cork") boardView = "cork";
+    drawBoard();
+  }
+  function finishTie(id) {
+    const a = tying;
+    tying = "";
+    if (a && id && a !== id) {
+      api.send("string", { a, b: id }).then(ok => {
+        if (!ok) return;
+        FX.sound("chip");
+        if (freeBoard()) setTimeout(() => openNote(a, id), 250);     // straight into "what's the link?"
+      });
+    }
+    drawBoard();
+  }
+
+  // ---- Dragging cards about the free board ---------------------------------------------------
+  $("board").addEventListener("pointerdown", ev => {
+    const el = ev.target.closest(".mini");
+    if (!el || !freeBoard() || ev.button !== 0 || tying) return;
+    if (S.phase !== "investigating" || S.mySeat == null) return;
+    const box = $("board");
+    drag = { el, id: el.dataset.card, sx: ev.clientX, sy: ev.clientY, ox: el.offsetLeft, oy: el.offsetTop, W: box.clientWidth, H: box.clientHeight, moved: false };
+  });
+  window.addEventListener("pointermove", ev => {
+    if (!drag) return;
+    const dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;          // a tap, not a drag (yet)
+    if (!drag.moved) { drag.moved = true; drag.el.classList.add("dragging"); try { drag.el.setPointerCapture(ev.pointerId); } catch (e) { /* fine */ } }
+    const x = Math.min(Math.max(0, drag.ox + dx), Math.max(0, drag.W - CARD_W));
+    const y = Math.min(Math.max(0, drag.oy + dy), Math.max(0, drag.H - CARD_H));
+    drag.el.style.left = x + "px";
+    drag.el.style.top = y + "px";
+    drag.x = x; drag.y = y;
+    // keep this card's strings attached while it moves: redraw just the string layer
+    const fx = drag.W > CARD_W ? x / (drag.W - CARD_W) : 0, fy = drag.H > CARD_H ? y / (drag.H - CARD_H) : 0;
+    localSpots[drag.id] = [fx, fy];
+    const at = layout(drag.W, drag.H);
+    const tmp = document.createElement("div");
+    tmp.innerHTML = stringsHtml(at);
+    $("board").querySelectorAll("svg.strings, .knot").forEach(n => n.remove());
+    $("board").append(...tmp.childNodes);
+  });
+  window.addEventListener("pointerup", () => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    if (!d.moved) return;
+    d.el.classList.remove("dragging");
+    justDragged = Date.now();
+    const [fx, fy] = localSpots[d.id];
+    api.send("move", { card: d.id, x: fx, y: fy }).then(() => { setTimeout(() => { delete localSpots[d.id]; }, 1500); });
+    $("board").dataset.sig = "";                                  // redraw with the new spot
+    drawBoard();
+  });
+  window.addEventListener("resize", () => { if (S && S.case && freeBoard()) { $("board").dataset.sig = ""; drawBoard(); } });
+
+  // ---- Timeline -----------------------------------------------------------------------------
+  // Every clock time in the cards you can see, in order. Times are read from the text itself (20:14, 8:55,
+  // 20:14:05) plus the card's own time stamp, and each entry keeps the line it came from.
+  const TIME = /\b([01]?\d|2[0-3])[:.]([0-5]\d)(?::([0-5]\d))?\b/g;
+  function pieces(c) {
+    const out = [];
+    const add = (text, stamp) => { if (text) out.push({ text: String(text), stamp }); };
+    if (c.time) add(snippet(c) || c.title, c.time);       // the card's own stamp (camera, receipt, email)
+    for (const line of String(c.text || "").split(/\n|(?<=[.!?])\s+/)) add(line);
+    (c.fields || []).forEach(([a, b]) => add(`${a}: ${b}`));
+    (c.rows || []).forEach(r => add(r.join(" · ")));
+    (c.msgs || []).forEach(([who, at, text]) => add(`${who}: ${text}`, at));
+    (c.lines || []).forEach(([a, b]) => add(`${a} ${b}`));
+    add(c.caption); add(c.foot); add(c.subject);
+    return out;
+  }
+  function timeline() {
+    const seen = new Set(), rows = [];
+    const visible = [...S.board.map(c => ({ c, list: "board" })), ...(S.mySeat != null ? S.hand.filter(c => !c.pinned).map(c => ({ c, list: "hand" })) : [])];
+    for (const { c, list } of visible) {
+      for (const p of pieces(c)) {
+        const src = p.stamp ? `${p.stamp}` : p.text;
+        for (const m of src.matchAll(TIME)) {
+          const mins = +m[1] * 60 + +m[2] + (m[3] ? +m[3] / 60 : 0);
+          const key = c.id + "|" + m[0] + "|" + p.text;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          let line = p.text.replace(/\s+/g, " ").trim();
+          if (line.length > 140) line = line.slice(0, 138).replace(/\s\S*$/, "") + "…";
+          rows.push({ mins, at: m[0].replace(".", ":"), line, card: c, list });
+          if (p.stamp) break;
+        }
+      }
+    }
+    rows.sort((a, b) => a.mins - b.mins || a.card.title.localeCompare(b.card.title));
+    return rows;
+  }
+  function timelineHtml() {
+    const rows = timeline().filter(r => !find || matches(r.card) || r.line.toLowerCase().includes(find.toLowerCase()));
+    if (!rows.length) return `<p class="cf-empty">${find ? "No times match the Find box." : "No clock times on the cards you can see yet. Pin more evidence, or read your own."}</p>`;
+    return `<p class="tl-note">Every time on the board and in your own hand, in clock order. Check the day on the card when a case runs past midnight.</p>
+      <ol>${rows.map(r => `<li class="${r.list === "hand" ? "mine" : ""}"><time>${esc(r.at)}</time>
+        <button type="button" class="tl-card" data-card="${esc(r.card.id)}" data-list="${r.list}">${icon(r.card.type)}<b>${esc(r.card.title)}</b>${r.list === "hand" ? `<small>yours, not on the board</small>` : ""}</button>
+        <p>${esc(r.line)}</p></li>`).join("")}</ol>`;
+  }
+
+  // ---- Find ---------------------------------------------------------------------------------
+  // Matches the whole card (title + every field), so a name, a time, a plate or a device id all work.
+  const textCache = new Map();
+  function cardText(c) {
+    if (!textCache.has(c)) textCache.set(c, JSON.stringify(c).toLowerCase());
+    return textCache.get(c);
+  }
+  function matches(c) { return !!find && cardText(c).includes(find.toLowerCase()); }
+  $("find").addEventListener("input", () => {
+    find = $("find").value.trim();
+    if (!S || !S.case) return;
+    drawHand(); drawBoard();
+  });
+
+  // ---- Leads & hints panel ---------------------------------------------------------------------
+  function drawHelp() {
     const opened = S.leads.filter(l => l.opened).length;
-    $("leadsBtn").textContent = `Leads ${opened}/${S.leads.length}`;
-    $("leadsBtn").hidden = !S.leads.length;
+    const used = opened + (S.hints || []).length + (S.check ? 1 : 0);
+    $("leadsBtn").textContent = used ? `Leads & hints · ${used}` : "Leads & hints";
     const can = S.phase === "investigating" && S.mySeat != null;
-    $("leads").innerHTML = `<p class="small">Sealed leads you can follow up. Each one opened costs the team ${S.leadCost} points, and not every lead helps.</p>`
+    const allPicked = ["who", "how", "why"].every(k => S.picks[k]);
+    const name = (k, id) => { const list = k === "who" ? S.case.suspects : S.case[k]; const it = list.find(x => x.id === id) || {}; return k === "who" ? it.name : it.text; };
+    const html = `<h4>Sealed leads</h4><p class="small">Extra evidence. Each one opened costs the team ${S.leadCost} points, and not every lead helps.</p>`
       + S.leads.map(l => `<div class="lead${l.opened ? " open" : ""}"><span class="env" aria-hidden="true"></span><b>${esc(l.title)}</b>
-        ${l.opened ? `<small>Opened by ${esc(l.by)}</small>` : can ? `<button type="button" class="btn${leadArm === l.id ? " danger" : ""}" data-lead="${esc(l.id)}">${leadArm === l.id ? "Tap again to open" : `Open (−${S.leadCost})`}</button>` : `<small>Sealed</small>`}</div>`).join("");
+        ${l.opened ? `<small>Opened by ${esc(l.by)}</small>` : can ? `<button type="button" class="btn${leadArm === l.id ? " danger" : ""}" data-lead="${esc(l.id)}">${leadArm === l.id ? "Tap again to open" : `Open (−${S.leadCost})`}</button>` : `<small>Sealed</small>`}</div>`).join("")
+      + `<h4>Ask the chief</h4><p class="small">Each hint names the evidence behind one step of the solution and where it is. Never the answer. −${S.hintCost} each.</p>`
+      + (S.hints || []).map(h => `<div class="hint"><b>Step ${h.n}</b><span>Put these together: ${h.cards.map(c => `<em>${esc(c.title)}</em> <small>(${esc(c.where)})</small>`).join(" + ")}</span></div>`).join("")
+      + (can && S.hintsLeft ? `<button type="button" class="btn${leadArm === "hint" ? " danger" : ""}" data-lead="hint">${leadArm === "hint" ? "Tap again to ask" : `Ask for a hint (−${S.hintCost})`}</button>` : S.hintsLeft ? "" : `<small class="muted">That's every step. You have all the pieces.</small>`)
+      + `<h4>Check our theory</h4>`
+      + (S.check ? `<div class="hint check"><b>${S.check.right} of 3 right</b><span>${esc(S.check.by)} checked: ${["who", "how", "why"].map(k => esc(name(k, S.check.picks[k]))).join(" · ")}</span></div>`
+        : `<p class="small">Once per case: the chief says how many of your current picks are right, not which. −${S.checkCost}.</p>`
+          + (can ? `<button type="button" class="btn${leadArm === "check" ? " danger" : ""}" data-lead="check"${allPicked ? "" : " disabled"}>${!allPicked ? "Pick who, how and why first" : leadArm === "check" ? "Tap again to check" : `Check (−${S.checkCost})`}</button>` : ""));
+    const box = $("leads");
+    if (box.dataset.sig !== html) { box.dataset.sig = html; box.innerHTML = html; }
   }
 
   function drawNotes() {
     const c = S.case;
     const can = S.phase === "investigating" && S.mySeat != null;
+    // everyone's hunch for this part: { value id: [seat, ...] }
+    const hunches = key => {
+      const out = {};
+      for (const [seat, h] of Object.entries(S.hunch || {})) if (h && h[key]) (out[h[key]] = out[h[key]] || []).push(+seat);
+      return out;
+    };
+    const mine = key => ((S.hunch || {})[String(S.mySeat)] || {})[key];
     const part = (key, label, items, face) => {
       const pick = S.picks[key], out = S.crossed[key] || [];
       const by = S.pickBy[key];
+      const hs = hunches(key);
+      const dots = id => (hs[id] || []).map(seat => `<i style="--pc:${FX.color(seat)}" title="${esc(((S.table || [])[seat] || {}).name || "")}'s hunch">${esc((((S.table || [])[seat] || {}).name || "?")[0].toUpperCase())}</i>`).join("");
       return `<div class="nb-part nb-${key}"><h3>${label}${pick && by ? `<small>picked by ${esc(by)}</small>` : ""}</h3>
-        <div class="nb-items">${items.map((it, i) => `<div class="nb-item${pick === it.id ? " on" : ""}${out.includes(it.id) ? " out" : ""}">
+        <div class="nb-items">${items.map((it, i) => `<div class="nb-item${pick === it.id ? " on" : ""}${out.includes(it.id) ? " out" : ""}${mine(key) === it.id ? " mine" : ""}">
           <button type="button" class="nb-pick" data-part="${key}" data-v="${esc(it.id)}"${can ? "" : " disabled"} title="${esc(it.about || it.text || "")}">
             ${face ? `<span class="face" style="--c:${SUS[i % SUS.length]}">${esc(initials(it.name))}</span><span class="nm"><b>${esc(it.name)}</b><small>${esc(it.role)}</small></span>` : `<span class="tx">${esc(it.text)}</span>`}
-          </button>${can ? `<button type="button" class="nb-x" data-part="${key}" data-x="${esc(it.id)}" aria-label="Rule out">×</button>` : ""}</div>`).join("")}</div></div>`;
+          </button>${hs[it.id] ? `<span class="hunch-dots">${dots(it.id)}</span>` : ""}${can ? `<button type="button" class="nb-x" data-part="${key}" data-x="${esc(it.id)}" aria-label="Rule out">×</button>` : ""}</div>`).join("")}</div></div>`;
     };
-    const html = part("who", "Who", c.suspects, true) + part("how", "How", c.how) + part("why", "Why", c.why);
+    const modes = can ? `<div class="nb-mode" role="radiogroup" aria-label="What a tap does">
+      <button type="button" role="radio" data-mode="team" aria-checked="${tapMode === "team"}" title="Tapping sets the one accusation everyone shares">Team pick</button>
+      <button type="button" role="radio" data-mode="hunch" aria-checked="${tapMode === "hunch"}" title="Tapping marks what you think, as a dot in your colour">My hunch</button></div>` : "";
+    const html = modes + part("who", "Who", c.suspects, true) + part("how", "How", c.how) + part("why", "Why", c.why);
     const box = $("notes");
     if (box.dataset.sig !== html) { box.dataset.sig = html; box.innerHTML = html; }
 
@@ -231,12 +494,20 @@
     }
     if (viewing.list === "board") {
       if (card.mine && can) btns.push(`<button type="button" class="btn" data-do="unpin">Take off the board</button>`);
+      if (can && S.board.length > 1) btns.push(`<button type="button" class="btn" data-do="tie">Tie red string</button>`);
       btns.push(`<button type="button" class="btn primary" data-do="ping">Point everyone at this</button>`);
     }
+    // this card's red strings, as chips that open the other card (handy on phones, where strings aren't drawn)
+    const ties = viewing.list === "board" ? (S.strings || []).filter(x => x.a === card.id || x.b === card.id) : [];
+    const tieHtml = ties.length ? `<div class="ties"><span>Tied to</span>${ties.map(x => {
+      const other = S.board.find(c => c.id === (x.a === card.id ? x.b : x.a));
+      return other ? `<button type="button" class="chip" data-do="goto" data-id="${esc(other.id)}">${esc(other.title)}${x.note ? `<small>${esc(x.note)}</small>` : ""}</button>` : "";
+    }).join("")}</div>` : "";
     let where = "";
     if (viewing.list === "hand") where = card.pinned ? "Yours · on the board" : "Yours · only you can see it";
     else if (viewing.list === "board") where = card.on === "case" ? "Case file · everyone has it" : card.on === "lead" ? `Lead opened by ${card.by}` : `Pinned by ${card.by}`;
     else where = card.lead ? `Lead: ${card.lead}` : `${card.heldBy ? `Held by ${card.heldBy}` : "On the board from the start"}${card.key ? " · key evidence" : ""}`;
+    $("viewerTies").innerHTML = tieHtml;
     $("viewerBar").innerHTML = `<button type="button" class="nav" data-do="prev" aria-label="Previous"${i > 0 ? "" : " disabled"}>‹</button>
       <span class="where">${esc(where)}<small>${i + 1} of ${list.length}</small></span>
       <div class="acts">${btns.join("")}<button type="button" class="btn" data-do="close">Close</button></div>
@@ -255,6 +526,8 @@
     else if (what === "pin") api.send("pin", { card: viewing.id }).then(ok => { if (ok) { FX.sound("chip"); viewing = null; drawViewer(); } });
     else if (what === "unpin") api.send("unpin", { card: viewing.id });
     else if (what === "ping") { ping(viewing.id); viewing = null; drawViewer(); }
+    else if (what === "tie") { const id = viewing.id; viewing = null; drawViewer(); startTie(id); }
+    else if (what === "goto") { viewing.id = b.dataset.id; drawViewer(); }
   });
   document.addEventListener("keydown", ev => {
     if (!$("viewer").hidden) {
@@ -262,6 +535,7 @@
       else if (ev.key === "ArrowLeft") $("viewer").querySelector('[data-do="prev"]')?.click();
       else if (ev.key === "ArrowRight") $("viewer").querySelector('[data-do="next"]')?.click();
     } else if (ev.key === "Escape" && !$("brief").hidden) { closeBrief(); }
+    else if (ev.key === "Escape" && tying) { tying = ""; drawBoard(); }
   });
 
   // ---- Pointing at a card -------------------------------------------------------------------
@@ -288,15 +562,28 @@
 
   // ---- Clicks on the desk -------------------------------------------------------------------
   document.addEventListener("click", ev => {
-    const m = ev.target.closest(".mini[data-card]");
-    if (m && !m.closest(".cf-reveal")) { openCard(m.dataset.card, m.dataset.list); return; }
+    const knot = ev.target.closest("[data-knot]");
+    if (knot) { const [a, b] = knot.dataset.knot.split("|"); if (S.phase === "investigating" && S.mySeat != null) openNote(a, b); return; }
+    if (ev.target.closest("#tieCancel")) { tying = ""; drawBoard(); return; }
+    const view = ev.target.closest(".cf-view [data-view]");
+    if (view) { boardView = view.dataset.view; tying = ""; $("board").dataset.sig = ""; drawBoard(); return; }
+    const mode = ev.target.closest(".nb-mode [data-mode]");
+    if (mode) { tapMode = mode.dataset.mode; drawNotes(); return; }
+    const m = ev.target.closest(".mini[data-card], .tl-card[data-card]");
+    if (m && !m.closest(".cf-reveal")) {
+      if (Date.now() - justDragged < 300) return;               // that was the end of a drag
+      if (tying && m.dataset.list === "board") { finishTie(m.dataset.card); return; }
+      openCard(m.dataset.card, m.dataset.list);
+      return;
+    }
     const chip = ev.target.closest("[data-open]");
     if (chip) { openCard(chip.dataset.open, "file"); return; }
     const pick = ev.target.closest(".nb-pick");
     if (pick && !pick.disabled) {
       const item = pick.closest(".nb-item");
       const part = pick.dataset.part;
-      api.send("pick", { part, value: item.classList.contains("on") ? null : pick.dataset.v });
+      if (tapMode === "hunch") api.send("hunch", { part, value: pick.dataset.v });
+      else api.send("pick", { part, value: item.classList.contains("on") ? null : pick.dataset.v });
       FX.sound("flick");
       return;
     }
@@ -310,11 +597,13 @@
       if (leadArm !== lead.dataset.lead) {
         leadArm = lead.dataset.lead;
         clearTimeout(leadTimer);
-        leadTimer = setTimeout(() => { leadArm = ""; if (S && S.case) drawBoard(); }, 3000);
-        drawBoard();
+        leadTimer = setTimeout(() => { leadArm = ""; if (S && S.case) drawHelp(); }, 3000);
+        drawHelp();
       } else {
         leadArm = "";
-        api.send("lead", { lead: lead.dataset.lead }).then(ok => { if (ok) FX.sound("flip"); });
+        const what = lead.dataset.lead;
+        const sent = what === "hint" ? api.send("hint") : what === "check" ? api.send("check") : api.send("lead", { lead: what });
+        sent.then(ok => { if (ok) FX.sound("flip"); });
       }
       return;
     }
@@ -358,7 +647,9 @@
         <ol class="how">
           <li>${S.mySeat != null ? `You hold <b>${mine} piece${mine === 1 ? "" : "s"} of evidence</b> nobody else can see.` : "Each detective holds evidence nobody else can see."} So does everyone else. Talk it through on the call.</li>
           <li>Pin the cards that matter to the board so everyone can read them. ${S.open ? "Every card fits." : `It only has room for <b>${S.limit}</b>, so choose.`}</li>
-          <li>Stuck? Open a sealed lead, at ${S.leadCost} points each.</li>
+          <li>Drag cards about the board and tie <b>red string</b> between the ones that connect. The <b>Timeline</b> lines up every time you can see, and <b>Find</b> lights up every card that mentions a word.</li>
+          <li>Mark <b>your own hunch</b> as well as the team pick, so everyone can see what everyone thinks.</li>
+          <li>Stuck? Open a sealed lead (−${S.leadCost}), ask the chief for a hint (−${S.hintCost}), or check your theory once (−${S.checkCost}).</li>
           <li>Agree on <b>who, how and why</b>. When everyone presses Ready, the accusation is made. 50 points for who, 25 each for how and why.</li>
         </ol>
         <button type="button" class="btn primary big" id="briefGo">Open the file</button>
@@ -398,7 +689,7 @@
       tail = `<div class="rv-score">
         <div class="stars">${[1, 2, 3].map(n => `<i class="${n <= S.stars ? "on" : ""}">★</i>`).join("")}</div>
         <div class="num"><b id="rvNum">${S.score}</b><span>/100</span></div>
-        <p>${leads ? `${S.raw} points, minus ${leads * S.leadCost} for ${leads} lead${leads === 1 ? "" : "s"}. ` : ""}Solved in ${clock(S.secs)}.</p>
+        <p>${costLine()}${clock(S.secs)} on the case.</p>
         <span class="closed ${v.who && v.who.right ? "" : "fail"}">${v.who && v.who.right ? (S.score >= 100 ? "Case closed" : "Culprit caught") : "Case unsolved"}</span>
       </div>
       <div class="rv-actions">
@@ -406,6 +697,7 @@
         <button type="button" class="btn" data-rv="file">Look through the whole file</button>
         ${S.isHost ? `<button type="button" class="btn" data-rv="shelf">Pick another case</button>` : `<span class="muted small">The leader picks the next case.</span>`}
       </div>
+      ${reportHtml()}
       ${showSolution ? `<div class="rv-solution">
         <p class="story">${esc(S.story)}</p>
         <h3>How you could have worked it out</h3>
@@ -424,6 +716,33 @@
       box.innerHTML = html;
     }
   }
+  // "100 points, minus 20 for 2 leads and 5 for 1 hint." (nothing when nothing was spent)
+  function costLine() {
+    const r = S.report || {}, c = r.costs || {};
+    const bits = [];
+    if (c.leads) bits.push(`${c.leads} for ${r.leads} lead${r.leads === 1 ? "" : "s"}`);
+    if (c.hints) bits.push(`${c.hints} for ${r.hints} hint${r.hints === 1 ? "" : "s"}`);
+    if (c.check) bits.push(`${c.check} for the theory check`);
+    if (!bits.length) return "";
+    return `${S.raw} points, minus ${bits.length > 1 ? bits.slice(0, -1).join(", ") + " and " + bits[bits.length - 1] : bits[0]}. `;
+  }
+
+  // The detective report: who held what, which key cards never made the board, and who called it first.
+  function reportHtml() {
+    const r = S.report;
+    if (!r || !r.people) return "";
+    const mark = v => v == null ? `<span class="h none">·</span>` : v ? `<span class="h yes">✓</span>` : `<span class="h no">✗</span>`;
+    return `<div class="rv-report">
+      <h3>Detective report</h3>
+      ${r.called ? `<p class="called"><b>${esc(r.called.name)}</b> suspected the culprit first, ${clock(r.called.secs)} in.</p>` : ""}
+      <table><thead><tr><th>Detective</th><th title="Key evidence they were dealt">Key cards</th><th title="Of their key cards, how many reached the board">Pinned</th><th title="Their own hunch: who, how, why">Hunch</th></tr></thead>
+      <tbody>${r.people.map(p => `<tr><td><span class="dot" style="--pc:${FX.color(p.seat)}"></span>${esc(p.name)}</td>
+        <td>${p.keys} of ${p.cards}</td><td>${p.keysPinned}/${p.keys}</td><td>${mark(p.hunch.who)}${mark(p.hunch.how)}${mark(p.hunch.why)}</td></tr>`).join("")}</tbody></table>
+      ${r.missed.length ? `<p class="missed">Key evidence that never made the board: ${r.missed.map(m => `<button type="button" class="chip" data-open="${esc(m.id)}">${esc(m.title)}<small>${esc(m.by)}</small></button>`).join(" ")}</p>`
+        : `<p class="missed">Every piece of key evidence made it to the board.</p>`}
+    </div>`;
+  }
+
   $("reveal").addEventListener("click", ev => {
     const b = ev.target.closest("[data-rv]");
     if (!b) return;
@@ -489,6 +808,12 @@
     if (f && !f.disabled) api.send("start", { options: { case: f.dataset.case, board: boardSize } });
   });
 
+  // ---- Private notes -------------------------------------------------------------------------
+  let notesFor = "";
+  $("myNotes").addEventListener("input", () => {
+    if (notesFor) try { localStorage.setItem("ace-case-notes-" + notesFor, $("myNotes").value.slice(0, 5000)); } catch (e) { /* storage full: fine */ }
+  });
+
   // ---- Render from the room -----------------------------------------------------------------
   function render(s, a) {
     S = s; api = a;
@@ -509,10 +834,15 @@
       viewing = null; drawViewer();
       $("brief").hidden = true; $("reveal").hidden = true;
       lastBoard = -1; lastStep = -1; lastPhase = ""; lastReady = 0; showSolution = false;
+      tying = ""; noteEdit = null; $("noteBox").hidden = true; drag = null;
       drawShelf(s);
       a.status("ACE Case Files", s.over ? s.result : "Pick a case from the shelf");
       a.hint("");
       return;
+    }
+    if (notesFor !== s.case.id) {                     // private notes are per case, kept in this browser only
+      notesFor = s.case.id;
+      $("myNotes").value = localStorage.getItem("ace-case-notes-" + s.case.id) || "";
     }
     drawBar();
     drawHand();
@@ -524,7 +854,12 @@
     if (s.phase === "reveal" && viewing) { viewing = null; drawViewer(); }
     drawReveal();
     soundsForReveal();
-    a.status(`Case No. ${s.case.no}`, s.over ? s.result : s.case.title, s.over ? "win" : "");
+    // The big status words drive the host's voice lines (voice/lines.json "on" patterns), so the reveal and the
+    // result each get their own words instead of "Case No. N" the whole way through.
+    const v = s.verdict || {};
+    const main = s.phase === "reveal" ? "The accusation" : s.phase === "done"
+      ? (v.who && v.who.right ? ((s.score || 0) >= 100 ? "Case closed" : "Culprit caught") : "Case unsolved") : `Case No. ${s.case.no}`;
+    a.status(main, s.over ? s.result : s.case.title, s.over ? "win" : "");
     a.hint("");
   }
 
@@ -544,7 +879,9 @@
       <li>Everyone works the same case <b>together</b>. You win or lose as a team.</li>
       <li>Each detective is dealt different evidence that <b>only they can see</b>: witness statements, camera stills, receipts, phone messages, logs and reports. Read yours out and talk it through on the call.</li>
       <li><b>Pin</b> a card to the board to show it to everyone. The board only has so much room, so pin the ones that matter. Tap a board card and press <b>Point everyone at this</b> to make it flash on everyone's screen.</li>
-      <li><b>Leads</b> are sealed extra evidence. Anyone can open one, but it costs the team 10 points and not every lead helps.</li>
+      <li>Drag cards about the board and <b>tie red string</b> between cards that connect (tap a card, Tie red string, tap the other). <b>Timeline</b> lines up every clock time you can see. <b>Find</b> lights up every card mentioning a name, time or word.</li>
+      <li><b>Leads &amp; hints</b>: sealed leads are extra evidence (−10, not every lead helps). The chief's hints name the cards behind one step of the solution (−5). Once per case you can check your theory: how many of who, how and why are right, not which (−10).</li>
+      <li>Switch the notebook to <b>My hunch</b> to mark what you think in your own colour, without touching the team pick.</li>
       <li>The accusation is shared: tap a suspect, a how and a why (× rules one out). When everyone presses <b>Ready</b>, it's made. 50 points for who, 25 for how, 25 for why. Then see what really happened, and how you could have worked it out.</li>
     </ol>`,
     render,

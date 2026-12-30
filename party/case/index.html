@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/stage.css?v=20261224p">
 <link rel="stylesheet" href="../../shared/scene.css?v=20261227h">
-<link rel="stylesheet" href="style.css?v=20261227s">
+<link rel="stylesheet" href="style.css?v=20261229deep">
 </head>
 <body class="cf-page">
 <header class="sitebar">
@@ -54,10 +54,16 @@
           <div class="cf-col-head cf-board-head">
             <h2 id="hBoard">The board</h2>
             <span id="slots" class="cf-slots"></span>
-            <button id="leadsBtn" class="cf-leads-btn" type="button" aria-expanded="false">Leads</button>
+            <div class="cf-view" role="group" aria-label="Board view">
+              <button type="button" data-view="cork" aria-pressed="true">Board</button>
+              <button type="button" data-view="time" aria-pressed="false">Timeline</button>
+            </div>
+            <input id="find" class="cf-find" type="search" placeholder="Find a name, time, word…" aria-label="Find on the cards" autocomplete="off">
+            <button id="leadsBtn" class="cf-leads-btn" type="button" aria-expanded="false">Leads &amp; hints</button>
           </div>
           <div id="leads" class="cf-leads" hidden></div>
-          <div class="cf-cork"><div id="board" class="cf-board-grid"></div></div>
+          <div id="tieBar" class="cf-tiebar" hidden>Tap another card to tie the red string to. <button type="button" id="tieCancel" class="link-btn">Stop</button></div>
+          <div class="cf-cork"><div id="board" class="cf-board-grid"></div><div id="noteBox" class="cf-notebox" hidden></div></div>
         </section>
 
         <section class="cf-col cf-notes" aria-labelledby="hNotes">
@@ -66,6 +72,10 @@
             <small>Shared by everyone. Tap to pick, × to rule out.</small>
           </div>
           <div id="notes" class="cf-notes-body"></div>
+          <details class="cf-mynotes">
+            <summary>My notes <small>only you, kept in this browser</small></summary>
+            <textarea id="myNotes" rows="4" maxlength="5000" placeholder="Times, lies, hunches…"></textarea>
+          </details>
           <div id="accuse" class="cf-accuse"></div>
         </section>
       </div>
@@ -80,6 +90,7 @@
     <div id="viewer" class="cf-viewer" hidden>
       <div class="cf-viewer-in" role="dialog" aria-modal="true" aria-label="Evidence">
         <div id="viewerCard" class="cf-viewer-card"></div>
+        <div id="viewerTies" class="cf-viewer-ties"></div>
         <div id="viewerBar" class="cf-viewer-bar"></div>
       </div>
     </div>
@@ -99,7 +110,7 @@
 <script src="../../shared/fx.js?v=20261206r"></script>
 <script src="../../shared/stage.js?v=20261224home"></script>
 <script src="../../shared/room.js?v=20261228video"></script>
-<script src="case.js?v=20261130a"></script>
+<script src="case.js?v=20261229deep"></script>
 <script src="../../shared/hostlines.js?v=20261227h"></script>
 <script src="../../shared/scene.js?v=20261227h" data-set="office"></script>
 </body>

@@ -7,31 +7,51 @@
  {
   "id": "howto-2",
   "text": "Each of you is dealt different evidence that only you can see. Witness statements, camera stills, receipts, phone messages, logs and reports.",
-  "context": "How to play, part 2 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "context": "How to play, part 2 of 11. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  },
  {
   "id": "howto-3",
   "text": "Read yours out and talk it through on the call. Pin a card to the board to show it to everyone. But the board only has so much room, so pin the ones that matter.",
-  "context": "How to play, part 3 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "context": "How to play, part 3 of 11. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  },
  {
   "id": "howto-4",
   "text": "Tap a card on the board and press Point everyone at this, and it flashes on everyone's screen.",
-  "context": "How to play, part 4 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "context": "How to play, part 4 of 11. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  },
  {
   "id": "howto-5",
   "text": "Leads are sealed extra evidence. Anyone can open one, but it costs the team ten points, and not every lead helps.",
-  "context": "How to play, part 5 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "context": "How to play, part 5 of 11. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  },
  {
   "id": "howto-6",
-  "text": "When you think you've got it, make the accusation together. Pick a suspect, a how, and a why. When everyone presses Ready, it's made.",
-  "context": "How to play, part 6 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Drag cards anywhere on the board, and tie red string between the ones that connect. Tap the knot to give the string a label.",
+  "context": "How to play, part 6 of 11. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  },
  {
   "id": "howto-7",
+  "text": "Lost in the times? Switch the board to Timeline, and every clock time you can see lines up in order. The Find box lights up every card that mentions a name or a word.",
+  "context": "How to play, part 7 of 11. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-8",
+  "text": "Each of you can also mark your own hunch. Your dot shows everyone what you think, without changing the team's pick.",
+  "context": "How to play, part 8 of 11. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-9",
+  "text": "Stuck? Ask the chief. A hint names the evidence behind one step of the solution, for five points. And once per case, you can check your theory. The chief says how many parts are right, but not which.",
+  "context": "How to play, part 9 of 11. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-10",
+  "text": "When you think you've got it, make the accusation together. Pick a suspect, a how, and a why. When everyone presses Ready, it's made.",
+  "context": "How to play, part 10 of 11. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-11",
   "text": "Fifty points for who, twenty five for how, and twenty five for why. Then you see what really happened, and how you could have worked it out.",
-  "context": "How to play, sign-off line. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "context": "How to play, part 11 of 11. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  }
 ]
