@@ -22,14 +22,25 @@
   <div class="bar">
     <input id="q" class="q" type="search" placeholder="Search blueprints, makers, tags" aria-label="Search">
     <select id="mk" aria-label="Designer size"><option value="0">Any size</option><option value="1">Mk.1</option><option value="2">Mk.2</option><option value="3">Mk.3</option></select>
-    <select id="sort" aria-label="Sort"><option value="new">Newest</option><option value="name">Name</option></select>
+    <select id="makes" aria-label="Makes"><option value="">Makes anything</option></select>
+    <select id="uses" aria-label="Uses"><option value="">Uses anything</option></select>
+    <select id="sort" aria-label="Sort"><option value="new">Newest</option><option value="name">Name</option><option value="out">Most output</option><option value="machines">Most machines</option><option value="cheap">Cheapest to place</option><option value="power">Least power</option></select>
     <button id="chain" class="btn">Plan a chain</button>
+    <button id="compare" class="btn">Compare</button>
     <button id="add" class="btn primary">Add blueprint</button>
     <input id="file" type="file" accept=".sbp,.sbpcfg" multiple hidden>
   </div>
+  <div class="chips checks">
+    <label class="chip" id="afford-l" title="Only blueprints the server's storage (Dimensional Depot + boxes) can pay for right now"><input type="checkbox" id="afford" hidden>We can afford it now</label>
+    <label class="chip" id="canbuild-l" title="Only blueprints whose alternate recipes you've ticked on the Recipes page (My recipes)"><input type="checkbox" id="canbuild" hidden>We have the alternates</label>
+    <span class="sp"></span>
+    <span id="reading" class="note"></span>
+    <button id="dlall" class="btn ghost small" title="Every blueprint shown below in one zip">Download shown</button>
+    <button id="bin" class="btn ghost small" hidden>Bin</button>
+  </div>
   <div id="tags" class="chips"></div>
   <div id="grid" class="grid"></div>
-  <p class="note foot">Blueprints are two files in <code>%LOCALAPPDATA%\FactoryGame\Saved\SaveGames\blueprints\&lt;your world&gt;</code>: <code>Name.sbp</code> and <code>Name.sbpcfg</code>. Drop both on this page.</p>
+  <p class="note foot">Blueprints are two files in <code>%LOCALAPPDATA%\FactoryGame\Saved\SaveGames\blueprints\&lt;your world&gt;</code>: <code>Name.sbp</code> and <code>Name.sbpcfg</code>. Drop both on this page. <button id="copypath" class="linkbtn">Copy the folder path</button> (paste it into File Explorer's address bar). Tip: a tag works as a set, so pick a tag and press Download shown to get the whole set at once.</p>
 </main>
 
 <main id="detail" hidden>
@@ -38,6 +49,8 @@
     <div class="viewbar glass">
       <a href="#" id="back" class="btn ghost">‹ Library</a>
       <span class="sp"></span>
+      <label id="vcut-l" class="cut" title="Hide everything above this height, to look inside stacked floors" hidden>Cut <input id="vcut" type="range" min="0" max="100" step="1" value="100"><span id="vcut-v">off</span></label>
+      <button id="vframe" class="seg" title="Show the Blueprint Designer's box">Frame</button>
       <button id="v3d" class="seg on">3D</button><button id="vtop" class="seg">Top</button><button id="vreset" class="seg" title="Reset camera">⟲</button>
     </div>
     <div id="pick" class="pick glass" hidden></div>

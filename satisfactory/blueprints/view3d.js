@@ -122,8 +122,38 @@ export function createViewer(host, { onPick, models } = {}) {
     place();
   }
 
+  // ---- designer frame: the Blueprint Designer's box (32/40/48 m cube by Mk), centred on the file's origin with the
+  // designer floor at height 0, so you can see how much room is left and where the edges are
+  let frameLines = null, frameOn = false, cutAt = null;
+  function drawFrame(a) {
+    if (frameLines) { fv.scene.remove(frameLines); frameLines.geometry.dispose(); frameLines.material.dispose(); frameLines = null; }
+    if (!frameOn || !a || !a.designer) return;
+    const d = a.designer, w = (d.x || 4) * 8, l = (d.y || 4) * 8, h = (d.z || 4) * 8;   // designer units are 8 m
+    const geo = new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, l));
+    frameLines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xe0b354, transparent: true, opacity: 0.85 }));
+    frameLines.position.set(0, h / 2, 0);
+    fv.scene.add(frameLines);
+  }
+  // ---- floor cut: hide everything above a height (cm, file units) so stacked floors can be looked into.
+  // Done with a clipping plane on the build's own materials (not the sky dome, which is a ShaderMaterial).
+  function applyCut() {
+    const planes = cutAt == null ? [] : [new THREE.Plane(new THREE.Vector3(0, -1, 0), cutAt / 100)];
+    fv.renderer.localClippingEnabled = cutAt != null;
+    fv.scene.traverse((o) => {
+      if (!o.material || o === frameLines) return;
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+        if (m.isShaderMaterial) return;
+        m.clippingPlanes = planes; m.needsUpdate = true;
+      });
+    });
+  }
+
   return {
-    show(a) { current = a; fv.setWorld(world(a)); fv.fit(); fit(a); },
+    show(a) { current = a; fv.setWorld(world(a)); fv.fit(); fit(a); drawFrame(a); applyCut(); },
+    // designer frame on/off
+    setFrame(on) { frameOn = !!on; drawFrame(current); },
+    // cut height in cm (file units, 0 = designer floor), or null for no cut
+    setCut(cm) { cutAt = cm == null ? null : +cm; applyCut(); },
     setTop(on) { view.top = !!on; place(); },
     // slow turn on its own (the Blueprint Organiser app's Spin button); any drag stops it
     spin(on) {
@@ -135,6 +165,8 @@ export function createViewer(host, { onPick, models } = {}) {
     },
     get spinning() { return !!spinning; },
     reset(a) { view.yaw = -0.8; view.pitch = 0.75; fit(a || current); },
+    // move the camera in (f < 1) or out (f > 1) from where it is; card pictures use a closer framing than the preview
+    zoomBy(f) { view.dist = clamp(view.dist * f, 4, 900); place(); },
     snapshot() { fv.renderOnce(); return el.toDataURL("image/jpeg", 0.85); },
     dispose() { ro.disconnect(); fv.dispose(); },
     // the renderer underneath (tests and the Organiser app's debug tools read its counters)
