@@ -175,24 +175,24 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   "X's prompt" on the results, kept for the next game); built-in prompts + photos picked through `showbook.fresh`
   (no repeats across games); end awards Most damage / Best sport / Crowd favourite. Tests:
   `python server/playtest/context_rules.py` (quick set), `node server/playtest/context_browsers.js` (3 browsers + bot, screenshots)
-- `senseless/`: ACE Senseless, 3-player 3D co-op escape ("The Quiet Works"): one player blind (black screen, clap =
-  echo view), one deaf (no sound or voice, ripples + captions), one mute (mic never opens). `SPEC.md` = level format,
-  hand signals API, sound names. `senseless.js` room page + lobby role cards, `game.js` the 3D game (controller,
-  camera, HUD, keypad/dial panels, role rules on the page; renderer with bloom, 60 fps cap, auto resolution,
-  graphics-lost message), `world.js` level -> merged three.js geometry + the blind's echo shader, `bake.js` lamp light
-  baked into vertices (soft shadows, corner shading; only 6 live lights near the camera, dark zones switch a bake
-  channel), `textures.js` code-made colour/normal/roughness maps per palette, `props.js` the model of every level
-  thing (doors, panels, signs, lamps...), `decor.js` pipes/trays/boxes on the walls, `character.js` the blocky player characters (Roblox-style, own design: Hangout `Avatar` subclass, same bone names so hand signals fit; shades/muffs/neckerchief per role), `propkit.js` their modelling
-  helpers (bevelled boxes, lathe, merge per material), `view.html` free-camera level viewer for building
-  (`?level=&role=&at=c,r&yaw=`), `ui/` the interface (`settings.js` one settings store + "senseless-settings" event,
-  `input.js` key rebinding translator + controllers, `menu.js` Esc menu / settings / key bindings, `screens.js` start
-  gate onboarding, loading, level intro and clear, results; `guide.js` role guides + who-can-reach-whom map,
-  `icons.js` role icons, `ui.css`), `sounds.js` sound engine (3D, walls, reverb, mix volumes) + `audio/` (CC0 Kenney recordings sheet, ambience, generated music, `demo.html` sound board; `audio/README.md`), `voice.js` proximity WebRTC voice with the role cuts (walls
-  muffle, glass blocks). `levels/*.json` + `levels/index.json` (play order; 11 levels, the lobby's "Start at" option = chapter select, built in `senseless.py` `all_options`; beams with `"sense": "hear"` = humming wire nobody can see). `signals/`: hand signals wheel, hands on
-  the Kenney characters, sign cam close-up of whoever signs (`signcam.js`, drawn in `Signals.post()` after the frame), pings/marks, taps/nudges/leading, deaf edge flashes (`signals/README.md`). Server:
-  `senseless.py` (strips what each role can't perceive from views and live messages). Tests:
-  `server/playtest/senseless_bots.py --all --senses` (walkthrough bots), `server/playtest/senseless_browsers.js`
-  (three real browsers play the run)
+- `senseless/`: ACE Senseless, 3-player co-op "keep the machine from blowing" game (rebuilt Dec 29: short timed rounds
+  around one machine, the Kettle; was a walk-around 3D escape). Blind = the hands (only one who can work the
+  controls, sees shapes but no colours/symbols/lamps/screens, hears), deaf = the eyes (sees everything in colour,
+  hears nothing, can't touch), mute = the manual (has the rules, hears the machine, can't see it or talk: hand
+  signals to the deaf, knocks to the blind). 11 modules: fuses, pressure valve, chime lock (tune, hearers only), signal
+  lamp (flashes, sight only), rattle box (buzzes, hearers only), gauges, lever bank, plug board, steam whistle (hum,
+  hearers only), code panel, telegraph (morse, hearers only); no yellow (pink instead) and every colour carries a
+  letter (colourblind); rounds add a module (2 to 6, FIRST_ROUND in senseless.py), a clock, 1/3/5
+  mistakes; boom = same round again with a new machine; blackouts (round 3+) and steam (4+). `machine/machine.js`
+  the round screens for each role (machine SVGs, manual, signal pad/feed, cards, nudges), `machine/audio.js`
+  Web Audio sounds (no files), `machine/machine.css`; `senseless.js` room page + lobby role cards (`ui/guide.js` role
+  guides + who-can-reach-whom map, `ui/icons.js` role icons), `voice.js` WebRTC voice (group call mode here: the
+  mute's mic never opens, the deaf hear nothing). Server: `senseless.py` (rules, the manual text + solvers, strips
+  what each role can't perceive). Tests: `server/playtest/senseless_machine_bots.py` (the blind/deaf/mute chain
+  defuses whole shifts from what each role is sent), `server/playtest/senseless_machine_browsers.js` (three real
+  browsers click the real controls). The old walk-around game is still in the folder but not loaded: `game.js`,
+  `world.js`, `bake.js`, `props.js`, `levels/`, `SPEC.md`, `signals/`, `sounds.js`, `ui/` menus; server
+  `senseless_works.py` (not registered), tests `senseless_bots.py` / `senseless_browsers.js`.
 - `wingit/`: ACE Winging It, improv slideshow game (own design and words, genre of improv presentation games; rules follow
   that genre's usual flow, person Dec 25): everyone fills the blank in 3 title templates, then each player in turn picks 1 of
   3 titles and gives a talk out loud; every talk is 8 slides in a fixed order (`DECK`: intro, text, photo, text, photo,

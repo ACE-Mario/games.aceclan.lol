@@ -29,6 +29,9 @@ FOLDER = os.environ.get("ACE_HOWTO_DIR") or os.path.join(os.path.dirname(SITE), 
 TYPES = {".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm"}
 RESCAN_SECONDS = 60          # the folder is looked at again at most once a minute
 GAME_ID = re.compile(r"^[a-z0-9]{2,20}$")
+# Games that were rebuilt so much that older videos show the wrong game: a video made before this time is ignored.
+# (Senseless became the machine rounds on Dec 29 2026; the Dec 27 video shows the old walk-around levels.)
+REMADE = {"senseless": 1798502400}    # 2026-12-29 00:00 UTC
 
 # The game names used in the video file names -> game ids (the folder names in shared/paths.js). Lower case, with a
 # leading "ACE " dropped, so "ACE Cryptic" and "Cryptic" both work. New video for a game not listed here: add its
@@ -93,6 +96,8 @@ def scan(force=False):
         if not game or not os.path.isfile(path):
             continue
         st = os.stat(path)
+        if st.st_mtime < REMADE.get(game, 0):
+            continue
         if game not in found or st.st_mtime > found[game]["v"]:
             found[game] = {"path": path, "v": int(st.st_mtime), "size": st.st_size}
     with _lock:

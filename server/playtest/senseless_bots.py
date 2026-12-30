@@ -1,5 +1,5 @@
 """ACE Senseless level test: checks a level file, then three bots play it through the real room rules
-(server/games/senseless.py) using the level's `walkthrough` (party/senseless/SPEC.md section 2).
+(server/games/senseless_works.py, the old walk-around mode) using the level's `walkthrough` (party/senseless/SPEC.md section 2).
 
     python -I server/playtest/senseless_bots.py --level l1-sorting      # one level
     python -I server/playtest/senseless_bots.py --all                   # every level in levels/index.json
@@ -31,7 +31,7 @@ class Clock:
 CLOCK = Clock()
 time.time = CLOCK
 
-from games import senseless as S  # noqa: E402
+from games import senseless_works as S  # noqa: E402  (the old walk-around levels, kept unregistered)
 
 STEP_TIMEOUT = 60.0
 MOVE_SECS = 0.45                     # game time per cell walked
@@ -55,7 +55,7 @@ class Fail(Exception):
 
 class Run:
     def __init__(self, level_id, verbose=False):
-        self.game = S.Senseless()
+        self.game = S.SenselessWorks()
         self.room = FakeRoom(self.game)
         self.v = verbose
         self.pids = {}

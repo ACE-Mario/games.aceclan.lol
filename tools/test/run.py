@@ -166,8 +166,8 @@ TESTS = [
          "ACE Dice: perfect-play table, Coach only for its owner, review, bot levels, Same dice ties", timeout=400),
     Test("town-rules", {"pr"}, py("server/playtest/town_rules.py"),
          "Town of ACE: secrets (whispers, Medium), Framer, Executioner, lobby preview, bot games at every size"),
-    Test("senseless-levels", {"pr"}, py("server/playtest/senseless_bots.py", "--all", "--senses"),
-         "bots solve every Senseless level and each role only gets what it may perceive", timeout=600),
+    Test("senseless-machine", {"pr"}, py("server/playtest/senseless_machine_bots.py"),
+         "bots defuse Senseless machines by the blind/deaf/mute chain; each role only gets what it may perceive"),
 
     # ---- browser tests on the throwaway server ----
     Test("satisfactory-area", {"pr"}, node("tools/satisfactory/test_admin_area.js"),
@@ -268,8 +268,8 @@ TESTS = [
     Test("napkin-browsers", {"long"}, node("server/playtest/napkin_browsers.js"),
          "Back of the Napkin: 3 browsers + a bot play a round (clicker, laser, funding screen, awards)",
          needs="server", timeout=600),
-    Test("senseless-browsers", {"long"}, node("server/playtest/senseless_browsers.js"),
-         "3 browsers play the whole Senseless run with voice", needs="server", timeout=3600),
+    Test("senseless-browsers", {"pr"}, node("server/playtest/senseless_machine_browsers.js", "--rounds", "3"),
+         "3 browsers (blind, deaf, mute) defuse three Senseless rounds by clicking the real controls", needs="server", timeout=600),
     *[Test(f"monkey-{g}-long", {"long"}, node("server/playtest/party_monkey.js", g, path, "90"),
            f"random clicks around {g} for 90 s", needs="server", timeout=600)
       for g, path in MONKEY_ALL],

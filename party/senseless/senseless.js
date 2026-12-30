@@ -1,9 +1,11 @@
 // ACE Senseless room page: start screen, lobby (pick who's blind, deaf and mute), the results screen, and
-// mounting the 3D game (game.js) while a level is on. Rules are in server/games/senseless.py.
+// mounting the machine rounds (machine/machine.js) while a shift is on. Rules are in server/games/senseless.py.
+// (Dec 29: the old walk-around 3D escape, game.js + levels/, is no longer loaded; its server is senseless_works.py.)
 // The interface pieces (role icons, guides, loading, results) are in ui/.
 import { ROLES, roleBadge } from "./ui/icons.js?v=20261223m";
-import { GUIDE, guideHtml, commsMap } from "./ui/guide.js?v=20261223m";
-import { loadingHtml, resultsHtml } from "./ui/screens.js?v=20261223m";
+import { GUIDE, guideHtml, commsMap } from "./ui/guide.js?v=20261229m";
+import { loadingHtml } from "./ui/screens.js?v=20261223m";
+import { resultsHtml } from "./machine/machine.js?v=20261230b";
 import "./ui/settings.js?v=20261223m";
 
 const $ = id => document.getElementById(id);
@@ -34,20 +36,20 @@ function lobby(s, api) {
   const over = s.over && s.started;
   el.innerHTML = `${over ? `<div class="sl-resbox">${resultsHtml(s)}<p class="sl-res-again">${s.isHost ? "Pick roles again below, then Play again." : "The leader can start another run."}</p></div>` : ""}
     <header class="sl-lobby-head">
-      <p class="sl-kicker">ACE Clan presents · a co-op escape for three</p>
-      <h2>The Quiet Works</h2>
-      <p>Three of you wake up inside a sealed facility. One can't see, one can't hear, one can't speak. Get everyone out.</p>
+      <p class="sl-kicker">ACE Clan presents · co-op for three</p>
+      <h2>The Kettle</h2>
+      <p>The Quiet Works' boiler is about to blow and you three are on shift. One can't see, one can't hear, one can't speak. Short rounds, a ticking clock, a few mistakes allowed.</p>
     </header>
     <div class="sl-rcards">${cards}</div>
     <p class="sl-any">${anyone.length ? `Any role is fine for: ${anyone.map(p => esc(p.name)).join(", ")}. Free roles are handed out at random when the game starts.` : seated.length ? "Everyone has picked." : ""}</p>
     <div class="sl-lobby-foot">
       <div class="sl-lcomms"><h4>Who can reach whom</h4>${commsMap(ORDER.includes(pickOf(me)) ? pickOf(me) : null)}</div>
       <ul class="sl-musts">
-        <li><b>Leave Discord voice</b> while you play. The game has proximity voice that keeps the rules: the deaf hear nothing, the mute's mic never opens, and you only hear people near you.</li>
-        <li><b>Headphones</b> for the blind and the mute. Sound tells you where things are.</li>
+        <li><b>Leave Discord voice</b> while you play. The game has its own voice that keeps the rules: the deaf hear nothing and the mute's mic never opens.</li>
+        <li><b>Headphones</b> for the blind and the mute. Some modules only make sounds.</li>
         <li><b>Allow the microphone</b> when your browser asks (not the mute).</li>
-        <li><b>No typing.</b> Talk, listen, look, clap and use hand signals.</li>
-        <li>Controllers work: plug one in and press a button.</li>
+        <li><b>No typing.</b> Talk, listen, look, sign and knock.</li>
+        <li>Blow up? The same round starts again straight away with a new machine.</li>
       </ul>
     </div>`;
   el.querySelectorAll(".sl-pick").forEach(b => b.addEventListener("click", () => api.send("pick_role", { role: b.dataset.role })));
@@ -71,16 +73,16 @@ function howTo(role) {
 }
 
 function render(s, api) {
-  const inGame = s.started && !s.over && !!s.level;
+  const inGame = s.started && !s.over && !!s.phase && s.phase !== "lobby";
   document.body.classList.toggle("sl-playing", inGame);
   if (inGame) {
     $("lobbyArt").hidden = true;
     $("play").hidden = false;
     if (game) { game.update(s); return; }
     if (!loading) {
-      $("play").innerHTML = loadingHtml(s.level.name, "Loading the Quiet Works");
+      $("play").innerHTML = loadingHtml("The Kettle", "Firing up the machine");
       requestAnimationFrame(() => $("play").querySelector(".sl-loading")?.classList.add("show"));
-      loading = import("./game.js?v=20261229a").then(m => {
+      loading = import("./machine/machine.js?v=20261230b").then(m => {
         $("play").innerHTML = "";
         game = m.mount({ root: $("play"), api });
         game.update(api.state || s);
@@ -100,11 +102,13 @@ function render(s, api) {
 AceRoom.start({
   game: "senseless",
   title: "ACE Senseless",
-  blurb: "Three players. One can't see, one can't hear, one can't talk. Get out of the Quiet Works together, with proximity voice, hand signals and a lot of clapping.",
+  blurb: "Three players, one machine about to blow. One can't see, one can't hear, one can't talk. Short timed rounds: talk, sign and knock your way through the manual before the Kettle goes off.",
   players: "3 players (Practice works with 1 or 2). Each on their own computer, with headphones.",
   options: [
-    { key: "mode", label: "Team", choices: [["team", "Full team: blind, deaf and mute"], ["practice", "Practice: 1 or 2 players"]] },
-    { key: "start", label: "Start at", choices: [["first", "From the first level"], ["pick", "Carry on from the furthest level reached"]] },
+    { key: "mode", label: "Team", choices: [["team", "Full team: blind, deaf and mute"], ["practice", "Practice: 1 or 2 players, no senses taken"]] },
+    { key: "length", label: "Shift", choices: [["5", "A shift of 5 rounds"], ["3", "A quick shift: 3 rounds"], ["8", "A long shift: 8 rounds"], ["endless", "Endless"]] },
+    { key: "mistakes", label: "Mistakes", choices: [["3", "3 mistakes allowed a round"], ["5", "5 mistakes (relaxed)"], ["1", "1 mistake (hard)"]] },
+    { key: "clock", label: "Clock", choices: [["normal", "Normal clock"], ["relaxed", "Relaxed clock"], ["tight", "Tight clock"]] },
   ],
   lobbyText: (s, text) => {
     const seated = s.players.filter(p => p.role === "player").length;
@@ -118,14 +122,14 @@ AceRoom.start({
     return r ? r[0].toUpperCase() + r.slice(1) : "";
   },
   rules: `<ol>
-    <li>Three roles: <b>Blind</b> (dark screen, clap to see by echo), <b>Deaf</b> (no sound or voices at all) and <b>Mute</b> (no microphone). Pick one each in the lobby.</li>
-    <li>The game enforces it: the server never sends the blind what's written on walls, never sends the deaf what anything sounds like, and the mute's mic never opens.</li>
-    <li>Puzzles are split between the senses. Some codes are only written, some only played. Plates need people standing on them, doors open on far sides.</li>
-    <li>Voice is proximity: you hear people near you, walls muffle them and glass cuts them off. Claps carry far.</li>
-    <li>Hand signals (<b>Q</b>), pings (<b>F</b>) and taps (<b>G</b>) are how the mute talks, and how anyone talks to the deaf.</li>
-    <li>Falling or touching a laser sends you back to the last checkpoint. <b>R</b> goes back by choice. Everyone on the exit pad clears the level.</li>
-    <li><b>Esc</b> opens the menu: settings, key bindings, how to play. Controllers work too.</li>
-    <li>The leader can restart or skip a level from Leader tools (Skip turn).</li>
+    <li>Three roles: <b>Blind</b> (the hands: the only one who can touch the machine, sees its shape but no colours), <b>Deaf</b> (the eyes: sees everything, hears nothing) and <b>Mute</b> (the manual: knows the rules, hears everything, can't talk or see the machine).</li>
+    <li>The game enforces it: the server never sends the blind any colours, the deaf any sounds, or the mute the machine.</li>
+    <li>Each round is a machine of a few modules: fuses, a pressure valve, a chime lock, a signal lamp, a rattle box. Defuse them all before the clock runs out.</li>
+    <li>The deaf describe, the mute look it up and sign (to the deaf) or knock (to the blind), the blind do it.</li>
+    <li>Too many mistakes or no time left: BOOM, and the same round starts again with a new machine. Each new round adds a module.</li>
+    <li>From round 3 the power cuts out now and then; from round 4 steam drowns the machine's sounds.</li>
+    <li>Click a teammate's name to nudge them.</li>
+    <li>The leader can skip a round from Leader tools (Skip turn).</li>
   </ol>`,
   canSkip: true,
   render,
