@@ -286,5 +286,53 @@
   "group": "game-over",
   "text": "Game over. Thanks for playing, everyone.",
   "context": "The whole game has ended: one player has every chip."
+ },
+ {
+  "id": "bomb-pot-1",
+  "group": "bomb-pot",
+  "text": "Bomb pot! Everybody in, straight to the flop.",
+  "context": "A bomb pot hand starts: everyone has put in two big blinds and the hand skips to the flop. Loud, excited."
+ },
+ {
+  "id": "bomb-pot-2",
+  "group": "bomb-pot",
+  "text": "Boom. Bomb pot. Nobody gets to fold this one pre-flop.",
+  "context": "A bomb pot hand starts: everyone is in automatically. Playful."
+ },
+ {
+  "id": "bomb-pot-3",
+  "group": "bomb-pot",
+  "text": "Bomb pot time. Chips in the middle, let's see a flop.",
+  "context": "A bomb pot hand starts. Upbeat dealer."
+ },
+ {
+  "id": "run-twice-1",
+  "group": "run-twice",
+  "text": "We're running it twice.",
+  "context": "Players are all in and the board is dealt a second time; each board wins half the pot. Calm, dealer-like."
+ },
+ {
+  "id": "run-twice-2",
+  "group": "run-twice",
+  "text": "Two boards, two chances. Here's the second run.",
+  "context": "The second board of a run-it-twice is dealt. Building suspense."
+ },
+ {
+  "id": "bounty-1",
+  "group": "bounty",
+  "text": "Seven deuce! Pay up, everyone.",
+  "context": "Someone won a pot holding 7-2, the worst hand in poker, and everyone at the table pays them a bounty. Laughing, amazed."
+ },
+ {
+  "id": "bounty-2",
+  "group": "bounty",
+  "text": "The seven-two bounty hits. Everybody pays up.",
+  "context": "Someone won with 7-2 and collects the bounty from the table. Delighted."
+ },
+ {
+  "id": "bounty-3",
+  "group": "bounty",
+  "text": "With the worst hand in poker. Unbelievable. Bounty paid.",
+  "context": "Someone won with 7-2 and collects the bounty. Mock disbelief."
  }
 ]

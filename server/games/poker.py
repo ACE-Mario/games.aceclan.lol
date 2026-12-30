@@ -5,6 +5,15 @@ everyone at a showdown). It runs the blinds, the four betting rounds, all-ins an
 and ranks the hands. Busted players stay in the room and watch; the last one with points wins.
 
 Cards are strings like "As" (ace of spades), "Td" (ten of diamonds).
+
+Home-game extras (Dec 29), each a lobby option, all off by default so a plain game plays as before:
+  - bomb pots: every N hands everyone puts in two big blinds and the hand starts on the flop
+  - run it twice: when everyone is all in before the river, the rest of the board is dealt twice
+    and each pot is split in half, one half per board (less luck, same odds)
+  - 7-2 bounty: win a pot holding 7-2 and show it, and everyone else at the table pays you a bounty
+  - rebuys: someone who runs out of points can buy back in for a fresh starting stack
+Always on: rabbit hunt (after a hand everyone folded, anyone at the table can see what the rest
+of the board would have been) and a "hands played" count in the end-of-night stats.
 """
 import itertools
 import random
@@ -22,6 +31,8 @@ NEXT_HAND_SECONDS = 8
 STREETS = ["preflop", "flop", "turn", "river"]
 REPLAYS_KEPT = 30          # finished hands kept per table for watchers to replay
 PREFLOP_SIMS = 700         # random boards dealt for a pre-flop win chance (flop and later are exact)
+BOMB_BLINDS = 2            # a bomb pot: everyone puts in this many big blinds before the flop
+REBUY_WAIT = 20            # seconds the table waits when only one player is left but others can still rebuy
 
 
 # ---- Hand ranking ---------------------------------------------------------------------------
@@ -170,7 +181,17 @@ class Poker(SeatedGame):
         "blinds": [("10", "Blinds 5 / 10"), ("20", "Blinds 10 / 20"), ("50", "Blinds 25 / 50"), ("100", "Blinds 50 / 100")],
         "rise": [("10", "Blinds double every 10 hands"), ("5", "Blinds double every 5 hands"),
                  ("0", "Blinds never go up")],
+        # Home-game extras (Dec 29). The first choice of each is "off", so old rooms play the same.
+        "bomb": [("0", "No bomb pots"), ("10", "Bomb pot every 10 hands"), ("5", "Bomb pot every 5 hands")],
+        "rit": [("off", "All in: deal the board once"), ("on", "All in: run it twice")],
+        "seventwo": [("0", "No 7-2 bounty"), ("1", "7-2 bounty: 1 big blind from everyone"),
+                     ("3", "7-2 bounty: 3 big blinds from everyone")],
+        "rebuy": [("0", "No rebuys"), ("1", "One rebuy each"), ("3", "Up to 3 rebuys each")],
     }
+
+    # Old rooms (made before the Dec 29 options) have no value for them: read with a default.
+    def _opt(self, s, key):
+        return str(s["options"].get(key) or self.options[key][0][0])
 
     # ---- Table set-up ----------------------------------------------------------------------
     def begin(self, room, s):
@@ -183,12 +204,26 @@ class Poker(SeatedGame):
             "allin": [False] * n, "acted": [False] * n, "turn": None, "to_call": 0, "min_raise": 0,
             "street": None, "results": None, "shown": [False] * n, "last_action": [None] * n,
             "pots": [], "replays": [], "rec": None,
-            "pstats": [{"won": 0, "biggest": 0, "showdowns": 0, "ko": 0, "peak": stack, "allins": 0} for _ in range(n)],
+            "rebuys": [0] * n, "rebuy_wait": False, "bomb": False, "rabbit": None, "runout_from": None,
+            "vp": [False] * n, "bounty_paid": False,
+            # dealt / played = hands dealt in (not bomb pots) / hands they chose to put points in before the flop
+            "pstats": [{"won": 0, "biggest": 0, "showdowns": 0, "ko": 0, "peak": stack, "allins": 0,
+                        "dealt": 0, "played": 0, "bounties": 0, "rebuys": 0} for _ in range(n)],
         })
         s["dealer"] = (s["dealer"] - 1) % n          # _deal moves the button on before each hand
         self._log(s, f"The game is on. Everyone starts with {stack:,} points.", "go")
         self._deal(room, s)
         return None
+
+    def _upgrade(self, s):
+        """A table dealt before the Dec 29 extras (kept over a server restart) gets their keys."""
+        n = len(s["seats"])
+        for k, v in (("rebuys", [0] * n), ("vp", [False] * n), ("rebuy_wait", False), ("bomb", False),
+                     ("rabbit", None), ("runout_from", None), ("bounty_paid", False)):
+            s.setdefault(k, v)
+        for st in s.get("pstats") or []:
+            for k in ("dealt", "played", "bounties", "rebuys"):
+                st.setdefault(k, 0)
 
     def _alive(self, s):
         return [i for i in range(len(s["seats"])) if not s["out"][i]]
@@ -222,10 +257,23 @@ class Poker(SeatedGame):
         s["last_action"] = [None] * n
         s["results"] = None
         s["pots"] = []
+        s["rabbit"] = None                          # rabbit hunt cards, only after someone asks
+        s["runout_from"] = None                     # board size when everyone went all in (run it twice)
+        s["vp"] = [False] * n
+        s["bounty_paid"] = False
+        s["rebuy_wait"] = False
         s["dealer"] = self._next_alive(s, s["dealer"])
         alive = self._alive(s)
         for i in alive:
             s["hands"][i] = [deck.pop(), deck.pop()]
+        bomb_every = int(self._opt(s, "bomb"))
+        s["bomb"] = bool(bomb_every) and s["hand"] % bomb_every == 0
+        if s["bomb"]:
+            self._deal_bomb(room, s, alive)
+            return
+        for i in alive:
+            if s.get("pstats"):
+                s["pstats"][i]["dealt"] += 1
         if len(alive) == 2:                         # heads-up: the button posts the small blind
             sb, bb = s["dealer"], self._next_alive(s, s["dealer"])
         else:
@@ -257,6 +305,30 @@ class Poker(SeatedGame):
         s["turn"] = None
         self._set_turn(room, s, self._next_alive(s, bb))
 
+    def _deal_bomb(self, room, s, alive):
+        """A bomb pot: no blinds, everyone puts in BOMB_BLINDS big blinds, and the hand starts on the flop
+        with the first player left of the button to act. The points go straight in the pot (not a bet
+        to match), so the flop's betting starts from nothing."""
+        n = len(s["seats"])
+        ante = s["big"] * BOMB_BLINDS
+        for i in alive:
+            self._post(s, i, ante)
+            s["last_action"][i] = f"Bomb pot {s['put'][i]:,}" + (" (all in)" if s["allin"][i] else "")
+        s["sb"] = s["bb"] = None
+        s["no_reraise"] = []
+        s["street"] = "preflop"
+        s["phase"] = "betting"
+        s["rec"] = {"no": s["hand"], "names": [self.seat_name(room, s, i) for i in range(n)],
+                    "dealer": s["dealer"], "sb": None, "bb": None, "big": s["big"], "bomb": True,
+                    "start": [s["chips"][i] + s["put"][i] for i in range(n)],
+                    "hole": {str(i): list(s["hands"][i]) for i in alive},
+                    "blinds": {str(i): s["put"][i] for i in alive},
+                    "steps": [], "results": None}
+        self._log(s, f"Hand {s['hand']}: BOMB POT! Everyone puts in {ante:,} and we go straight to the flop. "
+                     f"{self.seat_name(room, s, s['dealer'])} has the button.", "go")
+        s["turn"] = None
+        self._next_street(room, s)                  # resets the bets, deals the flop, gives out the turn
+
     def _post(self, s, i, amount):
         amount = min(amount, s["chips"][i])
         s["chips"][i] -= amount
@@ -285,6 +357,7 @@ class Poker(SeatedGame):
             self._award_uncontested(room, s, live[0])
             return
         if self._nobody_to_bet_against(s):                  # everyone else is all in: deal it out
+            self._mark_runout(s)
             self._next_street(room, s)
             return
         n = len(s["seats"])
@@ -316,9 +389,17 @@ class Poker(SeatedGame):
         self._log(s, f"{s['street'].capitalize()}: {' '.join(pretty(c) for c in s['board'])}")
         can = [i for i in range(n) if self._can_act(s, i)]
         if len(can) <= 1:                                     # everyone's all-in: deal it out
+            self._mark_runout(s, before=len(new))
             self._next_street(room, s)
             return
         self._set_turn(room, s, self._next_alive(s, s["dealer"]))
+
+    def _mark_runout(self, s, before=0):
+        """Remember how much of the board was out when the betting stopped for good (everyone left is all
+        in), so run it twice knows where the second board starts. `before` = cards just dealt that came
+        after the betting had already stopped (a bomb pot where everyone was all in from the start)."""
+        if s.get("runout_from") is None:
+            s["runout_from"] = len(s["board"]) - before
 
     def _pots(self, s, live=False):
         """Split everything put in this hand into a main pot and side pots. With live=True
@@ -351,12 +432,30 @@ class Poker(SeatedGame):
         self._log(s, f"{self.seat_name(room, s, winner)} wins {total:,} points (everyone else folded).", "win")
         self._end_hand(room, s)
 
+    def _second_board(self, s):
+        """Run it twice: a second board that keeps the cards that were out when everyone went all in and
+        deals the rest again from the deck (burning a card before each street, like the first one).
+        None when it isn't on or there's nothing left to run twice."""
+        k = s.get("runout_from")
+        if self._opt(s, "rit") != "on" or k is None or k >= 5:
+            return None
+        board2 = list(s["board"][:k])
+        while len(board2) < 5:
+            s["deck"].pop()                                   # burn
+            board2.extend(s["deck"].pop() for _ in range(3 if not board2 else 1))
+        return board2
+
     def _showdown(self, room, s):
         n = len(s["seats"])
         live = [i for i in range(n) if not s["folded"][i]]
-        scores = {i: best_hand(s["hands"][i] + s["board"]) for i in live}
+        board2 = self._second_board(s)
+        boards = [s["board"]] + ([board2] if board2 else [])
+        # scores[run][seat] = (score, best five) on that run's board
+        scores = [{i: best_hand(s["hands"][i] + b) for i in live} for b in boards]
         for i in live:
             s["shown"][i] = True
+        if board2:
+            self._log(s, f"Running it twice. Second board: {' '.join(pretty(c) for c in board2)}", "go")
         results = []
         for pot in self._pots(s):
             if len(pot["eligible"]) == 1:                 # nobody called this much: it goes back
@@ -364,21 +463,37 @@ class Poker(SeatedGame):
                 s["chips"][i] += pot["amount"]
                 self._log(s, f"{self.seat_name(room, s, i)} gets back {pot['amount']:,} nobody called.")
                 continue
-            best = max(scores[i][0] for i in pot["eligible"])
-            winners = [i for i in pot["eligible"] if scores[i][0] == best]
-            share, odd = divmod(pot["amount"], len(winners))
-            # Odd points go to the first winner left of the button.
-            order = sorted(winners, key=lambda i: (i - s["dealer"] - 1) % n)
-            for k, i in enumerate(order):
-                s["chips"][i] += share + (1 if k < odd else 0)
-            results.append({"amount": pot["amount"], "winners": winners, "hand": describe(best)})
+            # One run: the whole pot. Two runs: half each (the odd point goes with the first board).
+            halves = [pot["amount"]] if len(boards) == 1 else [pot["amount"] - pot["amount"] // 2, pot["amount"] // 2]
+            for run, amount in enumerate(halves):
+                sc = scores[run]
+                best = max(sc[i][0] for i in pot["eligible"])
+                winners = [i for i in pot["eligible"] if sc[i][0] == best]
+                share, odd = divmod(amount, len(winners))
+                # Odd points go to the first winner left of the button.
+                order = sorted(winners, key=lambda i: (i - s["dealer"] - 1) % n)
+                for k, i in enumerate(order):
+                    s["chips"][i] += share + (1 if k < odd else 0)
+                r = {"amount": amount, "winners": winners, "hand": describe(best)}
+                if len(boards) > 1:
+                    r["run"] = run + 1
+                results.append(r)
         for w in {w for r in results for w in r["winners"]}:
             self._note_win(s, [w], sum(r["amount"] // len(r["winners"]) for r in results if w in r["winners"]), True)
         s["results"] = {"pots": results, "showdown": True,
-                        "hands": {str(i): describe(scores[i][0]) for i in live},
-                        "best": {str(i): scores[i][1] for i in live}}
+                        "hands": {str(i): describe(scores[0][i][0]) for i in live},
+                        "best": {str(i): scores[0][i][1] for i in live}}
+        if board2:
+            s["results"].update({"board2": board2,
+                                 "hands2": {str(i): describe(scores[1][i][0]) for i in live},
+                                 "best2": {str(i): scores[1][i][1] for i in live}})
+        # results go pot by pot, and inside each pot board 1 then board 2
+        pot_count = len(results) // len(boards)
         for k, r in enumerate(results):
-            label = "the pot" if len(results) == 1 else ("the main pot" if k == 0 else f"side pot {k}")
+            j = k // len(boards)                                  # which pot (0 = main)
+            label = "the pot" if pot_count == 1 else ("the main pot" if j == 0 else f"side pot {j}")
+            if r.get("run"):
+                label += f" on board {r['run']}"
             names = " and ".join(self.seat_name(room, s, i) for i in r["winners"])
             verb = "split" if len(r["winners"]) > 1 else "wins"
             self._log(s, f"{names} {verb} {label} ({r['amount']:,}) with {r['hand']}.", "win")
@@ -394,10 +509,29 @@ class Poker(SeatedGame):
             st[w]["showdowns"] += bool(showdown)
 
     def _end_hand(self, room, s):
+        res = s["results"] or {}
+        winners = {w for p in res.get("pots") or [] for w in p["winners"]}
+        # 7-2 bounty: at a showdown the cards are face up, so it's paid straight away. When everyone
+        # folded the winner has to show first (the Show button); bots always show it.
+        for w in sorted(winners):
+            if res.get("showdown") or self.is_bot(room, s["seats"][w]):
+                if self._is_72(s, w) and int(self._opt(s, "seventwo")):
+                    s["shown"][w] = True
+                    self._bounty(room, s, w)
         self._keep_replay(s)
         s["turn"] = None
         s["phase"] = "between"
         s["pots"] = []
+        st = s.get("pstats")
+        if st:
+            for i in range(len(s["seats"])):
+                st[i]["played"] += bool(s["vp"][i]) if s.get("vp") else 0
+        self._settle(room, s)
+
+    def _settle(self, room, s, keep_clock=False):
+        """After a hand (or a bounty paid between hands): anyone left with no points is out, then either
+        the game is won, the table waits for a rebuy, or the next hand is timed. keep_clock leaves an
+        already-running next-hand countdown alone."""
         st = s.get("pstats")
         main = (s["results"] or {}).get("pots") or []
         for i in self._alive(s):
@@ -410,18 +544,102 @@ class Poker(SeatedGame):
                     for w in by:
                         st[w]["ko"] += 1
                 who = " and ".join(self.seat_name(room, s, w) for w in by)
-                self._log(s, f"{self.seat_name(room, s, i)} is out of points" + (f", knocked out by {who}." if who else "."), "bad")
+                can = " They can rebuy." if self._can_rebuy(room, s, i) else ""
+                self._log(s, f"{self.seat_name(room, s, i)} is out of points" + (f", knocked out by {who}." if who else ".") + can, "bad")
         alive = self._alive(s)
         if len(alive) == 1:
+            if any(self._can_rebuy(room, s, i) for i in range(len(s["seats"]))):
+                # Someone could still buy back in: give them a moment before the game is called.
+                s["rebuy_wait"] = True
+                s["next_at"] = time.time() + REBUY_WAIT
+                self._log(s, f"Only {self.seat_name(room, s, alive[0])} has points left. Rebuy in the next "
+                             f"{REBUY_WAIT} seconds to keep the game going.", "go")
+                return
             s["next_at"] = 0
             self.finish(s, alive[0], f"{self.seat_name(room, s, alive[0])} wins the game with all {s['chips'][alive[0]]:,} points!")
             return
-        s["next_at"] = time.time() + NEXT_HAND_SECONDS
+        s["rebuy_wait"] = False
+        if not (keep_clock and s.get("next_at")):
+            s["next_at"] = time.time() + NEXT_HAND_SECONDS
+
+    def _next_hand(self, room, s):
+        """Deal the next hand, unless a rebuy wait ran out with only one player left: then they've won."""
+        alive = self._alive(s)
+        if len(alive) < 2:
+            s["next_at"] = 0
+            s["rebuy_wait"] = False
+            self.finish(s, alive[0] if alive else None,
+                        f"{self.seat_name(room, s, alive[0])} wins the game with all {s['chips'][alive[0]]:,} points!"
+                        if alive else "Nobody has any points left.")
+            return
+        self._deal(room, s)
+
+    # ---- Rebuys and the 7-2 bounty -------------------------------------------------------------
+    def _can_rebuy(self, room, s, i):
+        """Out of points, a person (bots don't rebuy) and rebuys left under the table's option."""
+        limit = int(self._opt(s, "rebuy"))
+        return (s["out"][i] and limit > 0 and s["rebuys"][i] < limit
+                and not room.players.get(s["seats"][i], {}).get("bot"))
+
+    def _rebuy(self, room, s, i):
+        if not s["out"][i]:
+            return "You still have points."
+        if not self._can_rebuy(room, s, i):
+            return "You've no rebuys left." if int(self._opt(s, "rebuy")) else "Rebuys are off at this table."
+        stack = int(s["options"]["stack"])
+        s["rebuys"][i] += 1
+        s["chips"][i] = stack
+        s["out"][i] = False
+        # Mid-hand they sit this one out (still folded, no cards) and come in on the next deal.
+        if s.get("pstats"):
+            s["pstats"][i]["rebuys"] += 1
+            s["pstats"][i]["peak"] = max(s["pstats"][i]["peak"], stack)
+        left = int(self._opt(s, "rebuy")) - s["rebuys"][i]
+        self._log(s, f"{self.seat_name(room, s, i)} rebuys for {stack:,} points"
+                     + (f" ({left} rebuy{'s' if left != 1 else ''} left)." if left else " (their last rebuy)."), "go")
+        if s.get("rebuy_wait"):                   # the game was about to be called: it carries on
+            s["rebuy_wait"] = False
+            s["next_at"] = time.time() + 3
+        return None
+
+    def _is_72(self, s, i):
+        h = s["hands"][i]
+        return bool(h) and sorted(c[0] for c in h) == ["2", "7"]
+
+    def _bounty(self, room, s, w):
+        """Everyone else still in the game pays the 7-2 holder (what they can afford). Once a hand."""
+        if s.get("bounty_paid"):
+            return
+        s["bounty_paid"] = True
+        each = int(self._opt(s, "seventwo")) * s["big"]
+        total = 0
+        for j in self._alive(s):
+            if j != w:
+                pay = min(each, s["chips"][j])
+                s["chips"][j] -= pay
+                total += pay
+        s["chips"][w] += total
+        if s.get("pstats"):
+            s["pstats"][w]["bounties"] += 1
+        if s.get("results") is not None:
+            s["results"]["bounty"] = {"seat": w, "amount": total}
+        self._log(s, f"{self.seat_name(room, s, w)} won with 7-2 and collects the bounty: {total:,} points!", "win")
+
+    def _rabbit(self, s):
+        """The cards that would have come if the hand had gone on, in the order the deck would have dealt
+        them (a burn before each street). Only after a hand everyone folded, so it gives nothing away."""
+        deck, board, out = list(s["deck"]), list(s["board"]), []
+        while len(board) + len(out) < 5:
+            deck.pop()
+            take = 3 if not board and not out else 1
+            out.extend(deck.pop() for _ in range(take))
+        return out
 
     def tick(self, room, now):
         s = room.state
         if self.in_game(s) and s.get("phase") == "between" and s.get("next_at") and now >= s["next_at"]:
-            self._deal(room, s)
+            self._upgrade(s)
+            self._next_hand(room, s)
             return True
         return super().tick(room, now)          # bots' turns
 
@@ -511,19 +729,39 @@ class Poker(SeatedGame):
 
     # ---- Actions ---------------------------------------------------------------------------
     def play(self, room, s, seat, action, data):
+        self._upgrade(s)
         if action == "show":
             # After a hand that nobody had to show, a player may show their cards anyway.
             if s["phase"] != "between" or s["hands"][seat] is None:
                 return "You can show your cards once the hand is over."
+            if s["shown"][seat]:
+                return None
             s["shown"][seat] = True
             self._log(s, f"{self.seat_name(room, s, seat)} shows {' '.join(pretty(c) for c in s['hands'][seat])}.")
+            # Showing a winning 7-2 collects the bounty (if the table plays it)
+            won = any(seat in p["winners"] for p in (s["results"] or {}).get("pots") or [])
+            if won and self._is_72(s, seat) and int(self._opt(s, "seventwo")) and not s.get("bounty_paid"):
+                self._bounty(room, s, seat)
+                self._settle(room, s, keep_clock=True)
+            return None
+        if action == "rebuy":
+            return self._rebuy(room, s, seat)
+        if action == "rabbit":
+            # Rabbit hunt: see the rest of the board after a hand that ended before the river with no showdown.
+            res = s.get("results") or {}
+            if s["phase"] != "between" or res.get("showdown") or len(s["board"]) >= 5 or not res:
+                return "You can rabbit hunt after a hand everyone folded before the river."
+            if s.get("rabbit") is None:
+                s["rabbit"] = self._rabbit(s)
+                self._log(s, f"{self.seat_name(room, s, seat)} rabbit hunts: "
+                             f"{' '.join(pretty(c) for c in s['rabbit'])} would have come.")
             return None
         if action == "next_hand":
             if not room.is_host(s["seats"][seat]):
                 return "Only the leader can deal the next hand early."
             if s["phase"] != "between":
                 return "The hand isn't over yet."
-            self._deal(room, s)
+            self._next_hand(room, s)
             return None
         if action not in ("fold", "check", "call", "raise", "allin"):
             return "Unknown action."
@@ -589,6 +827,9 @@ class Poker(SeatedGame):
                 s["no_reraise"] = [j for j in range(len(s["seats"])) if s["acted"][j] and j != i]
             s["to_call"] = target
         s["acted"][i] = True
+        # Hands played (end-of-night stats): putting points in before the flop by choice, not just a blind
+        if s["street"] == "preflop" and action in ("call", "raise", "allin") and s.get("vp"):
+            s["vp"][i] = True
         self._rec(s, {"t": "act", "seat": i, "text": s["last_action"][i], "fold": action == "fold",
                       "put": s["put"][i]})
         self._set_turn(room, s, (i + 1) % len(s["seats"]))
@@ -664,12 +905,15 @@ class Poker(SeatedGame):
             return "That hand isn't kept any more."
         if "frames" not in rec:
             rec["frames"] = self._frames(rec)
-        return {"replay": {k: rec[k] for k in ("no", "names", "dealer", "sb", "bb", "big", "start", "end", "hole",
-                                               "board", "results", "pot", "blinds", "frames")}}
+        out = {k: rec[k] for k in ("no", "names", "dealer", "sb", "bb", "big", "start", "end", "hole",
+                                   "board", "results", "pot", "blinds", "frames")}
+        out["bomb"] = bool(rec.get("bomb"))
+        return {"replay": out}
 
     def skip(self, room, s):
+        self._upgrade(s)
         if s["phase"] == "between":
-            self._deal(room, s)
+            self._next_hand(room, s)
             return None
         i = s["turn"]
         if i is None:
@@ -686,6 +930,7 @@ class Poker(SeatedGame):
     def game_view(self, room, s, seat):
         if not s["started"]:
             return {}
+        self._upgrade(s)
         n = len(s["seats"])
         live_pots = self._pots(s, live=True) if s["phase"] == "betting" else []
         players = []
@@ -712,6 +957,19 @@ class Poker(SeatedGame):
             "big": s["big"], "handNo": s["hand"], "results": s["results"], "me": me,
             "pstats": s.get("pstats") if s["over"] else None,
             "nextIn": max(0, round(s["next_at"] - time.time(), 1)) if s["phase"] == "between" and s["next_at"] else None,
+            # Dec 29 home-game extras
+            "bomb": bool(s.get("bomb")), "rabbit": s.get("rabbit"), "rebuyWait": bool(s.get("rebuy_wait")),
+            "canRabbit": (s["phase"] == "between" and bool(s["results"]) and not s["results"].get("showdown")
+                          and len(s["board"]) < 5 and s.get("rabbit") is None),
+            "rules": {"bomb": int(self._opt(s, "bomb")), "rit": self._opt(s, "rit") == "on",
+                      "bounty": int(self._opt(s, "seventwo")) * s["big"], "rebuy": int(self._opt(s, "rebuy"))},
+            "myRebuy": ({"can": self._can_rebuy(room, s, seat),
+                         "left": max(0, int(self._opt(s, "rebuy")) - s["rebuys"][seat])}
+                        if seat is not None and s.get("rebuys") else None),
+            # The 7-2 bounty is up for grabs: you won this hand everyone folded to, holding 7-2, not shown yet
+            "canClaim72": (seat is not None and s["phase"] == "between" and bool(self._opt(s, "seventwo") != "0")
+                           and not s.get("bounty_paid") and self._is_72(s, seat) and not s["shown"][seat]
+                           and any(seat in p["winners"] for p in (s["results"] or {}).get("pots") or [])),
         }
 
 

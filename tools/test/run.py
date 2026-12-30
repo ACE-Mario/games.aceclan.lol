@@ -117,6 +117,8 @@ TESTS = [
     Test("chess-rules", {"quick"}, node("hangout/rooms/chessroom/test.mjs"), "Chess Room move generator (perft counts)"),
     Test("senseless-signals", {"quick"}, node("party/senseless/signals/test_signals.mjs"), "every Senseless hand signal pose is sane"),
     Test("satisfactory-blueprints", {"quick"}, node("tools/satisfactory/test_blueprints.js"), "blueprint analyser on sample .sbp files"),
+    Test("poker-rules", {"quick"}, py("server/playtest/poker_rules.py"),
+         "Poker Night: points add up, run it twice, bomb pots, 7-2 bounty, rebuys, rabbit hunt"),
     Test("satisfactory-preview", {"pr"}, node("tools/satisfactory/test_blueprint_preview.js"),
          "blueprint 3D preview: no GPU leak between blueprints, sleeps while hidden, picks when zoomed out", needs="browser", timeout=180),
     Test("critical-mass-pacing", {"quick"}, node("incremental/sim/check.js"),

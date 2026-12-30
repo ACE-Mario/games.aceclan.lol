@@ -328,7 +328,12 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   Blackjack Coach (`tables/bj-coach.js`, basic strategy for these rules, lights the book move, keeps score) + keys
   H/S/D/P/R/I/N/Space/B. Hold'em Odds switch (`tables/holdem-odds.js`, same maths as Poker Night) + keys F/C/R.
   Tests: `server/playtest/casino_rules.py`, `tables/test_coach.js` (quick), `server/playtest/casino_browsers.js` (pr)
-- `poker/`: Ace Poker Night, hold'em for points; optional 3D (`shared/view3d.js`). `poker.py`
+- `poker/`: Ace Poker Night, hold'em for points; optional 3D (`shared/view3d.js`). `poker.py`. Dec 29 extras:
+  lobby house rules `bomb` (bomb pot every N hands: 2 BB each, starts on the flop), `rit` (run it twice when all in
+  before the river: `results.board2/hands2/best2`, pots get `run`), `seventwo` (7-2 bounty, paid at a showdown or
+  when the winner presses Show), `rebuy` (out players buy back in; table waits `REBUY_WAIT` s when one is left);
+  always-on rabbit hunt (`rabbit` action), quick bet sizes, pre-moves (Check/Fold, Check, Call any), keys F/C/R,
+  "hands played" end stat. Rules test: `server/playtest/poker_rules.py` (quick set)
 - `canasta/`: Canasta, 2-4 players; optional 3D (`shared/view3d.js`). `canasta.py`
 - `snakes/`: Snakes & Ladders; optional 3D (`../table3d/snakes.js`). `snakes.py`
 - `crown/`: ACE Crown Quest, roll-and-move trivia board (`questions.js`); optional 3D (`../table3d/crown.js`). `crown.py`
