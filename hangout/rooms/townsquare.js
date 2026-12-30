@@ -3,8 +3,10 @@
 // gallows in the middle while the town judges them, and a house goes dark (boarded door, a grave in the yard) when its
 // owner dies. You play by walking about: knock on a house at night to use your power on them, walk up to one by day to
 // vote them onto trial, and judge from the HUD. The town hall's notice board shows the state of the game, and the
-// bell in front of it starts one. Full screen (G) opens the normal Town of ACE page (chat, notebook, will, options)
-// over the village, in sync with the same room.
+// bell in front of it starts one (the host's bell menu: start, fill with bots, options). The HUD carries the game's chat
+// (speech bubbles pop up over whoever talks), your notebook and last will; walking up to a grave reads that player's
+// will. Bots and people playing from the page stand on their doorsteps and walk to the gallows to watch each trial.
+// Full screen (G) opens the normal Town of ACE page (options, the full chat) over the village, in sync with the same room.
 //
 // Shared state: server/games/townsquare.py (room "hangout-town": which Town of ACE room the village plays). The game
 // itself is an ordinary Town of ACE room, joined with watch: true (server.py) so walking in doesn't take a seat; if
@@ -38,7 +40,14 @@ const PHASES = {
   judgement: ["Judgement", "Guilty or innocent?"], verdict: ["Verdict", ""], hunter: ["Last shot", "A Hunter raises their bow."],
   done: ["Game over", ""],
 };
-const ING = { Check: "Check", Protect: "Protect", Watch: "Watch", Stun: "Stun", Kill: "Kill" };
+// Night power words (town.py ACT_WORDS) as the "-ing" form the HUD says ("Stunning Ana", not "Stuning Ana").
+const ING = { Check: "Checking", Protect: "Protecting", Watch: "Watching", Stun: "Stunning", Kill: "Killing",
+  Shoot: "Shooting", Guard: "Guarding", Follow: "Following" };
+const ingOf = verb => ING[verb] || `${verb}ing`;
+// Where the town stands to watch a trial: a ring round the gallows (stand-ins walk here from their doorsteps).
+const CROWD_R = 5.4;
+const WALK = 2.4;                                  // how fast stand-ins walk, metres a second
+const CHAT_LINES = 5;                              // how many chat lines the HUD shows (3 on phones)
 // "-ing" words for the HUD line ("Framing Bo"); verbs not listed just get "ing" added.
 const DOING = { Frame: "Framing" };
 
@@ -232,6 +241,9 @@ export default {
     function closeGame() {
       if (N.game) { N.game.disconnect(); N.game = null; }
       N.code = null; N.v = null;
+      // a new game (or none) starts with an empty chat log and notebook
+      chatLog.length = 0; chatTail = ""; notesSeen = -1; notesNew = false;
+      if (notesP) notesP.close();
       refresh();
     }
     function act(type, data = {}) {
@@ -267,6 +279,8 @@ export default {
       N.v = v;
       N.at = performance.now();
       const ph = phase();
+      chatIn(v, prev);
+      notesIn(v, prev);
       const key = `${v.started ? 1 : 0}:${v.day || 0}:${ph}:${v.trials || 0}`;
       if (key !== ui.phaseKey) {
         const was = prev && prev.started ? prev.phase : "";
@@ -279,6 +293,16 @@ export default {
     function onPhase(ph, was, v, prev) {
       const seat = mySeat();
       const alive = !!v.alive;
+      // The first state after walking in (or after the game changes) only sets the scene: no bells, no "night falls"
+      // teleport home and no dawn news for a phase that started before you got here. Only someone who rejoins while
+      // they're on trial is still put on the gallows.
+      if (!prev) {
+        if (ph === "defence" || ph === "judgement") {
+          if (v.accused != null && v.accused === seat && inside) { kit.teleport({ x: TRAP.x, z: TRAP.z, facing: 0 }); ui.onGallows = true; }
+        }
+        ui.trapWant = 0; ui.dropSeat = null;
+        return;
+      }
       if (ph === "night" && inside) {
         bell(was ? 2 : 3);
         if (seat != null && alive) goHome(seat, "Night falls. You head home and bar the door.");
@@ -317,6 +341,104 @@ export default {
       }
     }
 
+    // ---- Town talk: the game's chat in the square -----------------------------------------------------------------------
+    // The Town of ACE chat (town by day, the pack's at night, the graveyard's for the dead) shows in the HUD, and each
+    // new line someone says pops up as a speech bubble over them: over their stand-in for bots and people on the page,
+    // over their own avatar for people walking round the square. Bots claim roles and accuse people in the chat, so
+    // without this the square hid half the game behind the Full game button.
+    const chatLog = [];                          // the lines the HUD shows: { ch, text, kind, name }
+    let chatTail = "";                           // the last line seen, so a new state only adds what's new
+    const lineKey = m => `${m.ch}|${m.kind}|${m.seat}|${m.text}`;
+    function chatIn(v, prev) {
+      const list = Array.isArray(v.chat) ? v.chat : [];
+      if (!list.length) return;
+      // the new lines are the ones after the last line we saw (the list is the newest 150, so look from the end)
+      let from = 0;
+      if (prev && chatTail) {
+        const at = list.map(lineKey).lastIndexOf(chatTail);
+        from = at >= 0 ? at + 1 : Math.max(0, list.length - 3);
+      } else {
+        from = Math.max(0, list.length - CHAT_LINES);    // first state: fill the log, no bubbles for old lines
+      }
+      const fresh = list.slice(from);
+      chatTail = lineKey(list[list.length - 1]);
+      for (const m of fresh) chatLog.push(m);
+      chatLog.splice(0, Math.max(0, chatLog.length - 30));
+      if (!prev) return;
+      for (const m of fresh) if (m.kind === "chat" && m.seat != null) bubbleFor(m);
+    }
+    function bubbleFor(m) {
+      if (!inside) return;
+      const r = residents()[m.seat];
+      if (!r) return;
+      const text = m.ch === "wolves" ? `🐺 ${m.text}` : m.text;
+      const a = stand.get(r.id);
+      if (a) { a.say(text); return; }
+      const o = window.hangout && window.hangout.people && window.hangout.people.get(r.id);
+      if (o && o.avatar && o.area === kit.area.id) o.avatar.say(text);      // someone walking round the square
+    }
+    /** Which chat your next line goes to, or null with the reason you can't talk now. */
+    function sayChannel() {
+      const v = N.v, ph = phase(), seat = mySeat();
+      if (!v || !v.started || v.over) return [null, "The chat opens when the game starts."];
+      if (seat == null) return [null, "Watchers can't talk in the town's chat."];
+      if (!v.alive) return ["dead", "Talk with the dead"];
+      if (ph === "night") return v.myTeam === "wolves" ? ["wolves", "Whisper to the pack"] : [null, "The town is asleep."];
+      return ["town", "Talk to the town"];
+    }
+    function say(text) {
+      const [ch] = sayChannel();
+      text = String(text || "").trim();
+      if (!ch || !text) return Promise.resolve(false);
+      return act("chat", { text, ch });
+    }
+
+    // ---- Your notebook (night results) and last will ------------------------------------------------------------------
+    let notesSeen = -1, notesNew = false;
+    function notesIn(v, prev) {
+      const n = Array.isArray(v.notes) ? v.notes.length : 0;
+      if (prev && n > notesSeen && notesSeen >= 0 && inside) {
+        const last = v.notes[n - 1];
+        notesNew = true;
+        if (last && last.text) kit.toast(`Notebook: ${last.text}`, 6000);
+      }
+      if (!prev && n < notesSeen) notesNew = false;
+      notesSeen = n;
+    }
+    let notesP = null, willTimer = 0;
+    function openNotes() {
+      const v = N.v;
+      if (!v || !v.started) { kit.toast("Your notebook starts when the game does."); return; }
+      notesNew = false;
+      const notes = [...(v.notes || [])].reverse();
+      const alive = !!v.alive, seated = mySeat() != null;
+      const p = notesP = kit.panel({ title: "Your notebook", html: `<div class="ts-notes">
+        ${v.role ? `<p class="ts-n-role"><b>You're the ${esc(v.role.name)}.</b> ${esc(v.role.about || "")}<br><i>${esc(v.role.goal || "")}</i></p>` : ""}
+        <ol class="ts-n-list">${notes.length ? notes.map(n => `<li class="${esc(n.kind || "")}"><small>Day ${n.day}</small> ${esc(n.text)}</li>`).join("") : "<li class=muted>Nothing yet.</li>"}</ol>
+        ${seated ? `<label class="ts-n-will">Your last will <small>(read out to everyone when you die)</small>
+          <textarea maxlength="400" rows="4" ${alive ? "" : "disabled"} placeholder="Who you are, what you found, who you suspect...">${esc(v.will || "")}</textarea></label>
+          <p class="ts-n-saved muted">${alive ? "Saves as you type." : "Your will has been read."}</p>` : ""}
+      </div>`, onClose: () => { if (notesP === p) notesP = null; refresh(); } });
+      const box = p.el.querySelector("textarea");
+      if (box && alive) box.addEventListener("input", () => {
+        clearTimeout(willTimer);
+        const note = p.el.querySelector(".ts-n-saved");
+        note.textContent = "Saving...";
+        willTimer = setTimeout(() => act("will", { text: box.value }).then(ok => { note.textContent = ok ? "Saved." : "Not saved."; }), 700);
+      });
+      refresh();
+    }
+    /** Walk up to a dead player's grave: who they were, how they died and their last will. */
+    function openGrave(i) {
+      const v = N.v, r = residents()[i];
+      if (!v || !r) return;
+      const role = r.role ? (v.roleNames || {})[r.role] : "";
+      kit.panel({ title: `Here lies ${r.name}`, html: `<div class="ts-notes">
+        <p>${role ? `The ${esc(role)}. ` : ""}${r.death ? `${esc(cap(howDied(r.death.how)))} on day ${r.death.day}.` : ""}</p>
+        ${r.will ? `<p class="ts-n-label">Their last will</p><blockquote class="ts-n-q">${esc(r.will)}</blockquote>` : "<p class=muted>They left no will.</p>"}
+      </div>` });
+    }
+
     function goHome(seat, msg) {
       const h = houses[seat];
       if (!h || !inside) return;
@@ -331,30 +453,32 @@ export default {
       if (!N.st || !N.st.game) return startGame();
       if (!v) { kit.toast("Joining the town's game…"); if (!N.game) openGame(N.st.game); return; }
       if (!v.started || v.over) {
-        if (v.isHost) {
-          const n = residents().length;
-          if (n < 4) return openBellMenu();
-          bell(2);
-          return act("start");
-        }
+        if (v.isHost) return openBellMenu();       // the host gets the menu: start, fill with bots, options
         if (mySeat() == null) return act("seat", { play: true }).then(ok => ok && kit.toast("You've moved in. Find your house round the square."));
         return kit.toast(`Waiting for ${N.st.game.by} to ring the bell and start.`);
       }
       openFull();
     }
+    /** The host's bell menu in the lobby. Starting is a button here (not the first ring of the bell), so whoever made the
+     *  game can wait for friends to move in, top the town up with bots and look at the options first. */
     function openBellMenu() {
-      const v = N.v, n = residents().length;
+      const n = residents().length, ready = n >= 4, mine = mySeat() != null;
       const p = kit.panel({ title: "The town bell", html: `<div class="ts-menu">
-        <p>${n} of at least 4 houses taken. Add bots to fill the town, or wait for more people to move in.</p>
-        <button class="btn primary ts-bot" type="button">Add a bot</button>
-        <button class="btn ts-opts" type="button">Game options (full screen)</button>
+        <p>${n} of 16 houses taken${ready ? "." : ". At least 4 are needed to play."} Bots fill empty houses and play along.</p>
+        <button class="btn primary ts-start" type="button" ${ready ? "" : "disabled"}>Ring for the game to start</button>
+        ${n < 6 ? `<button class="btn ts-fill" type="button">Fill the town with bots (up to 6)</button>` : ""}
+        <button class="btn ts-bot" type="button" ${n >= 16 ? "disabled" : ""}>Add one bot</button>
+        ${mine ? "" : `<button class="btn ts-in" type="button">Move into a house myself</button>`}
+        <button class="btn ts-opts" type="button">Roles and timers (full screen)</button>
         ${N.st && N.st.game && N.st.game.byId === me().id ? `<button class="btn ghost ts-close" type="button">Close this game</button>` : ""}
       </div>` });
-      p.el.querySelector(".ts-bot").addEventListener("click", () => act("add_bot"));
-      p.el.querySelector(".ts-opts").addEventListener("click", () => { p.close(); openFull(); });
-      const c = p.el.querySelector(".ts-close");
-      if (c) c.addEventListener("click", async () => { p.close(); await sqAct("end"); });
-      void v;
+      const on = (sel, fn) => { const b = p.el.querySelector(sel); if (b) b.addEventListener("click", fn); };
+      on(".ts-start", () => { p.close(); bell(2); act("start"); });
+      on(".ts-fill", () => { p.close(); act("fill_bots"); });
+      on(".ts-bot", () => { p.close(); act("add_bot"); });
+      on(".ts-in", () => { p.close(); act("seat", { play: true }); });
+      on(".ts-opts", () => { p.close(); openFull(); });
+      on(".ts-close", async () => { p.close(); await sqAct("end"); });
     }
     let starting = false;
     async function startGame() {
@@ -383,17 +507,18 @@ export default {
       const v = N.v, ph = phase(), seat = mySeat(), res = residents(), r = res[i];
       if (!v) return null;
       if (!v.started || v.over) {
-        if (v.started && v.over) return null;
+        if (v.started && v.over) return r && !r.alive ? [r.will ? `Read ${r.name}'s last will` : `Visit ${r.name}'s grave`, () => openGrave(i)] : null;
         if (!r && seat == null) return ["Move into this house", () => act("seat", { play: true }).then(ok => ok && kit.toast("Welcome home! The bell by the town hall starts the game."))];
         if (r && r.id === me().id) return ["Move out (just watch)", () => act("seat", { play: false })];
         return null;
       }
-      if (!r || !r.alive) return null;
+      if (!r) return null;
+      if (!r.alive) return [r.will ? `Read ${r.name}'s last will` : `Visit ${r.name}'s grave`, () => openGrave(i)];
       if (ph === "hunter" && v.hunter === seat && seat != null) return [`Shoot ${r.name}`, () => act("hunt", { target: i })];
       if (seat == null || !v.alive || i === seat && ph !== "night") return null;
       if (ph === "night" && v.canAct && v.role) {
         if (v.myTarget === i) return [`Stop: don't ${v.role.verb.toLowerCase()} ${r.name}`, () => act("act", { target: null })];
-        if ((v.targets || []).includes(i)) return [`${ING[v.role.verb] || v.role.verb} ${i === seat ? "yourself" : r.name}`, () => act("act", { target: i })];
+        if ((v.targets || []).includes(i)) return [`${v.role.verb} ${i === seat ? "yourself" : r.name}`, () => act("act", { target: i })];
         return null;
       }
       if (ph === "day" && i !== seat) {
@@ -435,10 +560,13 @@ export default {
       el.hidden = true;
       el.innerHTML = `<div class="ts-top"><i class="ts-ico"></i><b class="ts-title"></b><span class="ts-clock"></span></div>
         <p class="ts-role"></p><p class="ts-sub"></p>
+        <ol class="ts-chat" aria-live="polite"></ol>
+        <form class="ts-say"><input type="text" maxlength="300" autocomplete="off" enterkeyhint="send"><button type="submit">Say</button></form>
         <div class="ts-btns">
           <button type="button" class="ts-g">Guilty</button><button type="button" class="ts-i">Innocent</button>
           <button type="button" class="ts-skip">Skip the day</button><button type="button" class="ts-mayor">Reveal as Mayor</button>
           <button type="button" class="ts-home">Go home</button>
+          <button type="button" class="ts-notes-b">Notebook<i class="ts-dot" hidden></i></button>
           <button type="button" class="ts-full">Full game <kbd>G</kbd></button></div>`;
       el.querySelector(".ts-g").addEventListener("click", () => judge("guilty"));
       el.querySelector(".ts-i").addEventListener("click", () => judge("innocent"));
@@ -446,7 +574,18 @@ export default {
       el.querySelector(".ts-mayor").addEventListener("click", () => act("reveal"));
       el.querySelector(".ts-home").addEventListener("click", () => { const s = mySeat(); if (s != null) goHome(s); });
       el.querySelector(".ts-full").addEventListener("click", () => openFull());
-      let last = "";
+      el.querySelector(".ts-notes-b").addEventListener("click", () => openNotes());
+      // the chat box: Enter sends, Esc gives the keys back to walking
+      const form = el.querySelector(".ts-say"), input = form.querySelector("input");
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        const t = input.value;
+        if (!t.trim()) { input.blur(); return; }
+        say(t).then(ok => { if (ok) input.value = ""; });
+      });
+      input.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape") input.blur(); });
+      input.addEventListener("keyup", e => e.stopPropagation());
+      let last = "", chatSig = "";
       return {
         el,
         render() {
@@ -470,8 +609,8 @@ export default {
             else {
               const acc = v.accused != null ? (v.people[v.accused] || {}).name : "";
               if (seat == null) sub = "You're watching. " + (ph === "defence" || ph === "judgement" ? `${acc} is on trial.` : blurb);
-              else if (!v.alive) sub = ph === "hunter" && v.hunter === seat ? "Take your last shot: walk up to a house." : "You're dead. Your house is dark, but you can still watch (and chat with the dead in the full game).";
-              else if (ph === "night") sub = v.canAct ? (v.myTarget != null ? `${DOING[v.role.verb] || v.role.verb + "ing"} ${(v.people[v.myTarget] || {}).name}. Walk to another house to change.` : `Walk up to a house to ${v.role.verb.toLowerCase()} whoever lives there.`) : "Stay home and sleep. The night is for powers.";
+              else if (!v.alive) sub = ph === "hunter" && v.hunter === seat ? "Take your last shot: walk up to a house." : "You're dead. Your house is dark, but you can watch, and talk with the other dead below.";
+              else if (ph === "night") sub = v.canAct ? (v.myTarget != null ? `${ingOf(v.role.verb)} ${(v.people[v.myTarget] || {}).name}. Walk to another house to change.` : `Walk up to a house to ${v.role.verb.toLowerCase()} whoever lives there.`) : "Stay home and sleep. The night is for powers.";
               else if (ph === "day") sub = `${v.need} votes put someone on trial. Walk up to a house to vote.${v.myVote === "skip" ? " You voted to skip." : v.myVote != null ? ` You voted for ${(v.people[v.myVote] || {}).name}.` : ""}`;
               else if (ph === "defence") sub = v.accused === seat ? "You're on the gallows. Defend yourself!" : `${acc} is on the gallows. Hear them out.`;
               else if (ph === "judgement") sub = v.accused === seat ? "The town is judging you." : v.myJudge ? `You said ${v.myJudge}. ${v.judged} have judged.` : `Is ${acc} guilty or innocent?`;
@@ -481,7 +620,23 @@ export default {
               if (v.role) role = `You're the ${v.role.name}${v.alive ? "" : " (dead)"}`;
             }
           }
-          const sig = [title + day, clock, role, sub, ph, v && v.myJudge, v && v.myVote, seat, v && v.alive, v && v.role && v.role.id, v && v.mayorSeat, !!focusP, N.code].join("|");
+          // the chat log (redrawn only when a line comes in)
+          const lines = chatLog.slice(-(mobile ? 3 : CHAT_LINES));
+          const cs = lines.map(lineKey).join("\n") + "|" + (lines.length ? 1 : 0);
+          if (cs !== chatSig) {
+            chatSig = cs;
+            const ol = el.querySelector(".ts-chat");
+            ol.innerHTML = lines.map(m => `<li class="ch-${esc(m.ch)} k-${esc(m.kind)}">${m.kind === "chat" && m.name ? `<b>${esc(m.name)}</b> ` : ""}${esc(m.text)}</li>`).join("");
+            ol.hidden = !lines.length;
+          }
+          const [ch, hint] = sayChannel();
+          const sayForm = el.querySelector(".ts-say"), sayIn = sayForm.querySelector("input");
+          sayForm.hidden = !(v && v.started && !v.over && seat != null);
+          sayIn.disabled = !ch;
+          sayIn.placeholder = hint;
+          sayForm.className = "ts-say" + (ch ? ` ch-${ch}` : "");
+          if (!ch && document.activeElement === sayIn) sayIn.blur();
+          const sig = [title + day, clock, role, sub, ph, v && v.myJudge, v && v.myVote, seat, v && v.alive, v && v.role && v.role.id, v && v.mayorSeat, !!focusP, N.code, notesNew, hint].join("|");
           if (sig === last) return;
           last = sig;
           el.querySelector(".ts-title").textContent = title + day;
@@ -500,6 +655,8 @@ export default {
           el.querySelector(".ts-mayor").hidden = !(v && v.role && v.role.id === "mayor" && v.alive && v.mayorSeat !== seat && ["day", "defence", "judgement"].includes(ph));
           el.querySelector(".ts-home").hidden = seat == null || !(v && v.started && !v.over);
           el.querySelector(".ts-full").hidden = !N.code;
+          el.querySelector(".ts-notes-b").hidden = !(v && v.started && seat != null);
+          el.querySelector(".ts-dot").hidden = !notesNew;
         },
       };
     }
@@ -519,18 +676,30 @@ export default {
         h.set({
           r, mine: seat === i, ph, votes: tally[i] || 0, need: v && v.need, accused: v && v.accused === i && ["defence", "judgement", "verdict"].includes(ph),
           role: r && r.role ? (v.roleNames || {})[r.role] || "" : "", mayor: r && r.mayor, over: !!(v && v.over),
+          wolfMate: !!(r && r.role && v.myTeam === "wolves" && (v.roleTeams || {})[r.role] === "wolves"),
           target: !!(v && ph === "night" && v.myTarget === i && v.alive),
           pack: !!(v && ph === "night" && (v.pack || []).some(p => p.pick === i)),
         });
       });
-      // stand-ins: residents not walking round the square themselves
+      // stand-ins: residents not walking round the square themselves. They stand on their doorstep (by day turned to
+      // look at the house they're voting for), walk to the ring round the gallows to watch a trial, and walk home again.
       const want = new Map();
+      const trial = ["defence", "judgement", "verdict"].includes(ph);
       for (const r of res) {
         if (!r.id || here.has(r.id)) continue;
-        const onTrial = v && v.accused === r.seat && ["defence", "judgement", "verdict"].includes(ph);
+        const onTrial = v && v.accused === r.seat && trial;
         const dropping = ph === "verdict" && ui.dropSeat === r.seat;
         if (!r.alive && !dropping) continue;
-        want.set(r.id, { r, at: onTrial || dropping ? { x: TRAP.x, z: TRAP.z, f: 0, y: GALLOWS.h } : { x: houses[r.seat].step.x, z: houses[r.seat].step.z, f: houses[r.seat].facing, y: 0 } });
+        const h = houses[r.seat];
+        let at;
+        if (onTrial || dropping) at = { x: TRAP.x, z: TRAP.z, f: 0, y: GALLOWS.h };
+        else if (trial && v && v.started && !v.over) at = { ...h.crowd, y: 0 };
+        else {
+          at = { x: h.step.x, z: h.step.z, f: h.facing, y: 0 };
+          const t = ph === "day" && typeof r.voteFor === "number" ? houses[r.voteFor] : null;
+          if (t) at.f = Math.atan2(t.step.x - h.step.x, t.step.z - h.step.z);
+        }
+        want.set(r.id, { r, at });
       }
       for (const [id, a] of stand) if (!want.has(id)) { a.group.removeFromParent(); a.dispose && a.dispose(); stand.delete(id); }
       for (const [id, w] of want) {
@@ -542,7 +711,11 @@ export default {
         }
         if (a.name !== w.r.name) a.setName(w.r.name);
         a.home = w.at;
-        if (!a.placed || ph !== "verdict") { a.group.position.set(w.at.x, w.at.y, w.at.z); a.group.rotation.y = w.at.f; a.placed = true; }
+        // new stand-ins, and anyone going onto or off the gallows, are put straight there; everyone else walks (onFrame)
+        if (!a.placed || (w.at.y !== a.baseY && !(ph === "verdict" && ui.dropSeat === w.r.seat))) {
+          a.group.position.set(w.at.x, w.at.y, w.at.z); a.group.rotation.y = w.at.f; a.group.visible = true;
+          a.placed = true; a.baseY = w.at.y;
+        }
       }
       board.redraw();
       hud.render();
@@ -733,7 +906,22 @@ export default {
           a.group.position.y = Math.max(-2.4, a.group.position.y - dt * 4 * ui.trapOpen);
           a.group.visible = a.group.position.y > -2.3;
         }
-        a.update(dt, 0, 0, {});
+        // walk to where they should be, then turn to face the right way
+        const h = a.home, pos = a.group.position;
+        let moving = 0;
+        if (h && pos.y === h.y) {
+          const dx = h.x - pos.x, dz = h.z - pos.z, dist = Math.hypot(dx, dz);
+          let face = h.f;
+          if (dist > 0.04) {
+            const step = Math.min(dist, WALK * dt);
+            pos.x += dx / dist * step; pos.z += dz / dist * step;
+            face = Math.atan2(dx, dz);
+            moving = dist > 0.25 ? 1 : dist * 4;
+          }
+          let df = face - a.group.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df));
+          a.group.rotation.y += df * (1 - Math.exp(-8 * dt));
+        }
+        a.update(dt, moving, 0, { speed: moving * WALK });
       }
       // the HUD clock, and whether someone walked in or out (stand-ins)
       hudT += dt;
@@ -767,6 +955,12 @@ export default {
     }
   },
 };
+
+/** Text made safe for the panels' HTML. */
+function esc(t) { return String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+/** town.py's death text as a sentence: a night kill is just "the wolves", so it gets its "killed by". */
+function howDied(how) { how = String(how || "died"); return /^(the|a|an) /i.test(how) ? `killed by ${how}` : how; }
+function cap(t) { t = String(t || ""); return t ? t[0].toUpperCase() + t.slice(1) : t; }
 
 /** Not baked into the room's light (STYLE.md): it moves, shows and hides, or changes colour. (kit.live is AceLive.) */
 function liveObj(o) { if (o) o.userData.live = true; return o; }
@@ -855,23 +1049,26 @@ function house(kit, i, th) {
   sign.scale.set(1.8, 0.9, 1); sign.position.set(x, h + 2.7, z); sign.visible = false;
   kit.add(sign);
   // a ring on the ground for your own night target (only on your screen), and the pack's picks for wolves
-  const mark = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40), new THREE.MeshBasicMaterial({ color: "#7cc4ff", transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  // (steady and matte: nothing in the town pulses or glows, STYLE.md)
+  const mark = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40), new THREE.MeshBasicMaterial({ color: "#6f9fc8", transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
   mark.rotation.x = -Math.PI / 2;
   const mp = at(d / 2 + 1.5); mark.position.set(mp.x, 0.03, mp.z);
-  kit.add(mark);
+  kit.add(liveObj(mark));
   // the floor blocks only come as squares lined up with the room, so a turned house is blocked by a grid of small ones
   for (const lx of [-1.4, -0.47, 0.47, 1.4]) for (const lz of [-1.15, 0, 1.15]) {
     const b = at(lz, lx);
     kit.block({ x: b.x, z: b.z, w: 1.05, d: 1.05, h: 6 });
   }
   const step = at(d / 2 + 1.6);
+  // where this house's owner stands to watch a trial: on the ring round the gallows, on the way from their house
+  const crowd = { x: Math.sin(th) * CROWD_R, z: Math.cos(th) * CROWD_R, f: th + Math.PI };
   const u = EXPORT ? { label: "" } : kit.use({ x: step.x, z: step.z, r: 0, label: "" });    // (export) no prompt: the bell's menu plays the game
   let glow = 0, sigKey = "";
   const H = {
-    i, x, z, facing, step: { x: step.x, z: step.z }, use: u, act: null,
+    i, x, z, th, facing, step: { x: step.x, z: step.z }, crowd, use: u, act: null,
     set(s) {
       st = s;
-      const key = JSON.stringify([s.r && [s.r.name, s.r.alive, s.r.bot], s.mine, s.ph, s.votes, s.need, s.accused, s.role, s.mayor, s.over, s.target, s.pack]);
+      const key = JSON.stringify([s.r && [s.r.name, s.r.alive, s.r.bot], s.mine, s.ph, s.votes, s.need, s.accused, s.role, s.mayor, s.over, s.target, s.pack, s.wolfMate]);
       if (key === sigKey) return;
       sigKey = key;
       const dead = !!(s.r && !s.r.alive);
@@ -890,7 +1087,7 @@ function house(kit, i, th) {
         c.fillText(`${s.votes} / ${s.need || "?"}`, 128, 66);
         signT.needsUpdate = true;
       }
-      mark.material.color.set(s.target ? "#7cc4ff" : "#ff4655");
+      mark.material.color.set(s.target ? "#6f9fc8" : "#b5473f");
       mark.visible = !!(s.target || s.pack);
     },
     tick(dt, t, nightK) {
@@ -898,7 +1095,6 @@ function house(kit, i, th) {
       const want = lit ? 0.15 + 2.2 * nightK : 0;
       glow += (want - glow) * Math.min(1, dt * 2);
       glass.emissiveIntensity = glow;
-      if (mark.visible) mark.material.opacity = 0.55 + 0.2 * Math.sin(t * 2);
     },
   };
   return H;
@@ -928,7 +1124,9 @@ function drawPlate(c, W, H, i, s) {
   else if (dead) sub = `Dead${s.role ? `, the ${s.role}` : ""}${s.r.death ? ` · day ${s.r.death.day}` : ""}`;
   else if (s.accused) sub = "ON TRIAL";
   else if (s.mayor) sub = "The Mayor";
-  else if (s.role && (s.mine || s.over)) sub = `The ${s.role}`;
+  // any role this screen is allowed to know (the server only sends those): your own, your pack's if you're a wolf,
+  // everyone's once you're dead (if the game lets the dead see) or the game is over
+  else if (s.role) sub = s.mine || s.over || !s.wolfMate ? `The ${s.role}` : `Pack: the ${s.role}`;
   else if (s.r.bot) sub = "A bot";
   else if (s.r.lobby) sub = "Moved in";
   c.fillText(sub, W / 2, H * 0.78);
@@ -1210,7 +1408,7 @@ function injectCss() {
   s.textContent = `
   .ts-hud { position: fixed; right: max(14px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); z-index: 17; width: 260px;
     padding: 12px 14px; border-radius: 16px; background: rgba(20, 14, 10, .86); border: 1px solid rgba(232, 176, 75, .5);
-    box-shadow: 0 0 26px rgba(232, 176, 75, .18); backdrop-filter: blur(8px); font-family: Rajdhani, system-ui, sans-serif; }
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .35); backdrop-filter: blur(8px); font-family: Rajdhani, system-ui, sans-serif; }
   .ts-hud[hidden] { display: none; }
   .ts-top { display: flex; align-items: center; gap: 8px; }
   .ts-title { font: 700 19px/1.1 Rajdhani, sans-serif; letter-spacing: .03em; text-transform: uppercase; color: #fff; flex: 1; }
@@ -1230,7 +1428,43 @@ function injectCss() {
   .ts-btns .ts-g.on { background: #c92a2a; border-color: #ff8787; }
   .ts-btns .ts-i.on { background: #2f9e44; border-color: #8ce99a; }
   .ts-btns kbd { min-width: 20px; height: 20px; font-size: 12px; }
+  .ts-chat { list-style: none; margin: 0 0 8px; padding: 6px 8px; max-height: 132px; overflow: hidden; border-radius: 10px;
+    background: rgba(0, 0, 0, .28); font: 13px/1.3 system-ui, sans-serif; color: #eadfc8; display: flex; flex-direction: column; gap: 3px; }
+  .ts-chat[hidden] { display: none; }
+  .ts-chat li { overflow-wrap: anywhere; }
+  .ts-chat li b { color: #f0b44c; font-weight: 700; }
+  .ts-chat li:not(.k-chat) { color: #b9ad97; font-style: italic; }
+  .ts-chat li.ch-wolves { color: #e7a39b; }
+  .ts-chat li.ch-wolves b { color: #e0766b; }
+  .ts-chat li.ch-dead { color: #a7b3c9; }
+  .ts-say { display: flex; gap: 6px; margin: 0 0 8px; }
+  .ts-say[hidden] { display: none; }
+  .ts-say input { flex: 1; min-width: 0; padding: 7px 9px; border-radius: 9px; border: 1px solid rgba(255,255,255,.16);
+    background: rgba(0,0,0,.3); color: #fff; font: 14px system-ui, sans-serif; }
+  .ts-say input:disabled { opacity: .55; }
+  .ts-say.ch-wolves input { border-color: rgba(224, 118, 107, .55); }
+  .ts-say.ch-dead input { border-color: rgba(167, 179, 201, .5); }
+  .ts-say button { padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.08);
+    color: #fff; font: 700 14px Rajdhani, sans-serif; text-transform: uppercase; cursor: pointer; }
+  .ts-say input:disabled + button { display: none; }
+  .ts-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f0b44c; margin-left: 2px; }
+  .ts-dot[hidden] { display: none; }
+  .ts-notes { display: grid; gap: 10px; color: #eadfc8; line-height: 1.4; max-width: 560px; }
+  .ts-notes p { margin: 0; }
+  .ts-n-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 40vh; overflow: auto; }
+  .ts-n-list li { padding: 7px 10px; border-radius: 9px; background: rgba(255,255,255,.05); }
+  .ts-n-list li.bad { background: rgba(181, 71, 63, .2); }
+  .ts-n-list li.good { background: rgba(63, 125, 80, .22); }
+  .ts-n-list small { color: #b9ad97; margin-right: 4px; }
+  .ts-n-will { display: grid; gap: 6px; font-weight: 700; }
+  .ts-n-will small { font-weight: 400; color: #b9ad97; }
+  .ts-n-will textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,.16);
+    background: rgba(0,0,0,.3); color: #fff; font: 14px/1.4 system-ui, sans-serif; resize: vertical; }
+  .ts-n-label { font-weight: 700; color: #f0b44c; }
+  .ts-n-q { margin: 0; padding: 10px 12px; border-left: 3px solid #c89b3c; background: rgba(255,255,255,.05); border-radius: 0 9px 9px 0; white-space: pre-wrap; }
+  .ts-notes .muted, .ts-menu .muted { color: #b9ad97; }
   .ts-menu { display: grid; gap: 10px; }
+  .ts-menu button[disabled] { opacity: .45; cursor: default; }
   .ts-menu p { margin: 0 0 4px; color: #eadfc8; line-height: 1.4; }
   .ts-back { position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 2; padding: 9px 18px; border-radius: 999px;
     border: 1px solid rgba(255,255,255,.22); background: rgba(11,10,18,.88); color: #fff; font: 700 15px Rajdhani, system-ui, sans-serif; letter-spacing: .05em;
@@ -1242,6 +1476,9 @@ function injectCss() {
     .ts-sub { font-size: 12px; margin: 4px 0 6px; }
     .ts-btns { gap: 4px; }
     .ts-btns button { padding: 6px 8px; font-size: 13px; border-radius: 8px; }
+    .ts-chat { max-height: 64px; font-size: 11px; padding: 4px 6px; margin-bottom: 6px; }
+    .ts-say { margin-bottom: 6px; }
+    .ts-say input { font-size: 12px; padding: 5px 7px; }
   }
   body.touch .ts-btns kbd { display: none; }
   `;

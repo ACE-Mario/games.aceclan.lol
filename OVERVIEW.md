@@ -455,7 +455,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 | Campaign Map Room (world map war table: places rise when found, party route, zoomable table view, DM edits places in the room; test `server/playtest/maproom_route.py`) | `maproom.js` | `tabletop.py` (world map marks, `trail`) |
 | Walk-in Dungeon (Tabletop scene as 3D level) | `dungeon.js`, `dungeon/` | `tabletop.py` |
 | Dub Off Booth (a Dub Off room behind glass; room voice pauses while you write/record, house lights dim for the premiere) | `dubbooth.js` | `dub.py` |
-| Town of ACE Square (3D village) | `townsquare.js` | `games/townsquare.py`, `town.py` |
+| Town of ACE Square (3D village: houses per seat, day/night, gallows trials; HUD town chat + speech bubbles, notebook + will, graves with last wills, bots walk to watch trials) | `townsquare.js` | `games/townsquare.py`, `town.py` |
 | Minecraft World (live MC region; MC server gone, so no Hallway door since Dec 29: rooms.json `"hall": false`, still on the map) | `mcworld.js` | `games/mcworld.py`, `mcskin.py`, `server/mclink.py` |
 | Minecraft Import Room / garden | via `_vox.js` + `build/schematic.js` | |
 
