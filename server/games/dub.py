@@ -38,8 +38,16 @@ State, besides base.py's (players kept by player id: it's late-join):
     entries     the premiere's running order (pids with at least one take); show = {"start", "each", "count"}
     votes       {voter pid: pid voted for}; last = this round's results rows; history = every round, for the end
     scores      {pid: points}
+    reacts      this round's reactions {"<entry>": {reaction: count}}; react_feed the newest few [{n, k, e}] for the
+                floating emoji; given {"pid/entry": count} caps how many one person gives one dub
+    stats       {pid: {sync, tone, lines, votes, takes, reacts}} over the whole game; awards = _awards() at the end
 
-Page -> server (socket): script / written / unwritten (gag dub), done / undone (recording), vote ({entry}), and in
+Reactions: during the premiere (and re-watching in the vote) anyone can tap an emoji on the dub on screen (react
+{entry, e}); they float up on every screen (react_feed) and count towards the end-of-game awards (_awards: Golden
+Mic, Lip Sync Legend, Best Delivery, Biggest Laughs, Crowd Pleaser, Perfectionist), worked out from "stats".
+
+Page -> server (socket): script / written / unwritten (gag dub), done / undone (recording), vote ({entry}), react
+({entry, e}, watchers too), and in
 the lobby clip_get, clip_save, clip_save_yt, clip_delete; handoff / claim carry a seat from Discord to a browser.
 Takes and clip videos come over HTTP (upload()). The view keeps the premiere anonymous: entries carry no id or
 name until the results.
@@ -87,6 +95,10 @@ SYNC_WEIGHT, TONE_WEIGHT = 0.55, 0.45  # a take's score out of 100 (the browser 
 PENDING_KEEP_SECONDS = 3600        # a clip upload whose lines were never saved is deleted after this
 TIDY_EVERY = 600                   # seconds between clear-outs of old takes and uploads
 HANDOFF_SECONDS = 600              # a Discord -> browser handoff link works this long
+REACTIONS = ("laugh", "fire", "clap", "cringe")   # premiere reactions (the page draws them as emoji)
+REACT_GAP = 0.3                    # one reaction per person this often, at most
+REACT_CAP = 30                     # reactions one person can give one dub in a round
+REACT_FEED = 24                    # recent reactions kept for the pages to float over the screen
 
 _scenes = {"mtime": None, "list": []}
 
@@ -301,6 +313,11 @@ class Dub(SeatedGame):
     def __init__(self):
         self._tidied = 0
         self._handoffs = {}          # token -> (room code, player id, expires): carry your seat to another browser
+        self._react_at = {}          # (room code, player id) -> when they last reacted (the flood guard)
+
+    def watcher_move(self, action):
+        """Moves people watching through a Watch link may make too: reacting during the premiere."""
+        return action == "react"
 
     @property
     def options(self):
@@ -356,6 +373,7 @@ class Dub(SeatedGame):
             "plan": plan, "round": 0, "limit": int(s["options"]["time"]), "scores": {p: 0 for p in s["seats"]},
             "phase": "intro", "until": time.time() + INTRO_SECONDS, "takes": {}, "done": [], "show": None,
             "entries": [], "votes": {}, "last": [], "history": [], "scripts": {}, "wrote": [],
+            "reacts": {}, "react_feed": [], "react_n": 0, "given": {}, "stats": {}, "awards": [],
         })
         self._log(s, f"ACE Dub Off: {len(plan)} round{'s' if len(plan) > 1 else ''}. Warm up those voices!", "go")
         self._start_round(room, s, time.time())
@@ -385,6 +403,7 @@ class Dub(SeatedGame):
         s["round"] += 1
         s["takes"], s["done"], s["votes"], s["entries"], s["show"] = {}, [], {}, [], None
         s["scripts"], s["wrote"] = {}, []
+        s["reacts"], s["react_feed"], s["given"] = {}, [], {}
         s["cast"] = [p for p in s["seats"] if room.players.get(p, {}).get("role") == "player"]
         s["phase"] = "intro"
         s["until"] = now + INTRO_SECONDS
@@ -487,8 +506,18 @@ class Dub(SeatedGame):
             pts = auto + votes * VOTE_POINTS + (FAV_POINTS if fav else 0)
             s["scores"][pid] = s["scores"].get(pid, 0) + pts
             avg = lambda k: round(sum(t.get(k, 0) for t in got) / len(got)) if got else 0
+            got_reacts = self._reacts_for(s, pid)
             rows.append({"id": pid, "name": self._name(room, pid), "auto": auto, "sync": avg("sync"),
-                         "tone": avg("tone"), "votes": votes, "fav": fav, "pts": pts, "lines": len(got)})
+                         "tone": avg("tone"), "votes": votes, "fav": fav, "pts": pts, "lines": len(got),
+                         "reacts": got_reacts})
+            # The whole game's numbers for the end-of-game awards
+            st = self._stats(s, pid)
+            st["sync"] += sum(t.get("sync", 0) for t in got)
+            st["tone"] += sum(t.get("tone", 0) for t in got)
+            st["lines"] += len(got)
+            st["votes"] += votes
+            for e, n in got_reacts.items():
+                st["reacts"][e] = st["reacts"].get(e, 0) + n
         rows.sort(key=lambda x: -x["pts"])
         s["last"] = rows
         s["history"].append({"round": s["round"], "def": r,
@@ -496,12 +525,85 @@ class Dub(SeatedGame):
                                          for p in s["entries"]]})
         for h, p in zip(s["history"][-1]["entries"], s["entries"]):
             h["script"] = self._script_of(s, p)
+            h["reacts"] = self._reacts_for(s, p)
         s["phase"] = "results"
         s["until"] = now + RESULTS_SECONDS
         if rows and rows[0]["pts"]:
             fav = [x["name"] for x in rows if x["fav"]]
             self._log(s, f"{rows[0]['name']} wins the round with {rows[0]['pts']} points." +
                       (f" Crowd favourite: {', '.join(fav)}." if fav else ""), "win")
+
+    # ---- Reactions and awards ------------------------------------------------------------------------------------
+    def _stats(self, s, pid):
+        """A player's running numbers for the awards (made on first use; older saved games have no "stats")."""
+        return s.setdefault("stats", {}).setdefault(pid, {"sync": 0, "tone": 0, "lines": 0, "votes": 0, "takes": 0, "reacts": {}})
+
+    def _reacts_for(self, s, pid):
+        """The reactions a player's dub got this round, {reaction: count} (by the dub's place in the running order)."""
+        try:
+            k = s["entries"].index(pid)
+        except ValueError:
+            return {}
+        return dict(s.get("reacts", {}).get(str(k), {}))
+
+    def _react(self, room, s, pid, data):
+        """A reaction to a dub during the premiere or while re-watching in the vote. Counted for the awards, and kept
+        in a short feed so every screen can float it over the dub. Your own dub's reactions from you don't count."""
+        if s["phase"] not in ("show", "vote"):
+            return "Reactions are for the premiere."
+        e = str(data.get("e") or "")
+        if e not in REACTIONS:
+            return "Unknown reaction."
+        try:
+            k = int(data.get("entry"))
+        except (TypeError, ValueError):
+            return "Pick a dub."
+        if not 0 <= k < len(s["entries"]):
+            return "Pick a dub."
+        now = time.time()
+        key = (room.code, pid)
+        if now - self._react_at.get(key, 0) < REACT_GAP:
+            return {"slow": True}                        # too quick: dropped without a broadcast or an error
+        self._react_at[key] = now
+        if len(self._react_at) > 500:                    # forget people from long-gone rooms
+            self._react_at = {x: t for x, t in self._react_at.items() if now - t < 60}
+        mine = s.setdefault("given", {}).setdefault(f"{pid}/{k}", 0)
+        if mine >= REACT_CAP:
+            return {"slow": True}
+        s["given"][f"{pid}/{k}"] = mine + 1
+        s["react_n"] = s.get("react_n", 0) + 1
+        s.setdefault("react_feed", []).append({"n": s["react_n"], "k": k, "e": e})
+        del s["react_feed"][:-REACT_FEED]
+        if s["entries"][k] != pid:
+            row = s.setdefault("reacts", {}).setdefault(str(k), {})
+            row[e] = row.get(e, 0) + 1
+        return None
+
+    def _awards(self, room, s):
+        """End-of-game awards from the whole game's numbers: the most votes, the best sync and delivery, the biggest
+        laughs, the most reactions and the most retakes. Joint winners share an award; awards nobody earned are left out."""
+        st = {p: v for p, v in s.get("stats", {}).items() if p in s["seats"]}
+        out = []
+
+        def give(key, title, what, value, fmt, least=1):
+            vals = {p: value(v) for p, v in st.items()}
+            vals = {p: x for p, x in vals.items() if x is not None and x >= least}
+            if not vals:
+                return
+            best = max(vals.values())
+            who = [p for p, x in vals.items() if x == best]
+            out.append({"key": key, "title": title, "what": what, "ids": who,
+                        "names": [self._name(room, p) for p in who], "value": fmt(best)})
+
+        avg = lambda k: (lambda v: round(v[k] / v["lines"]) if v["lines"] else None)
+        give("votes", "Golden Mic", "Most votes", lambda v: v["votes"], lambda x: f"{x} vote{'s' if x != 1 else ''}")
+        give("sync", "Lip Sync Legend", "Best average sync", avg("sync"), lambda x: f"{x} sync", least=1)
+        give("tone", "Best Delivery", "Best average tone", avg("tone"), lambda x: f"{x} tone", least=1)
+        give("laugh", "Biggest Laughs", "Most 😂 from the room", lambda v: v["reacts"].get("laugh", 0), lambda x: f"{x} 😂")
+        give("crowd", "Crowd Pleaser", "Most reactions of any kind", lambda v: sum(v["reacts"].values()), lambda x: f"{x} reactions", least=3)
+        # Perfectionist: the most takes beyond one a line (retakes), at least three of them
+        give("retakes", "Perfectionist", "Most retakes", lambda v: v["takes"] - v["lines"], lambda x: f"{x} retakes", least=3)
+        return out
 
     def _end(self, room, s):
         """Game over. The winner is a list of player ids here (joint winners are common), which the page expects."""
@@ -513,6 +615,7 @@ class Dub(SeatedGame):
         if best <= 0:                                   # nobody recorded anything: no winners at 0 points
             self.finish(s, None, "That's a wrap. Nobody scored this time.", "go")
             return
+        s["awards"] = self._awards(room, s)
         winners = [p for p in ranked if s["scores"].get(p, 0) == best]
         names = " and ".join(self._name(room, p) for p in winners)
         self.finish(s, winners, f"{names} {'win' if len(winners) > 1 else 'wins'} ACE Dub Off with {best} points!")
@@ -667,6 +770,8 @@ class Dub(SeatedGame):
             if s["phase"] == "record" and pid in s["done"]:
                 s["done"].remove(pid)
             return None
+        if action == "react":
+            return self._react(room, s, pid, data)
         if action == "vote":
             if s["phase"] != "vote":
                 return "It isn't time to vote."
@@ -724,6 +829,7 @@ class Dub(SeatedGame):
                 pass
         sync = round(num(args.get("sync"), 0, 100))
         tone = round(num(args.get("tone"), 0, 100))
+        self._stats(s, pid)["takes"] += 1                # every take counts towards the Perfectionist award
         mine[str(line)] = {"file": name, "at": round(num(args.get("at"), r["from"] - 2, r["to"] + 2), 3),
                            "sync": sync, "tone": tone, "score": round(SYNC_WEIGHT * sync + TONE_WEIGHT * tone)}
         if pid in s["done"]:                             # a retake after Done: they're recording again
@@ -869,9 +975,12 @@ class Dub(SeatedGame):
             out["myVote"] = s["entries"].index(s["votes"][pid]) if pid in s["votes"] and s["votes"][pid] in s["entries"] else None
             out["voted"] = len(s["votes"])
             out["voters"] = len(self._voters(room, s)) if ph == "vote" else 0
+            out["reacts"] = s.get("reacts", {})
+            out["reactFeed"] = s.get("react_feed", [])
         if ph == "results" or s["over"]:
             out["last"] = s.get("last", [])
         if s["over"]:
+            out["awards"] = s.get("awards", [])
             out["history"] = s.get("history", [])
             out["clips_used"] = {h["def"]["scene"]: load_clip(h["def"]["scene"]) for h in s.get("history", [])
                                  if h["def"]["kind"] == "clip"}

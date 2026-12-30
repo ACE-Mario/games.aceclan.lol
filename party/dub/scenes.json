@@ -421,6 +421,138 @@
       ],
       "beats": [{"t": 6.6, "who": "boss", "do": "shake"}, {"t": 12.4, "who": "kev", "do": "exit"}],
       "sfx": [{"t": 0.3, "s": "ring"}, {"t": 6.6, "s": "crash"}, {"t": 12.4, "s": "whoosh"}]
+    },
+    {
+      "id": "crownjob", "title": "The Crown Job", "bg": "castle", "dur": 14.6,
+      "blurb": "A daring midnight heist. One of the thieves is wearing full armour.",
+      "cast": [
+        {"id": "fig", "name": "Fig", "color": "#e0a34a", "shape": "bird", "hat": "none", "x": 0.2, "size": 0.8},
+        {"id": "wob", "name": "Sir Wobble", "color": "#b8c0cc", "shape": "box", "hat": "knight", "x": 0.5},
+        {"id": "king", "name": "King Grumbo", "color": "#c98fe0", "shape": "blob", "hat": "crown", "x": 0.82, "face": -1}
+      ],
+      "lines": [
+        {"who": "fig", "t": 0.8, "d": 2.6, "text": "Okay. Nobody move. The crown is right there.", "tone": "whisper", "mood": "scared"},
+        {"who": "wob", "t": 4.2, "d": 2.6, "text": "Why are we whispering? I'm wearing ARMOUR.", "tone": "normal", "mood": "calm"},
+        {"who": "king", "t": 7.6, "d": 2.2, "text": "Is somebody... in my bedroom?", "tone": "question", "mood": "surprised"},
+        {"who": "fig", "t": 10.6, "d": 2.8, "text": "No! Just a very tall, very shiny mouse!", "tone": "excited", "mood": "scared"}
+      ],
+      "beats": [{"t": 4.0, "who": "wob", "do": "shake"}, {"t": 7.4, "who": "king", "do": "jump"}, {"t": 10.4, "who": "fig", "do": "jump"}, {"t": 13.4, "who": "wob", "do": "exit"}],
+      "sfx": [{"t": 4.0, "s": "clang"}, {"t": 7.3, "s": "sting"}, {"t": 13.4, "s": "whoosh"}]
+    },
+    {
+      "id": "socks", "title": "Evil Board Meeting", "bg": "tower", "dur": 14.4,
+      "blurb": "The Dark Lord unveils his master plan. It is about socks.",
+      "cast": [
+        {"id": "nib", "name": "Dark Lord Nib", "color": "#8e5ad8", "shape": "tall", "hat": "horns", "x": 0.3},
+        {"id": "clank", "name": "Clank", "color": "#9aa7b4", "shape": "box", "hat": "helmet", "x": 0.72, "face": -1}
+      ],
+      "lines": [
+        {"who": "nib", "t": 0.9, "d": 3.0, "text": "Phase one: we steal every left sock in the kingdom.", "tone": "evil", "mood": "evil"},
+        {"who": "clank", "t": 4.6, "d": 1.8, "text": "And phase two, my lord?", "tone": "question", "mood": "surprised"},
+        {"who": "nib", "t": 7.2, "d": 3.0, "text": "Phase two... nobody can EVER find a matching pair.", "tone": "evil", "mood": "evil"},
+        {"who": "clank", "t": 11.0, "d": 2.2, "text": "Diabolical! I'll get the big bag!", "tone": "excited", "mood": "happy"}
+      ],
+      "beats": [{"t": 0.4, "do": "flash"}, {"t": 7.0, "who": "nib", "do": "lean"}, {"t": 10.8, "who": "clank", "do": "jump"}, {"t": 13.4, "who": "clank", "do": "exit"}],
+      "sfx": [{"t": 0.4, "s": "thunder"}, {"t": 10.4, "s": "sting"}, {"t": 13.4, "s": "whoosh"}]
+    },
+    {
+      "id": "contact", "title": "First Contact", "bg": "space", "dur": 14.2,
+      "blurb": "Humanity meets its first alien. It's not impressed.",
+      "cast": [
+        {"id": "vee", "name": "Commander Vee", "color": "#6fc3df", "shape": "tall", "hat": "headset", "x": 0.18},
+        {"id": "pip", "name": "Rookie Pip", "color": "#f2c14e", "shape": "blob", "hat": "helmet", "x": 0.48},
+        {"id": "zorp", "name": "Zorp", "color": "#7ee08a", "shape": "bird", "hat": "none", "x": 0.8, "face": -1, "size": 0.8}
+      ],
+      "lines": [
+        {"who": "vee", "t": 0.8, "d": 2.6, "text": "People of this planet! We come in peace!", "tone": "announce", "mood": "happy"},
+        {"who": "zorp", "t": 4.4, "d": 2.0, "text": "Cool. You're parked on my lawn.", "tone": "normal", "mood": "calm"},
+        {"who": "pip", "t": 7.2, "d": 2.2, "text": "Commander... I think that's a frog.", "tone": "whisper", "mood": "scared"},
+        {"who": "zorp", "t": 10.2, "d": 2.6, "text": "I am a CITIZEN, thank you very much!", "tone": "shout", "mood": "angry"}
+      ],
+      "beats": [{"t": 0.6, "who": "vee", "do": "lean"}, {"t": 7.0, "who": "pip", "do": "shake"}, {"t": 10.0, "who": "zorp", "do": "jump"}, {"t": 10.2, "who": "zorp", "do": "shake"}],
+      "sfx": [{"t": 0.3, "s": "whoosh"}, {"t": 6.8, "s": "croak"}, {"t": 10.0, "s": "boing"}]
+    },
+    {
+      "id": "rehearsal", "title": "The Big Rehearsal", "bg": "stage", "dur": 16.0,
+      "blurb": "Opening night is tomorrow. Nobody is ready.",
+      "cast": [
+        {"id": "spark", "name": "Host Spark", "color": "#f5c542", "shape": "tall", "hat": "tophat", "x": 0.2},
+        {"id": "bev", "name": "Bev", "color": "#e88aa8", "shape": "blob", "hat": "none", "x": 0.5},
+        {"id": "gus", "name": "Gus", "color": "#5fb0e8", "shape": "bird", "hat": "none", "x": 0.82, "face": -1, "size": 0.8}
+      ],
+      "lines": [
+        {"who": "spark", "t": 0.8, "d": 2.8, "text": "And now! The moment you've all been waiting for!", "tone": "announce", "mood": "happy"},
+        {"who": "bev", "t": 4.6, "d": 2.8, "text": "I forgot my lines. All of them. Even my name.", "tone": "sad", "mood": "sad"},
+        {"who": "gus", "t": 8.4, "d": 3.0, "text": "I know my line! SQUAWK! That's it, that's my line.", "tone": "excited", "mood": "happy"},
+        {"who": "spark", "t": 12.4, "d": 2.4, "text": "...Let's try that once more from the top.", "tone": "normal", "mood": "calm"}
+      ],
+      "beats": [{"t": 4.4, "who": "bev", "do": "spot"}, {"t": 8.2, "who": "gus", "do": "jump"}, {"t": 12.2, "who": "spark", "do": "lean"}],
+      "sfx": [{"t": 0.0, "s": "drumroll"}, {"t": 8.2, "s": "boing"}, {"t": 15.0, "s": "applause"}]
+    },
+    {
+      "id": "interview", "title": "The Job Interview", "bg": "office", "dur": 13.8,
+      "blurb": "Kevin has prepared for every question but this one.",
+      "cast": [
+        {"id": "boss", "name": "Ms Grimsby", "color": "#8e9bb0", "shape": "tall", "hat": "none", "x": 0.28},
+        {"id": "kev", "name": "Kevin", "color": "#f2c14e", "shape": "blob", "hat": "beanie", "x": 0.72, "face": -1}
+      ],
+      "lines": [
+        {"who": "boss", "t": 0.9, "d": 2.8, "text": "So, Kevin. Where do you see yourself in five years?", "tone": "normal", "mood": "calm"},
+        {"who": "kev", "t": 4.6, "d": 1.6, "text": "Sitting in your chair?", "tone": "question", "mood": "happy"},
+        {"who": "boss", "t": 7.0, "d": 1.4, "text": "...Interesting.", "tone": "evil", "mood": "evil"},
+        {"who": "kev", "t": 9.4, "d": 3.0, "text": "I mean NEXT to it! On a smaller chair! A stool!", "tone": "excited", "mood": "scared"}
+      ],
+      "beats": [{"t": 6.8, "who": "boss", "do": "zoom"}, {"t": 8.6, "who": "boss", "do": "unzoom"}, {"t": 9.2, "who": "kev", "do": "shake"}],
+      "sfx": [{"t": 0.2, "s": "ring"}, {"t": 6.8, "s": "sting"}]
+    },
+    {
+      "id": "traffic", "title": "Live Traffic", "bg": "news", "dur": 14.6,
+      "blurb": "The news crosses to the traffic chopper. Something is off.",
+      "cast": [
+        {"id": "dana", "name": "Anchor Dana", "color": "#f08da2", "shape": "tall", "hat": "none", "x": 0.25},
+        {"id": "kev", "name": "Chopper Kev", "color": "#8fd0a8", "shape": "blob", "hat": "headset", "x": 0.72, "face": -1, "screen": true}
+      ],
+      "lines": [
+        {"who": "dana", "t": 0.8, "d": 2.4, "text": "Let's go to Kev, up in the traffic chopper.", "tone": "normal", "mood": "calm"},
+        {"who": "kev", "t": 4.0, "d": 2.4, "text": "DANA! TRAFFIC IS MOVING SLOWLY!", "tone": "shout", "mood": "happy"},
+        {"who": "dana", "t": 7.2, "d": 2.2, "text": "Kev, why is it so quiet up there?", "tone": "question", "mood": "surprised"},
+        {"who": "kev", "t": 10.2, "d": 3.0, "text": "The chopper's in for repairs. I'm up a ladder.", "tone": "sad", "mood": "sad"}
+      ],
+      "beats": [{"t": 4.0, "who": "kev", "do": "shake"}, {"t": 13.4, "who": "kev", "do": "fall"}],
+      "sfx": [{"t": 0.2, "s": "news"}, {"t": 3.8, "s": "wind"}, {"t": 13.4, "s": "crash"}]
+    },
+    {
+      "id": "bottle", "title": "Message in a Bottle", "bg": "ship", "dur": 14.6,
+      "blurb": "A bottle washes up on deck. The captain gets emotional.",
+      "cast": [
+        {"id": "rusty", "name": "Captain Rusty", "color": "#d1694f", "shape": "blob", "hat": "pirate", "x": 0.3},
+        {"id": "polly", "name": "Polly", "color": "#57c27a", "shape": "bird", "hat": "none", "x": 0.72, "face": -1, "size": 0.8}
+      ],
+      "lines": [
+        {"who": "rusty", "t": 0.8, "d": 2.4, "text": "A message in a bottle! Read it, Polly!", "tone": "excited", "mood": "happy"},
+        {"who": "polly", "t": 4.0, "d": 2.8, "text": "Dear whoever finds this. Please send snacks.", "tone": "normal", "mood": "calm"},
+        {"who": "rusty", "t": 7.6, "d": 2.4, "text": "Oh, the poor soul. Stranded. Hungry.", "tone": "sad", "mood": "sad"},
+        {"who": "polly", "t": 10.8, "d": 2.4, "text": "Captain... isn't this your handwriting?", "tone": "question", "mood": "surprised"}
+      ],
+      "beats": [{"t": 0.6, "who": "rusty", "do": "jump"}, {"t": 10.6, "who": "polly", "do": "lean"}, {"t": 13.4, "who": "rusty", "do": "shake"}],
+      "sfx": [{"t": 0.0, "s": "waves"}, {"t": 3.8, "s": "ding"}, {"t": 13.4, "s": "sting"}]
+    },
+    {
+      "id": "finaldish", "title": "The Final Dish", "bg": "kitchen", "dur": 15.4,
+      "blurb": "The cooking show final. The ingredient has opinions.",
+      "cast": [
+        {"id": "crumb", "name": "Judge Crumb", "color": "#a98bd8", "shape": "tall", "hat": "tophat", "x": 0.18},
+        {"id": "chef", "name": "Chef Bap", "color": "#f2b04a", "shape": "blob", "hat": "chef", "x": 0.5},
+        {"id": "toast", "name": "Toast", "color": "#c7ccd6", "shape": "box", "hat": "none", "x": 0.82, "face": -1, "size": 0.85}
+      ],
+      "lines": [
+        {"who": "crumb", "t": 0.8, "d": 3.0, "text": "Contestants! Your final dish: one perfect slice of toast.", "tone": "announce", "mood": "happy"},
+        {"who": "chef", "t": 4.6, "d": 2.4, "text": "Toast! I can do toast! Toast, come here!", "tone": "excited", "mood": "happy"},
+        {"who": "toast", "t": 8.0, "d": 1.8, "text": "Chef. I have a family.", "tone": "whisper", "mood": "scared"},
+        {"who": "chef", "t": 10.6, "d": 3.2, "text": "Then you should have thought of that... before you were bread.", "tone": "evil", "mood": "evil"}
+      ],
+      "beats": [{"t": 4.4, "who": "chef", "do": "jump"}, {"t": 8.0, "who": "toast", "do": "shake"}, {"t": 10.4, "who": "chef", "do": "zoom"}, {"t": 13.9, "who": "chef", "do": "unzoom"}],
+      "sfx": [{"t": 0.3, "s": "fanfare"}, {"t": 10.4, "s": "sting"}]
     }
   ]
 }
