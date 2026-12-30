@@ -42,14 +42,12 @@ const PHASES = {
 };
 // Night power words (town.py ACT_WORDS) as the "-ing" form the HUD says ("Stunning Ana", not "Stuning Ana").
 const ING = { Check: "Checking", Protect: "Protecting", Watch: "Watching", Stun: "Stunning", Kill: "Killing",
-  Shoot: "Shooting", Guard: "Guarding", Follow: "Following" };
+  Shoot: "Shooting", Guard: "Guarding", Follow: "Following", Frame: "Framing" };
 const ingOf = verb => ING[verb] || `${verb}ing`;
 // Where the town stands to watch a trial: a ring round the gallows (stand-ins walk here from their doorsteps).
 const CROWD_R = 5.4;
 const WALK = 2.4;                                  // how fast stand-ins walk, metres a second
 const CHAT_LINES = 5;                              // how many chat lines the HUD shows (3 on phones)
-// "-ing" words for the HUD line ("Framing Bo"); verbs not listed just get "ing" added.
-const DOING = { Frame: "Framing" };
 
 // The avatar module main.js already loaded (same URL, so the character models are shared, not loaded twice).
 const avatarUrl = (performance.getEntriesByType("resource").map(e => e.name).find(n => /\/hangout\/avatar\.js(\?|$)/.test(n)))
