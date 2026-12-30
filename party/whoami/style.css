@@ -232,3 +232,66 @@ body.set-on-parlour .wa-lobby { background: var(--s-tex), var(--surface-1); bord
 
 /* Answer buttons get the same pressable edge as the rest of the room. */
 .wa-tally span, .wa-quick .chip { box-shadow: 0 2px 0 var(--s-edge); }
+
+/* ==== Dec 29 deep pass ==== */
+/* "What you know" board: Yes / No / Maybe & hints groups stacked in the right-hand column, one scroll for all. */
+.wa-learned h4 { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.wa-board { display: flex; flex-direction: column; gap: 8px; max-height: 230px; overflow: auto; padding-right: 2px; scrollbar-width: thin; }
+.wa-board .wa-notes { max-height: none; overflow: visible; }
+.wa-col h5 { margin: 0 0 3px; font: 700 .68rem/1 var(--display); letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+.wa-col h5 small { opacity: .7; }
+.wa-col.yes h5 { color: #7ee0ad; } .wa-col.no h5 { color: #ff8b8f; } .wa-col.maybe h5 { color: #f5cc5c; }
+.wa-notes li { align-items: center; }
+.wa-notes li > span:first-child { display: flex; flex-direction: column; min-width: 0; }
+.wa-notes li.fixed { box-shadow: inset 3px 0 0 #a78bfa; }
+.wa-fixed { font-size: .66rem; color: #c4b5fd; }
+/* Fix an answer: the switch in the board's title, then two small "change to" buttons on each line */
+.wa-fixbtn { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted);
+  font: 700 .62rem/1.4 var(--display); letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+.wa-fixbtn:hover, .wa-fixbtn.on { color: #c4b5fd; border-color: #a78bfa; }
+.wa-fix { display: flex; gap: 3px; margin-left: auto; }
+.wa-fix button { padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--text);
+  font: 700 .62rem/1.4 var(--display); text-transform: uppercase; cursor: pointer; }
+.wa-fix button.yes:hover { background: #2f9e64; } .wa-fix button.no:hover { background: #d6454b; } .wa-fix button.maybe:hover { background: #c9971f; }
+/* Suggested questions: a "Try" label at the start of the row */
+.wa-quick { align-items: center; }
+.wa-quick-label { flex: none; font: 700 .68rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold, #f2b632); padding-right: 2px; }
+/* What the card is worth right now */
+.wa-worth { align-self: center; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--gold, #f2b632) 12%, transparent);
+  font: 600 .78rem/1.3 var(--display); color: var(--muted); white-space: nowrap; }
+.wa-worth b { color: var(--gold, #f2b632); font-size: .95rem; }
+
+/* End screen: "How everyone got there" */
+.wa-end { padding: 16px 18px; background: var(--surface-1, #14141b); border: 1px solid var(--line); border-radius: var(--r-lg, 18px);
+  box-shadow: var(--shadow-2, 0 18px 40px rgba(0,0,0,.45)); max-height: min(64vh, 640px); overflow: auto; scrollbar-width: thin; }
+.wa-end h3 { margin: 0 0 10px; font: 700 1.2rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; color: var(--gold, #f2b632); text-align: center; }
+.wa-awards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.wa-award { padding: 8px 10px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--gold, #f2b632) 35%, transparent);
+  background: color-mix(in srgb, var(--gold, #f2b632) 8%, transparent); display: flex; flex-direction: column; gap: 2px; }
+.wa-award b { font: 700 .74rem/1.2 var(--display); letter-spacing: 1.2px; text-transform: uppercase; color: var(--gold, #f2b632); }
+.wa-award span { font-size: .82rem; }
+.wa-end-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.wa-end-row { padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.04); border-left: 4px solid var(--av); }
+.wa-end-row.top { background: color-mix(in srgb, var(--gold, #f2b632) 10%, transparent); }
+.wa-end-who { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.wa-end-who b { font: 700 1.05rem/1 var(--display); }
+.wa-end-place { font: 700 .9rem/1 var(--display); color: var(--muted); }
+.wa-end-score { margin-left: auto; font: 700 1.1rem/1 var(--display); color: var(--gold, #f2b632); }
+.wa-end-cards { display: flex; flex-direction: column; gap: 8px; }
+.wa-end-card { display: grid; grid-template-columns: 116px 1fr; grid-template-areas: "note meta" "note trail"; gap: 4px 12px; align-items: start; }
+.wa-end-card .wa-note { grid-area: note; width: 110px; min-height: 62px; rotate: -2deg; }
+.wa-end-card .wa-note b { font-size: .95rem; }
+.wa-end-meta { grid-area: meta; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: .8rem; color: var(--muted); }
+.wa-end-meta b { font: 700 .78rem/1 var(--display); letter-spacing: 1px; text-transform: uppercase; color: #7ee0ad; }
+.wa-end-card:not(.solved) .wa-end-meta b { color: #ff8b8f; }
+.wa-trail { grid-area: trail; display: flex; flex-wrap: wrap; gap: 4px; }
+.wa-crumb { padding: 2px 8px; border-radius: 999px; font-size: .72rem; background: rgba(255,255,255,.06); border: 1px solid transparent; }
+.wa-crumb.yes { border-color: rgba(47,158,100,.6); color: #a6ecc7; } .wa-crumb.no { border-color: rgba(214,69,75,.6); color: #ffb3b6; }
+.wa-crumb.maybe { border-color: rgba(201,151,31,.6); color: #f5d98c; } .wa-crumb.more { color: var(--muted); }
+@media (max-width: 560px) {
+  .wa-end { padding: 12px; max-height: none; }
+  .wa-end-card { grid-template-columns: 1fr; grid-template-areas: "note" "meta" "trail"; }
+  .wa-board { max-height: 150px; }
+  .wa-worth { order: -1; flex-basis: 100%; text-align: center; }
+}
+.wa-crumb.guess { text-decoration: line-through; text-decoration-color: rgba(255,139,143,.7); }

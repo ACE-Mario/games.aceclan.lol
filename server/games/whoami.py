@@ -7,8 +7,19 @@ rule you keep asking until the answer is No. Type a guess any time on your turn:
 wrong and your turn ends (unless the others agree it was close enough and press "Count it").
 
 Score for a card: 10 points, plus a bonus of 10 minus the questions you needed (never below 0).
-A wrong guess costs 2 points. Fastest solves get a bonus too: +5 for the first card anyone gets,
-+3 for the second and +1 for the third. Give up and you see your card for 0 points.
+Each wrong guess (-2) and each hint you buy (-3) makes THAT card worth less (a solve is always worth at
+least 1), so your score never goes down and a player on 0 can't get hints for free. Fastest solves get a
+bonus too: +5 for the first card anyone gets, +3 for the second and +1 for the third. Give up and you see
+your card for 0 points.
+
+Other parts:
+  * "Fix an answer": the table can correct an answer they got wrong ("Am I real?" was really No). Anyone
+    but the card's owner can fix a note on the current card, and it's logged so nobody fixes in secret.
+  * "Deal" option: "same" gives everyone a card from the SAME pack each round, so nobody gets an easy famous
+    person while someone else gets a mystery kitchen gadget (the most common complaint about the game).
+  * No repeats: the room remembers the last cards dealt (RECENT_KEEP), so Play again deals fresh ones.
+  * The trail: every finished card (solved, given up, out of turns, left) is kept with its questions, for the
+    "How everyone got there" end screen and its awards.
 
 Cards come from whoami/packs.txt, acedle/champions.txt (League champions), acedle/agents.txt
 (VALORANT agents), the names of the people in the room ("ACE Clan") and the leader's own list.
@@ -29,10 +40,13 @@ PACKS_TXT = os.path.join(game_dir("whoami"), "packs.txt")
 RESULT_SECONDS = 2.6       # the majority answer stays on screen this long
 JUDGE_SECONDS = 8          # after a wrong guess, the others have this long to press "Count it"
 SOLVED_SECONDS = 4.5       # the card flips round for everyone
-WRONG_POINTS = 2
-HINT_POINTS = 3            # each hint you buy costs this (never below 0)
+WRONG_POINTS = 2          # each wrong guess takes this off the card you're on
+HINT_POINTS = 3            # each hint you buy takes this off the card you're on
+MIN_SOLVE = 1              # a solved card is always worth at least this (before the first-solve bonus)
 FIRST_BONUS = [5, 3, 1]
 MAX_CUSTOM = 300
+MAX_NOTES = 30             # questions kept per card (the "What you know" board)
+RECENT_KEEP = 400          # cards the room remembers so Play again doesn't deal them again
 ANSWERS = ("yes", "no", "maybe")
 
 # Packs that don't live in packs.txt: key -> (name, colour)
@@ -42,8 +56,8 @@ EXTRA = {
     "room": ("ACE Clan (people in this room)", "#a78bfa"),
     "custom": ("Your own list", "#ec4899"),
 }
-ORDER = ["famous", "characters", "gaming", "league", "animals", "food", "things", "jobs", "places", "sport", "minecraft", "valorant", "room",
-         "custom"]
+ORDER = ["famous", "characters", "gaming", "league", "animals", "food", "things", "jobs", "places", "sport", "minecraft", "skyblock",
+         "valorant", "room", "custom"]
 
 
 def norm(text):
@@ -150,12 +164,15 @@ class WhoAmI(SeatedGame):
             ("famous", "Famous people"), ("characters", "Film, TV & book characters"), ("gaming", "Video game characters"),
             ("league", ""), ("animals", "Animals"), ("food", "Food & drink"), ("things", "Everyday things"),
             ("jobs", "Jobs"), ("places", "Places & landmarks"), ("sport", "Sports & games"), ("minecraft", "Minecraft"),
-            ("valorant", ""), ("room", ""), ("custom", "")]],
+            ("skyblock", "Hypixel SkyBlock"), ("valorant", ""), ("room", ""), ("custom", "")]],
         "rule": [("classic", "Keep asking until you hear No"), ("3", "3 questions a turn"), ("1", "1 question a turn")],
         "time": [("90", "90 seconds a turn"), ("60", "60 seconds"), ("120", "2 minutes"), ("0", "No turn timer")],
         "cards": [("1", "1 card each"), ("2", "2 cards each"), ("3", "3 cards each")],
         "length": [("0", "Until everyone gets theirs"), ("10", "10 turns each at most"), ("6", "6 turns each at most")],
         "hint": [("yes", "Tell you which pack your card is from"), ("no", "Keep the pack secret")],
+        # Fairness: with "same", every card in a round comes from one pack (picked at random from the ticked
+        # ones), so everyone gets something about as hard as everyone else's.
+        "deal": [("mixed", "Any card from any ticked pack"), ("same", "Same pack for everyone each round")],
     }
     multi = ("packs",)
 
@@ -163,6 +180,7 @@ class WhoAmI(SeatedGame):
     def new_state(self, options=None, old=None):
         s = super().new_state(options, old)
         s["custom"] = list((old or {}).get("custom") or [])
+        s["recent"] = list((old or {}).get("recent") or [])[-RECENT_KEEP:]   # survives Play again
         return s
 
     def handle(self, room, pid, action, data):
@@ -216,19 +234,20 @@ class WhoAmI(SeatedGame):
         if len(pool) < n * each:
             return f"Those packs only have {len(pool)} cards, and you need {n * each}. Tick another pack."
         random.shuffle(pool)
-        cards = [[] for _ in range(n)]
-        for rnd in range(each):
-            for seat in range(n):
-                pid = s["seats"][seat]
-                pick = next((i for i, c in enumerate(pool) if c["owner"] != pid), None)
-                if pick is None:
-                    return "Not enough names to go round without someone getting their own. Tick another pack."
-                cards[seat].append(pool.pop(pick))
+        # Cards dealt in this room's last games go to the back, so Play again deals fresh ones first (they're
+        # only used again once everything else has been dealt).
+        recent = set(s.get("recent") or [])
+        pool.sort(key=lambda c: norm(c["name"]) in recent)
+        cards = self._deal(pool, s, n, each)
+        if isinstance(cards, str):
+            return cards
+        s["recent"] = (list(s.get("recent") or []) + [norm(c["name"]) for hand in cards for c in hand])[-RECENT_KEEP:]
         s.update({
             "cards": cards, "idx": [0] * n, "done": [False] * n, "out": [""] * n,
             "score": [0] * n, "solvedCards": [[] for _ in range(n)],
             "qs": [0] * n, "qsTotal": [0] * n, "guesses": [0] * n, "wrong": [0] * n, "turns": [0] * n,
             "notes": [[] for _ in range(n)], "hintsUsed": [0] * n, "hintsTotal": [0] * n,
+            "cardWrong": [0] * n, "trail": [[] for _ in range(n)], "noteN": 0,
             "turn": random.randrange(n), "phase": "ask", "answers": {}, "question": "", "qn": 0,
             "until": None, "phaseUntil": None, "last": None, "guess": None, "counts": [], "solves": 0,
             "limit": int(s["options"]["time"]), "rule": s["options"]["rule"], "each": each,
@@ -236,6 +255,30 @@ class WhoAmI(SeatedGame):
         })
         self._start_turn(room, s)
         return None
+
+    def _deal(self, pool, s, n, each):
+        """Deal `each` cards to all `n` seats from the shuffled pool: nobody gets their own name ("ACE Clan" pack).
+        With the "same" deal, each round's cards all come from one pack (a pack with enough cards left, picked at
+        random), falling back to any pack if none has enough. Returns the hands, or an error message."""
+        cards = [[] for _ in range(n)]
+        same = s["options"].get("deal") == "same"
+        for rnd in range(each):
+            pack = None
+            if same:
+                sizes = {}
+                for c in pool:
+                    sizes[c["pack"]] = sizes.get(c["pack"], 0) + 1
+                fits = [k for k, v in sizes.items() if v >= n + (1 if k == "room" else 0)]
+                pack = random.choice(fits) if fits else None
+            for seat in range(n):
+                pid = s["seats"][seat]
+                pick = next((i for i, c in enumerate(pool) if c["owner"] != pid and (pack is None or c["pack"] == pack)), None)
+                if pick is None:
+                    pick = next((i for i, c in enumerate(pool) if c["owner"] != pid), None)
+                if pick is None:
+                    return "Not enough names to go round without someone getting their own. Tick another pack."
+                cards[seat].append(pool.pop(pick))
+        return cards
 
     # ---- Turns --------------------------------------------------------------------------------
     def _start_turn(self, room, s):
@@ -255,6 +298,7 @@ class WhoAmI(SeatedGame):
         if s["maxTurns"] and s["turns"][seat] >= s["maxTurns"] and not s["done"][seat]:
             card = self._card(s, seat)
             self._log(s, f"{self.seat_name(room, s, seat)} is out of turns. They were {card['name']}.", "bad")
+            self._keep(s, seat, "turns", 0)
             self._retire(s, seat, "turns")
         self._next(room, s)
 
@@ -273,6 +317,31 @@ class WhoAmI(SeatedGame):
     def _card(self, s, seat):
         i = min(s["idx"][seat], len(s["cards"][seat]) - 1)
         return s["cards"][seat][i]
+
+    def _worth(self, s, seat):
+        """What this seat's current card is worth if they get it now (before the first-solve bonus): 10, plus 10
+        minus the questions so far, minus 2 per wrong guess and 3 per hint on this card, never below MIN_SOLVE."""
+        base = 10 + max(0, 10 - s["qs"][seat])
+        return max(MIN_SOLVE, base - WRONG_POINTS * s["cardWrong"][seat] - HINT_POINTS * s["hintsUsed"][seat])
+
+    def _keep(self, s, seat, result, points, order=None):
+        """Put this seat's current card on its trail (for the end screen): how it went and the questions asked."""
+        if "trail" not in s:
+            return
+        card = self._card(s, seat)
+        s["trail"][seat].append({
+            "name": card["name"], "pack": card["packName"], "color": card["color"], "result": result,
+            "points": points, "qs": s["qs"][seat], "wrong": s["cardWrong"][seat], "hints": s["hintsUsed"][seat],
+            "order": order, "notes": [{"q": x["q"], "a": x["a"], "guess": bool(x.get("guess"))} for x in s["notes"][seat] if x.get("a") != "hint"],
+        })
+
+    def _note(self, s, seat, note):
+        """Add a line to the seat's "What you know" board. Each note gets a number ("n") that never changes, so
+        a "fix" from another page still points at the right line after older notes drop off the end."""
+        s["noteN"] = s.get("noteN", 0) + 1
+        note["n"] = s["noteN"]
+        s["notes"][seat].append(note)
+        del s["notes"][seat][:-MAX_NOTES]
 
     def _retire(self, s, seat, why):
         """This seat has no more cards to play: every card from here on is shown."""
@@ -297,6 +366,7 @@ class WhoAmI(SeatedGame):
 
     def _next_card(self, room, s, seat):
         s["hintsUsed"][seat] = 0
+        s["cardWrong"][seat] = 0
         s["notes"][seat] = []
         s["qs"][seat] = 0
         s["idx"][seat] += 1
@@ -308,6 +378,9 @@ class WhoAmI(SeatedGame):
 
     def _game_over(self, room, s):
         n = len(s["seats"])
+        for i in range(n):                                # anyone still mid-card (leader ended it early)
+            if not s["done"][i] and s["idx"][i] < len(s["cards"][i]):
+                self._keep(s, i, "unsolved", 0)
         best = max(range(n), key=lambda i: (s["score"][i], -s["qsTotal"][i]))
         top = [i for i in range(n) if s["score"][i] == s["score"][best] and s["qsTotal"][i] == s["qsTotal"][best]]
         if len(top) > 1:
@@ -337,8 +410,7 @@ class WhoAmI(SeatedGame):
         s["qs"][seat] += 1
         s["qsTotal"][seat] += 1
         q = s["question"] or f"Question {s['qs'][seat]}"
-        s["notes"][seat].append({"q": q, "a": ans, "tally": tally})
-        del s["notes"][seat][:-30]
+        self._note(s, seat, {"q": q, "a": ans, "tally": tally})
         who = {a: [room.players.get(p, {}).get("name", "?") for p, v in s["answers"].items() if v == a] for a in ANSWERS}
         s["last"] = {"q": q, "a": ans, "tally": tally, "who": who, "seat": seat}
         s["phase"] = "result"
@@ -362,11 +434,12 @@ class WhoAmI(SeatedGame):
     def _solved(self, room, s, seat, how):
         card = self._card(s, seat)
         qs = s["qs"][seat]
-        pts = 10 + max(0, 10 - qs)
+        pts = self._worth(s, seat)
         bonus = FIRST_BONUS[s["solves"]] if s["solves"] < len(FIRST_BONUS) else 0
         s["solves"] += 1
         s["score"][seat] += pts + bonus
         s["solvedCards"][seat].append(s["idx"][seat])
+        self._keep(s, seat, "solved", pts + bonus, order=s["solves"])
         extra = f" +{bonus} for being {['first', 'second', 'third'][s['solves'] - 1]}" if bonus else ""
         self._log(s, f"{self.seat_name(room, s, seat)} is {card['name']}! {how}{qs} question{'s' if qs != 1 else ''}, "
                      f"{pts} points{extra}.", "win")
@@ -377,10 +450,10 @@ class WhoAmI(SeatedGame):
 
     def _wrong(self, room, s):
         seat = s["turn"]
-        s["score"][seat] = max(0, s["score"][seat] - WRONG_POINTS)
         s["wrong"][seat] += 1
-        s["notes"][seat].append({"q": f"Am I {s['guess']['text']}?", "a": "no", "tally": None, "guess": True})
-        self._log(s, f"{self.seat_name(room, s, seat)} guessed {s['guess']['text']}. Wrong! (-{WRONG_POINTS})", "bad")
+        s["cardWrong"][seat] += 1
+        self._note(s, seat, {"q": f"Am I {s['guess']['text']}?", "a": "no", "tally": None, "guess": True})
+        self._log(s, f"{self.seat_name(room, s, seat)} guessed {s['guess']['text']}. Wrong! (card now worth {self._worth(s, seat)})", "bad")
         self._end_turn(room, s)
 
     # ---- Actions ------------------------------------------------------------------------------
@@ -417,6 +490,29 @@ class WhoAmI(SeatedGame):
             need = len(self._answerers(room, s))
             if len(s["counts"]) * 2 > need:
                 self._solved(room, s, s["turn"], "The table counted it. ")
+            return None
+
+        if action == "fix":                               # the table corrects an answer it got wrong
+            try:
+                who, n = int(data.get("seat")), int(data.get("n"))
+            except (TypeError, ValueError):
+                return "Which answer?"
+            a = str(data.get("a", ""))
+            if not 0 <= who < len(s["seats"]) or a not in ANSWERS:
+                return "Pick Yes, No or Maybe."
+            if who == seat:
+                return "It's your card. The others fix its answers."
+            note = next((x for x in s["notes"][who] if x.get("n") == n), None)
+            if not note or note.get("a") not in ANSWERS or note.get("guess"):
+                return "That answer can't be changed."
+            if note["a"] == a:
+                return None
+            old = note["a"]
+            note["a"] = a
+            note["fixed"] = room.players.get(pid, {}).get("name", "Someone")
+            label = {"yes": "Yes", "no": "No", "maybe": "Maybe"}
+            self._log(s, f"{note['fixed']} fixed an answer for {self.seat_name(room, s, who)}: "
+                         f"{note['q'].rstrip('?')}? {label[old]} → {label[a]}", "neutral")
             return None
 
         if not mine:
@@ -463,10 +559,8 @@ class WhoAmI(SeatedGame):
                 return "That's every hint for this card."
             s["hintsUsed"][seat] = used + 1
             s["hintsTotal"][seat] += 1
-            s["score"][seat] = max(0, s["score"][seat] - HINT_POINTS)
-            s["notes"][seat].append({"q": hints[used], "a": "hint"})
-            del s["notes"][seat][:-30]
-            self._log(s, f"{self.seat_name(room, s, seat)} bought a hint (-{HINT_POINTS}).", "neutral")
+            self._note(s, seat, {"q": hints[used], "a": "hint"})
+            self._log(s, f"{self.seat_name(room, s, seat)} bought a hint (card now worth {self._worth(s, seat)}).", "neutral")
             return None
 
         if action == "giveup":
@@ -474,6 +568,7 @@ class WhoAmI(SeatedGame):
                 return "Wait a moment."
             card = self._card(s, seat)
             self._log(s, f"{self.seat_name(room, s, seat)} gave up. They were {card['name']}.", "bad")
+            self._keep(s, seat, "gave up", 0)
             s["guess"] = {"text": "", "right": False, "seat": seat, "card": card["name"], "gaveUp": True}
             s["phase"] = "solved"
             s["phaseUntil"] = time.time() + SOLVED_SECONDS
@@ -486,6 +581,7 @@ class WhoAmI(SeatedGame):
         seat = s["turn"]
         if s.pop("gaveUp", False):
             s["hintsUsed"][seat] = 0
+            s["cardWrong"][seat] = 0
             s["notes"][seat] = []
             s["qs"][seat] = 0
             s["idx"][seat] += 1
@@ -526,6 +622,7 @@ class WhoAmI(SeatedGame):
                 # would wait for ever, so their card is shown and the game carries on (or ends) without them.
                 card = self._card(s, s["turn"])
                 self._log(s, f"{self.seat_name(room, s, s['turn'])} has left. They were {card['name']}.", "neutral")
+                self._keep(s, s["turn"], "left", 0)
                 self._retire(s, s["turn"], "left")
                 self._next(room, s)
                 return True
@@ -588,7 +685,9 @@ class WhoAmI(SeatedGame):
             players.append({
                 "cards": cards, "idx": idx, "done": s["done"][i], "out": s["out"][i], "score": s["score"][i],
                 "qs": s["qs"][i], "qsTotal": s["qsTotal"][i], "guesses": s["guesses"][i], "wrong": s["wrong"][i],
-                "turns": s["turns"][i], "notes": s["notes"][i][-12:],
+                "turns": s["turns"][i], "notes": s["notes"][i][-MAX_NOTES:],
+                "worth": self._worth(s, i) if "cardWrong" in s and not s["done"][i] else None,
+                "trail": s.get("trail", [[]] * n)[i] if over else None,
                 "hints": s.get("hintsUsed", [0] * n)[i], "hintsTotal": s.get("hintsTotal", [0] * n)[i],
                 "hintsLeft": (len(self._hints(s, i)) - s["hintsUsed"][i]) if "hintsUsed" in s and not s["done"][i] else 0,
             })
