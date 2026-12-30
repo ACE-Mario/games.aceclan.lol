@@ -30,7 +30,9 @@ const RED = "#ff3b4f", GREEN = "#40c057", GOLD = "#ffc94d", PURPLE = "#a78bfa";
 // scenery there. No dead "Step up" / "Producer desk" / headphones prompts, and the screens and plates don't ask anyone
 // to step up to a mic; they say what the room is for instead.
 const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
-const PHASE = { intro: "Next scene", record: "Recording", show: "Premiere", vote: "Vote", results: "Results" };
+const PHASE = { intro: "Next scene", write: "Writing", record: "Recording", show: "Premiere", vote: "Vote", results: "Results" };
+// The phases where the cast works on the Dub Off page itself: writing a gag dub script, then recording.
+const WORK = ["write", "record"];
 
 export default {
   id: "dubbooth",
@@ -48,6 +50,8 @@ export default {
       frame: null, ready: false, full: false, auto: false, autoKey: "", tainted: false,
       mics: {},                      // player id -> the mic they stepped up to (shared with kit.net)
       an: null, anData: null, level: 0, levels: [0, 0],
+      hush: null,                    // while room voice is paused for the booth: how your mic was before
+      dim: 0,                        // house lights: 0 = up, 1 = down for the premiere (eased every frame)
     };
 
     // ---- The shell ---------------------------------------------------------------------------------------------------
@@ -58,7 +62,8 @@ export default {
     // which takes on the colour of the scene playing.
     kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: planks(THREE), roughness: 0.78, metalness: 0 }),
       wallMaterial: new THREE.MeshStandardMaterial({ map: fabric(THREE, "#5a4337", "#634a3d"), roughness: 0.92 }), ceiling: "#2e221c", trim: "#3a2418", shine: 0.04, beams: false });
-    kit.light({ type: "hemi", color: "#ffe2c8", ground: "#3a2618", intensity: mobile ? 1.7 : 1.2 });
+    const hemiK = mobile ? 1.7 : 1.2;
+    const hemi = kit.light({ type: "hemi", color: "#ffe2c8", ground: "#3a2618", intensity: hemiK });
     kit.light({ type: "sun", color: "#ffe2c4", intensity: 0.4, x: 7, y: 16, z: 12, target: [0, 0, -2], shadow: true, shadowSize: 16 });
     // baked lamps, each under a fitting drawn below: booth ceiling panels, pendants over the crowd, the spots on the
     // booth's header, the green room's floor lamp and the listening bar's shelf light
@@ -427,30 +432,61 @@ export default {
       const prev = N.v;
       N.v = s; N.err = "";
       if (s.now) N.clockOff = s.now - Date.now();
-      // your turn to record: walk to your mic and open the page
+      // your turn in the booth: walk to your mic and open the page. That's the recording, and with the gag dub
+      // option the writing time before it too (the page stays open from writing straight into recording).
       const mine = me().id;
-      const myTurn = s.started && !s.over && s.phase === "record" && s.inCast && !(s.done || []).includes(mine);
+      const myTurn = s.started && !s.over && s.inCast && WORK.includes(s.phase) && !(s.phase === "record" && (s.done || []).includes(mine));
       const key = `${s.round}`;
       if (myTurn && N.autoKey !== key && N.inside) {
         N.autoKey = key;
         const i = myMic();
         if (i >= 0) kit.teleport({ x: MICS[i].x, z: STAND_Z, facing: Math.PI });
-        if (!N.full) { openFull(true); kit.toast("Your turn in the booth: dub the scene!"); }
+        if (!N.full) { openFull(true); kit.toast(s.phase === "write" ? "Your turn in the booth: write your gag dub, then record it!" : "Your turn in the booth: dub the scene!"); }
       }
       // done recording (or the recording is over): back outside the glass if the page opened by itself
-      if (N.full && N.auto && (!s.started || s.over || s.phase !== "record" || (s.done || []).includes(mine))) {
+      const stillWorking = st => st && st.started && !st.over && st.inCast && WORK.includes(st.phase) && !(st.phase === "record" && (st.done || []).includes(mine));
+      if (N.full && N.auto && !stillWorking(s)) {
         const was = prev && prev.phase;
         setTimeout(() => {
           if (!N.full || !N.auto) return;
           const now = N.v;
-          if (now && now.phase === "record" && !(now.done || []).includes(mine)) return;
+          if (stillWorking(now)) return;                    // a retake after Done: they're recording again
           closeFull();
           kit.toast(was === "record" && now && now.phase === "record" ? "Nice take! Watch the others through the glass." : "The premiere's on the booth's screen. Watch it with the crowd.", 4500);
         }, 1400);
       }
       const recording = !!(s.started && !s.over && (s.phase === "record" || s.phase === "show"));
       if (airOn !== recording) { airOn = recording; onAir.redraw(); }
+      hush();
       refresh();
+    }
+
+    // ---- The booth is soundproof: room voice pauses while you write, record or do a mic check -------------------------
+    // The Hangout's proximity voice would otherwise play everyone's chatter into your take, and send your dub live to
+    // the crowd before the premiere. While the Dub Off page is open for that, your Hangout mic is muted and other
+    // people's voices are paused; both come back as they were when you close it.
+    function needHush() {
+      const s = N.v;
+      if (!N.full || !s) return false;
+      if (!s.started) return isSeated();                   // the lobby: the mic check
+      return !s.over && !!s.inCast && WORK.includes(s.phase);
+    }
+    function hush() {
+      const vc = engine()?.voice;
+      const want = !!(vc && vc.on && needHush());
+      if (want === !!N.hush) return;
+      if (want) {
+        N.hush = { muted: vc.muted };
+        vc.setMuted(true);
+        try { if (vc.ctx && vc.ctx.state === "running") vc.ctx.suspend(); } catch { /* not started */ }
+        kit.toast("Room voice is paused while you're in the booth.", 3000);
+      } else {
+        const was = N.hush;
+        N.hush = null;
+        if (!vc) return;
+        vc.setMuted(!!(was && was.muted));
+        try { if (vc.ctx && vc.ctx.state === "suspended") vc.ctx.resume(); } catch { /* gone */ }
+      }
     }
 
     function refresh() {
@@ -460,7 +496,9 @@ export default {
         let state = "free";
         if (p) {
           state = "in";
-          if (s && s.started && !s.over && s.phase === "record" && (s.cast || []).includes(p.id)) state = (s.done || []).includes(p.id) ? "done" : "rec";
+          const cast = s && s.started && !s.over && (s.cast || []).includes(p.id);
+          if (cast && s.phase === "record") state = (s.done || []).includes(p.id) ? "done" : "rec";
+          else if (cast && s.phase === "write") state = (s.wrote || []).includes(p.id) ? "wrote" : "write";
           if (p.online === false) state = "away";
         }
         const lines = s && s.taken ? s.taken[p && p.id] || 0 : 0;
@@ -522,6 +560,7 @@ export default {
       engine()?.pause(true);
       backBtn.hidden = false;
       setVolume();
+      hush();
       requestAnimationFrame(() => { try { N.frame.focus(); N.frame.contentWindow.focus(); } catch { /* gone */ } });
       hud.render();
     }
@@ -532,6 +571,7 @@ export default {
       document.body.classList.remove("db-playing");
       engine()?.pause(false);
       backBtn.hidden = true;
+      hush();
       try { N.frame && N.frame.blur(); } catch { /* gone */ }
       window.focus();
       hud.render();
@@ -611,15 +651,15 @@ export default {
       idleCard(g, w, h, t, ytOn);
     }
     function idleCard(g, w, h, t, yt) {
-      const gr = g.createRadialGradient(w / 2, h * 0.45, 20, w / 2, h / 2, w * 0.7);
-      gr.addColorStop(0, "#2a1440"); gr.addColorStop(1, "#07050c");
-      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      // a flat, dark warm card (no bright radial glow): the room's walnut with a thin brass line round it
+      g.fillStyle = "#120c09"; g.fillRect(0, 0, w, h);
+      g.strokeStyle = "rgba(200,155,60,.35)"; g.lineWidth = w * 0.004; g.strokeRect(w * 0.03, h * 0.05, w * 0.94, h * 0.9);
       g.textAlign = "center"; g.textBaseline = "middle";
       g.fillStyle = RED; g.font = `700 ${w * 0.024}px Rajdhani, sans-serif`;
       g.fillText("● ACE", w / 2, h * 0.3);
       g.fillStyle = "#fff"; g.font = `700 ${w * 0.09}px Rajdhani, sans-serif`;
       g.fillText("DUB OFF", w / 2, h * 0.42);
-      g.fillStyle = "#c9b8ff"; g.font = `600 ${w * 0.03}px Rajdhani, sans-serif`;
+      g.fillStyle = "#e0c9a6"; g.font = `600 ${w * 0.03}px Rajdhani, sans-serif`;
       const msg = N.err ? N.err
         : yt ? "This round is a YouTube clip. Press G to watch it full screen."
         : N.tainted ? "This clip can't be shown on the booth's screen. Press G to watch it."
@@ -642,7 +682,9 @@ export default {
       let text = "";
       if (s.over) text = s.result || "That's a wrap!";
       else if (s.phase === "intro") text = `Round ${s.round} of ${s.rounds}: ${s.def ? s.def.title : ""}`;
+      else if (s.phase === "write") text = `Writing gag dubs · ${clock(s)} left · ${(s.wrote || []).length} of ${(s.cast || []).length} written`;
       else if (s.phase === "record") text = `Recording · ${clock(s)} left · ${(s.done || []).length} of ${(s.cast || []).length} done`;
+      else if (s.phase === "show") text = premiere(s);
       else if (s.phase === "vote") text = `Vote for your favourite dub · ${s.voted || 0} of ${s.voters || 0} voted`;
       else if (s.phase === "results") text = s.last && s.last[0] ? `${s.last[0].name} wins the round with ${s.last[0].pts} points` : "Results";
       if (!text) return;
@@ -653,20 +695,28 @@ export default {
       g.fillStyle = "#fff"; g.textAlign = "left"; g.textBaseline = "middle";
       fit(g, text, w * 0.03, bh / 2, w * 0.94, bh * 0.55);
     }
+    // Which dub of the premiere is playing: every browser plays dub k at show.start + k * show.each (server time).
+    function premiere(s) {
+      const sh = s.show;
+      if (!sh || !sh.count) return "Premiere";
+      const at = Date.now() + (N.clockOff || 0) - sh.start;
+      if (at < 0) return `Premiere in ${Math.ceil(-at / 1000)} · ${sh.count} dub${sh.count > 1 ? "s" : ""} of ${s.def ? s.def.title : "this scene"}`;
+      const k = Math.min(sh.count, Math.floor(at / (sh.each * 1000)) + 1);
+      return `Premiere · dub ${k} of ${sh.count}`;
+    }
     function clock(s) {
       const left = Math.max(0, (s.until - (Date.now() + (N.clockOff || 0))) / 1000);
       const sec = Math.ceil(left);
       return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
     }
     function drawBoard(g, w, h, t) {
-      const bg = g.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, "#120b1c"); bg.addColorStop(1, "#08060d");
-      g.fillStyle = bg; g.fillRect(0, 0, w, h);
-      g.strokeStyle = "rgba(167,139,250,.35)"; g.lineWidth = 4; g.strokeRect(6, 6, w - 12, h - 12);
+      // matte warm board (Dec 29): flat dark walnut with a thin brass edge, like the room's wood and fittings
+      g.fillStyle = "#150e0b"; g.fillRect(0, 0, w, h);
+      g.strokeStyle = "rgba(200,155,60,.4)"; g.lineWidth = 4; g.strokeRect(6, 6, w - 12, h - 12);
       const s = N.v;
       // left: the logo and what's on
       const L = h * 1.55;
-      g.fillStyle = "#1b1028"; g.fillRect(12, 12, L, h - 24);
+      g.fillStyle = "#2a1c16"; g.fillRect(12, 12, L, h - 24);
       g.textAlign = "center"; g.textBaseline = "middle";
       g.fillStyle = RED; g.font = `700 ${h * 0.14}px Rajdhani, sans-serif`;
       g.fillText("● ACE", 12 + L / 2, h * 0.24);
@@ -678,54 +728,65 @@ export default {
       const x0 = 12 + L + h * 0.18;
       g.textAlign = "left";
       if (!N.code || !s) {
-        g.fillStyle = "#e9e3ff"; g.font = `700 ${h * 0.2}px Rajdhani, sans-serif`;
+        g.fillStyle = "#f3e6d4"; g.font = `700 ${h * 0.2}px Rajdhani, sans-serif`;
         g.fillText(N.code ? "Joining the Dub Off…" : EXPORT ? "The Dub Off Booth" : "Nobody's dubbing yet", x0, h * 0.38);
-        g.fillStyle = "#a99bd1"; g.font = `600 ${h * 0.13}px Rajdhani, sans-serif`;
+        g.fillStyle = "#c9b49a"; g.font = `600 ${h * 0.13}px Rajdhani, sans-serif`;
         fit(g, EXPORT ? "Six mics, one scene, and the crowd watching the premiere from out here."
           : "Step up to a mic in the booth to start one. The crowd watches from out here.", x0, h * 0.64, w - x0 - 30, h * 0.13);
         return;
       }
       // the clock on the right
       const R0 = w - h * 1.25;
-      if (s.started && !s.over && (s.phase === "record" || s.phase === "vote")) {
+      if (s.started && !s.over && (WORK.includes(s.phase) || s.phase === "vote")) {
         g.textAlign = "center";
-        g.fillStyle = "#1b1028"; g.fillRect(R0, 12, w - R0 - 12, h - 24);
-        g.fillStyle = "#a99bd1"; g.font = `700 ${h * 0.12}px Rajdhani, sans-serif`;
-        g.fillText(s.phase === "record" ? "TIME LEFT" : "VOTING", R0 + (w - R0 - 12) / 2, h * 0.27);
+        g.fillStyle = "#2a1c16"; g.fillRect(R0, 12, w - R0 - 12, h - 24);
+        g.fillStyle = "#c9b49a"; g.font = `700 ${h * 0.12}px Rajdhani, sans-serif`;
+        g.fillText(s.phase === "vote" ? "VOTING" : s.phase === "write" ? "WRITING" : "TIME LEFT", R0 + (w - R0 - 12) / 2, h * 0.27);
         g.fillStyle = "#fff"; g.font = `700 ${h * 0.34}px Rajdhani, sans-serif`;
         g.fillText(clock(s), R0 + (w - R0 - 12) / 2, h * 0.6);
       }
-      const right = (s.started && !s.over && (s.phase === "record" || s.phase === "vote")) ? R0 - h * 0.15 : w - 24;
+      const right = (s.started && !s.over && (WORK.includes(s.phase) || s.phase === "vote")) ? R0 - h * 0.15 : w - 24;
       g.textAlign = "left";
       // the headline
       g.fillStyle = "#fff"; g.font = `700 ${h * 0.19}px Rajdhani, sans-serif`;
       let head = "";
       if (!s.started) head = `Lobby · ${players().length} at the mics`;
       else if (s.over) head = s.result || "That's a wrap!";
+      else if (s.phase === "show") head = premiere(s);
       else head = `Round ${s.round} of ${s.rounds}${s.def ? ": " + s.def.title : ""}`;
       fit(g, head, x0, h * 0.25, right - x0, h * 0.19);
       // chips: one per dubber
       const list = players();
       const chipY = h * 0.47, chipH = h * 0.36;
       if (!list.length) {
-        g.fillStyle = "#a99bd1"; g.font = `600 ${h * 0.13}px Rajdhani, sans-serif`;
+        g.fillStyle = "#c9b49a"; g.font = `600 ${h * 0.13}px Rajdhani, sans-serif`;
         g.fillText("Step up to a mic in the booth to play.", x0, chipY + chipH / 2);
         return;
       }
-      const n = list.length, gap = h * 0.06;
+      // at most 8 chips (they'd be too small to read past that); the rest are counted in a last "+N" chip
+      const MAXC = 8, more = Math.max(0, list.length - MAXC), shown = more ? list.slice(0, MAXC - 1) : list;
+      const n = shown.length + (more ? 1 : 0), gap = h * 0.06;
       const cw = Math.min(h * 1.5, (right - x0 - gap * (n - 1)) / n);
-      list.forEach((p, i) => {
+      // in a game the chips go in score order, so the board doubles as the leaderboard
+      if (s.started && s.scores) shown.sort((a, b) => (s.scores[b.id] || 0) - (s.scores[a.id] || 0));
+      shown.forEach((p, i) => {
         const x = x0 + i * (cw + gap);
-        let st = "", col = "#3b2d52", sub = "";
+        let st = "", col = "#4a3328", sub = "";
         const pts = s.scores ? s.scores[p.id] || 0 : 0;
-        if (s.started && !s.over && s.phase === "record" && (s.cast || []).includes(p.id)) {
+        const inCast = (s.cast || []).includes(p.id);
+        if (s.started && !s.over && s.phase === "write" && inCast) {
+          const wrote = (s.wrote || []).includes(p.id);
+          col = wrote ? "#1f6b35" : "#7a5418";
+          st = wrote ? "SCRIPT ✓" : "✎ WRITING";
+          sub = `${pts} pts`;
+        } else if (s.started && !s.over && s.phase === "record" && inCast) {
           const done = (s.done || []).includes(p.id);
           col = done ? "#1f6b35" : "#8a1726";
           st = done ? "DONE" : "● REC";
           sub = `${(s.taken || {})[p.id] || 0}/${s.def ? s.def.lines.length : 0} lines`;
         } else if (s.started) { sub = `${pts} pts`; st = ""; }
-        else sub = "ready";
-        if (p.online === false) { col = "#2a2533"; sub = "away"; }
+        else sub = p.id === s.host ? "leader" : "ready";
+        if (p.online === false) { col = "#2a2220"; sub = "away"; }
         g.fillStyle = col;
         g.beginPath(); g.roundRect(x, chipY, cw, chipH, chipH * 0.18); g.fill();
         g.fillStyle = "#fff"; g.font = `700 ${chipH * 0.36}px Rajdhani, sans-serif`;
@@ -733,19 +794,27 @@ export default {
         g.fillStyle = "rgba(255,255,255,.75)"; g.font = `600 ${chipH * 0.28}px Rajdhani, sans-serif`;
         g.fillText(st ? `${st} · ${sub}` : sub, x + chipH * 0.15, chipY + chipH * 0.72);
       });
+      if (more) {
+        const x = x0 + shown.length * (cw + gap);
+        g.fillStyle = "#2a1c16";
+        g.beginPath(); g.roundRect(x, chipY, cw, chipH, chipH * 0.18); g.fill();
+        g.fillStyle = "#f3e6d4"; g.textAlign = "center"; g.font = `700 ${chipH * 0.42}px Rajdhani, sans-serif`;
+        g.fillText(`+${more}`, x + cw / 2, chipY + chipH / 2);
+        g.textAlign = "left";
+      }
     }
     // the producer's monitor: the round, the clock and who's done
     function drawMonitor(g, w, h) {
-      g.fillStyle = "#0d0a14"; g.fillRect(0, 0, w, h);
-      g.fillStyle = "#2a1640"; g.fillRect(0, 0, w, h * 0.2);
+      g.fillStyle = "#120c09"; g.fillRect(0, 0, w, h);
+      g.fillStyle = "#2a1c16"; g.fillRect(0, 0, w, h * 0.2);
       g.textBaseline = "middle"; g.textAlign = "left";
       g.fillStyle = RED; g.font = `700 ${h * 0.12}px Rajdhani, sans-serif`;
       g.fillText(airOn ? "● ON AIR" : "○ OFF AIR", w * 0.05, h * 0.1);
-      g.textAlign = "right"; g.fillStyle = "#c9b8ff";
+      g.textAlign = "right"; g.fillStyle = "#e0c9a6";
       g.fillText("BOOTH CONTROL", w * 0.95, h * 0.1);
       const s = N.v;
       g.textAlign = "left"; g.fillStyle = "#fff"; g.font = `700 ${h * 0.16}px Rajdhani, sans-serif`;
-      if (!N.code || !s) { g.fillText(N.code ? "Joining…" : "Booth free", w * 0.05, h * 0.36); g.fillStyle = "#a99bd1"; g.font = `600 ${h * 0.1}px Rajdhani, sans-serif`; g.fillText("E here to start a Dub Off", w * 0.05, h * 0.55); return; }
+      if (!N.code || !s) { g.fillText(N.code ? "Joining…" : "Booth free", w * 0.05, h * 0.36); g.fillStyle = "#c9b49a"; g.font = `600 ${h * 0.1}px Rajdhani, sans-serif`; g.fillText("E here to start a Dub Off", w * 0.05, h * 0.55); return; }
       const head = s.over ? "Final cut" : !s.started ? "Lobby" : `Round ${s.round}/${s.rounds} · ${PHASE[s.phase] || ""}`;
       fit(g, head, w * 0.05, h * 0.36, w * 0.68, h * 0.16);
       if (s.started && !s.over && (s.phase === "record" || s.phase === "vote")) { g.textAlign = "right"; g.fillStyle = GOLD; g.fillText(clock(s), w * 0.95, h * 0.36); g.textAlign = "left"; }
@@ -753,28 +822,28 @@ export default {
         const y = h * 0.52 + (i % 3) * h * 0.15, x = w * (i < 3 ? 0.05 : 0.52);
         const rec = s.started && !s.over && s.phase === "record" && (s.cast || []).includes(p.id);
         const done = rec && (s.done || []).includes(p.id);
-        g.fillStyle = done ? GREEN : rec ? RED : "#6c5ce7";
+        g.fillStyle = done ? GREEN : rec ? RED : "#c89b3c";
         g.beginPath(); g.arc(x + h * 0.04, y, h * 0.035, 0, Math.PI * 2); g.fill();
-        g.fillStyle = "#e9e3ff"; g.font = `600 ${h * 0.1}px Rajdhani, sans-serif`;
+        g.fillStyle = "#f3e6d4"; g.font = `600 ${h * 0.1}px Rajdhani, sans-serif`;
         fit(g, p.name, x + h * 0.1, y, w * 0.38, h * 0.1);
       });
     }
     function drawMeters(g, w, h) {
-      g.fillStyle = "#0b0910"; g.fillRect(0, 0, w, h);
+      g.fillStyle = "#100b09"; g.fillRect(0, 0, w, h);
       const lv = N.levels;
       for (let k = 0; k < 2; k++) {
         const x = 18 + k * (w / 2), bw = w / 2 - 36, y = h * 0.28, bh = h * 0.4;
-        g.fillStyle = "#16121e"; g.fillRect(x, y, bw, bh);
+        g.fillStyle = "#1c1410"; g.fillRect(x, y, bw, bh);
         const segs = 18, sw = bw / segs;
         const on = Math.round(lv[k] * segs);
         for (let i = 0; i < segs; i++) {
-          g.fillStyle = i >= on ? "#221b2c" : i > segs * 0.85 ? RED : i > segs * 0.65 ? GOLD : GREEN;
+          g.fillStyle = i >= on ? "#2a201a" : i > segs * 0.85 ? RED : i > segs * 0.65 ? GOLD : GREEN;
           g.fillRect(x + i * sw + 2, y + 3, sw - 4, bh - 6);
         }
-        g.fillStyle = "#a99bd1"; g.font = `700 ${h * 0.17}px Rajdhani, sans-serif`; g.textAlign = "left"; g.textBaseline = "alphabetic";
+        g.fillStyle = "#c9b49a"; g.font = `700 ${h * 0.17}px Rajdhani, sans-serif`; g.textAlign = "left"; g.textBaseline = "alphabetic";
         g.fillText(k ? "R" : "L", x, h * 0.2);
       }
-      g.fillStyle = "#7c6e9c"; g.font = `600 ${h * 0.15}px Rajdhani, sans-serif`; g.textAlign = "center";
+      g.fillStyle = "#9a8670"; g.font = `600 ${h * 0.15}px Rajdhani, sans-serif`; g.textAlign = "center";
       g.fillText(N.code ? "BOOTH MIX" : "NO SIGNAL", w / 2, h * 0.92);
     }
 
@@ -819,7 +888,7 @@ export default {
       el.querySelector(".db-go").addEventListener("click", () => {
         if (!N.code) { stepUp(freeMic()); return; }
         if (!isSeated()) stepUp(freeMic());
-        else { const i = myMic(); kit.teleport({ x: MICS[Math.max(0, i)].x, z: STAND_Z, facing: Math.PI }); }
+        else { const i = myMic(); if (i >= 0) kit.teleport({ x: MICS[i].x, z: STAND_Z, facing: Math.PI }); else openFull(); }
       });
       el.querySelector(".db-votes").addEventListener("click", e => {
         const b = e.target.closest("button[data-k]");
@@ -837,9 +906,10 @@ export default {
             if (!N.code) sub = "Nobody's dubbing. Step up to a mic in the booth (or use the producer desk) to start a Dub Off.";
             else if (!s) sub = "Joining the Dub Off…";
             else if (s.over) sub = s.result || "That's a wrap!";
-            else if (!s.started) sub = seated ? `You're at mic ${myMic() + 1}. Open Dub Off to do a mic check; the leader starts it from there.` : "A Dub Off is getting ready. Step up to a mic to play, or sit and watch.";
+            else if (!s.started) sub = seated ? `${myMic() >= 0 ? `You're at mic ${myMic() + 1}.` : "You're in (all six mics are taken, so you dub from the glass)."} Open Dub Off to do a mic check; the leader starts it from there.` : "A Dub Off is getting ready. Step up to a mic to play, or sit and watch.";
+            else if (s.phase === "write") sub = s.inCast ? ((s.wrote || []).includes(me().id) ? "Script done. Recording starts when everyone's written (or the clock runs out)." : "Gag dub: open Dub Off and write your own lines.") : "They're writing their own lines. Recording's next.";
             else if (s.phase === "record") sub = s.inCast ? ((s.done || []).includes(me().id) ? "You're done. Watch the others through the glass." : "Your turn: open Dub Off and dub the scene.") : "They're recording. Watch through the glass.";
-            else if (s.phase === "show") sub = "The premiere's on the booth's screen. Sit back.";
+            else if (s.phase === "show") sub = `${premiere(s).replace(/[.!?]?$/, ".")} The house lights are down: sit back and watch the booth's screen.`;
             else if (s.phase === "vote") sub = s.myVote != null ? `You voted for dub ${s.myVote + 1}.` : "Vote for your favourite dub.";
             else if (s.phase === "results") sub = "Results are in. Open Dub Off for the scores.";
             else sub = `Round ${s.round} of ${s.rounds}.`;
@@ -848,7 +918,9 @@ export default {
           el.querySelector(".db-dot").classList.toggle("on", airOn);
           const go = el.querySelector(".db-go");
           const canJoin = !s || !s.started || s.lateJoin;
-          go.hidden = !!(seated && myMic() < 0) || (!!N.code && !canJoin) || !!(s && s.over);
+          // "Go to my mic" only while there's something to do at it (the lobby, writing, recording)
+          const atWork = !s || !s.started || WORK.includes(s.phase);
+          go.hidden = !!(seated && myMic() < 0) || (!!N.code && !canJoin) || !!(s && s.over) || (seated && !atWork);
           go.textContent = !N.code ? "Start a Dub Off" : seated ? "Go to my mic" : "Step up to a mic";
           el.querySelector(".db-full").hidden = !N.code;
           el.querySelector(".db-sound").hidden = !N.code || !soundOff();
@@ -891,9 +963,15 @@ export default {
       refresh();
     });
     kit.onLeave(() => {
+      // walking out mid-round drops you from the dub (the page closes): say so, your seat waits if you come back
+      const s = N.v;
+      if (s && s.started && !s.over && s.inCast && WORK.includes(s.phase)) kit.toast("You left the booth mid-round. Come back in to carry on dubbing.", 5000);
       N.inside = false;
       removeEventListener("keydown", onKey);
       clearRoom();
+      hush();
+      N.dim = 0;
+      kit.bakeScale(1);
       hud.el.remove();
       backBtn.remove();
       document.body.classList.remove("db-playing");
@@ -923,6 +1001,14 @@ export default {
         }
       }
       if (volT > 0.3) { volT = 0; setVolume(); }
+      // House lights: they fade down slowly for the premiere so the booth's screen is the brightest thing in the room,
+      // and back up for the vote. A slow, steady fade (about 2.5 s), never a flash.
+      const s = N.v, dimTo = s && s.started && !s.over && s.phase === "show" ? 1 : 0;
+      if (N.dim !== dimTo) {
+        N.dim = dimTo > N.dim ? Math.min(dimTo, N.dim + dt * 0.4) : Math.max(dimTo, N.dim - dt * 0.4);
+        kit.bakeScale(1 - N.dim * 0.55);
+        if (hemi) hemi.intensity = hemiK * (1 - N.dim * 0.45);
+      }
       if (hudT > 1) { hudT = 0; hud.render(); }
       askT += dt;
       if (askT > 10) { askT = 0; if (!N.code && !starting) kit.net.send("db-ask", {}); }   // in case an answer went missing
@@ -1195,7 +1281,7 @@ function micStand(kit, x, z, i, steel) {
   let cur = "";
   function draw(p) {
     const W = canvas.width, H = canvas.height;
-    const col = !p ? "#1f1a29" : p.state === "rec" ? "#9b1222" : p.state === "done" ? "#1f6b35" : p.state === "away" ? "#2a2533" : "#3b2d5c";
+    const col = !p ? "#241a16" : p.state === "rec" ? "#9b1222" : p.state === "done" || p.state === "wrote" ? "#1f6b35" : p.state === "write" ? "#7a5418" : p.state === "away" ? "#2a2220" : "#4a3328";
     ctx.fillStyle = col; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fillRect(0, 0, W, 6);
     ctx.textAlign = "left"; ctx.textBaseline = "middle";
@@ -1208,7 +1294,8 @@ function micStand(kit, x, z, i, steel) {
     ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.font = "700 30px Rajdhani, sans-serif";
     ctx.fillText(`MIC ${i + 1}`, 16, 30);
     ctx.textAlign = "right";
-    const tag = !p ? "FREE" : p.state === "rec" ? `● REC ${p.lines}/${p.total}` : p.state === "done" ? "DONE ✓" : p.state === "away" ? "AWAY" : "READY";
+    const tag = !p ? "FREE" : p.state === "rec" ? `● REC ${p.lines}/${p.total}` : p.state === "done" ? "DONE ✓" : p.state === "write" ? "✎ WRITING"
+      : p.state === "wrote" ? "SCRIPT ✓" : p.state === "away" ? "AWAY" : "READY";
     ctx.fillStyle = p && p.state === "rec" ? "#ffd6da" : "rgba(255,255,255,.75)";
     ctx.fillText(tag, W - 16, 30);
     ctx.textAlign = "center";
@@ -1236,7 +1323,7 @@ function micStand(kit, x, z, i, steel) {
       if (k === cur) return;
       cur = k;
       draw(p);
-      want.set(!p ? "#2a2230" : p.state === "rec" ? RED : p.state === "done" ? GREEN : p.state === "away" ? "#2a2230" : "#6c5ce7");
+      want.set(!p ? "#2a2230" : p.state === "rec" ? RED : p.state === "done" || p.state === "wrote" ? GREEN : p.state === "write" ? GOLD : p.state === "away" ? "#2a2230" : "#d9c3a0");
     },
     tick(dt) { lampMat.color.lerp(want, Math.min(1, dt * 3)); mark.material.color.copy(lampMat.color.r + lampMat.color.g + lampMat.color.b < 0.4 ? idleMark : lampMat.color); },
   };
@@ -1336,7 +1423,9 @@ function scenePosters(kit, frameMat) {
     return { set(t) { title = t; cv.redraw(); } };
   });
   fetch("../party/dub/scenes.json?v=20261229a").then(r => r.json()).then(d => {
-    const list = (d.scenes || []).slice(0, 3);
+    // three different ACE original scenes each visit (there are 26), so the wall isn't always the same three
+    const all = (d.scenes || []).filter(x => x && x.title), list = [];
+    while (all.length && list.length < 3) list.push(all.splice(Math.floor(Math.random() * all.length), 1)[0]);
     list.forEach((s, k) => posters[k].set(s.title || ""));
   }).catch(() => {});
 }
@@ -1350,7 +1439,7 @@ function poster(g, w, h, title, k) {
   g.beginPath(); g.ellipse(w / 2, h * 0.36, w * 0.34, h * 0.17, 0, 0, Math.PI * 2); g.fill();
   g.beginPath(); g.moveTo(w * 0.4, h * 0.5); g.lineTo(w * 0.33, h * 0.6); g.lineTo(w * 0.5, h * 0.52); g.fill();
   g.globalAlpha = 1;
-  g.fillStyle = "#0b0910"; g.font = `700 ${w * 0.16}px Rajdhani, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillStyle = "#100b09"; g.font = `700 ${w * 0.16}px Rajdhani, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
   g.fillText(["...", "?!", "!!"][k % 3], w / 2, h * 0.36);
   g.fillStyle = "#fff"; g.font = `700 ${w * 0.09}px Rajdhani, sans-serif`;
   wrap(g, (title || "ACE Original").toUpperCase(), w / 2, h * 0.75, w * 0.86, w * 0.1);
@@ -1404,19 +1493,19 @@ function css() {
 .db-frame{position:fixed;border:0;background:#08060d;transition:opacity .25s}
 body.db-playing .hud-top,body.db-playing .dock,body.db-playing .touch-ui,body.db-playing .chat-log{visibility:hidden}
 .db-back{position:fixed;z-index:81;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:inline-flex;align-items:center;gap:8px;
-  padding:8px 14px;border-radius:12px;border:1px solid rgba(255,59,79,.55);background:rgba(16,10,20,.9);color:#fff;font:700 15px Rajdhani,system-ui,sans-serif;
+  padding:8px 14px;border-radius:12px;border:1px solid rgba(200,155,60,.45);background:rgba(22,15,12,.92);color:#fff;font:700 15px Rajdhani,system-ui,sans-serif;
   letter-spacing:.04em;text-transform:uppercase;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45)}
-.db-back:hover{background:#3b0d1a}
+.db-back:hover{background:#3a2620}
 .db-back[hidden]{display:none}
 .db-back kbd{font:700 11px system-ui;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.12);color:inherit;box-shadow:none}
 .db-hud{position:fixed;right:max(14px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);z-index:17;width:256px;padding:12px 14px;border-radius:16px;
-  background:rgba(14,9,20,.88);border:1px solid rgba(255,59,79,.45);box-shadow:0 0 26px rgba(255,59,79,.16);backdrop-filter:blur(8px);font-family:Rajdhani,system-ui,sans-serif;color:#fff}
+  background:rgba(22,15,12,.92);border:1px solid rgba(200,155,60,.35);box-shadow:0 8px 24px rgba(0,0,0,.35);backdrop-filter:blur(8px);font-family:Rajdhani,system-ui,sans-serif;color:#fff}
 .db-hud[hidden]{display:none}
 .db-top{display:flex;align-items:center;gap:8px}
 .db-top b{font:700 19px/1.1 Rajdhani,sans-serif;letter-spacing:.03em;text-transform:uppercase}
 .db-dot{width:10px;height:10px;border-radius:50%;background:#495057;flex:none;transition:background .6s,box-shadow .6s}
-.db-dot.on{background:#ff3b4f;box-shadow:0 0 10px #ff3b4f}
-.db-sub{margin:6px 0 8px;font-size:14px;line-height:1.3;color:#e3d9f5;font-family:system-ui,sans-serif}
+.db-dot.on{background:#e03445}
+.db-sub{margin:6px 0 8px;font-size:14px;line-height:1.3;color:#eadcc6;font-family:system-ui,sans-serif}
 .db-votes{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0 0 8px}
 .db-votes[hidden]{display:none}
 .db-votes small{font:700 12px Rajdhani,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#ffc94d;margin-right:2px}
@@ -1426,8 +1515,9 @@ body.db-playing .hud-top,body.db-playing .dock,body.db-playing .touch-ui,body.db
 .db-btns{display:flex;flex-wrap:wrap;gap:6px}
 .db-btns button{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 10px;border-radius:10px;cursor:pointer;
   border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;font:700 15px Rajdhani,sans-serif;letter-spacing:.04em;text-transform:uppercase}
-.db-btns button:hover{background:rgba(255,59,79,.35)}
-.db-btns button.primary{background:linear-gradient(#ff5468,#c81d33);border-color:#ff8f9c}
+.db-btns button:hover{background:rgba(255,255,255,.12)}
+.db-btns button.primary{background:#b8323f;border-color:#d4636d}
+.db-btns button.primary:hover{background:#c63f4c}
 .db-btns button[hidden]{display:none}
 .db-btns kbd{min-width:20px;height:20px;font-size:12px}
 .db-desk{display:flex;flex-direction:column;gap:10px;min-width:min(380px,80vw)}
