@@ -64,6 +64,36 @@ a skeleton who skips leg day
 a teapot that is short and stout and furious
 a rubber duck with a dark past
 a frog prince who stayed a frog
+a lawnmower with a grudge
+a librarian who has seen too much
+a traffic cone that finally snapped
+the toughest kid in the sandpit
+a mermaid who skipped swimming lessons
+a scarecrow that isn't scared of anything
+a bin chicken in a tracksuit
+a garden gnome with a mean streak
+a toaster that only makes burnt toast
+a fairy godmother on her day off
+a werewolf who only changes at brunch
+a giant made of pillows
+a magician whose tricks keep going wrong
+a hedgehog wearing too many hats
+a plumber from the deep sea
+a lollipop lady who means business
+a crocodile who works in customer service
+a volcano with stage fright
+a bouncer at the gates of the underworld
+a jellyfish learning karate
+a sock puppet that got loose
+a snail who is very, very fast
+an umbrella that hates rain
+an octopus with eight different weapons
+a knight riding a shopping trolley
+the last biscuit in the tin
+a yeti on a beach holiday
+a robot that runs on compliments
+a tiny dragon that thinks it is huge
+a potato that went to the gym
 
 [topic]
 # The question each duel is voted on.
@@ -107,6 +137,26 @@ Who would last longer in a haunted house?
 Who wins a fight in a supermarket aisle?
 Who is better in a crisis?
 Who wins the big final in the rain?
+Who wins a fight in a ball pit?
+Who would make the better prime minister?
+Who wins a fight in a revolving door?
+Who would you rather sit next to on a long flight?
+Who wins a water balloon war?
+Who is the better liar?
+Who wins a fight on top of a moving train?
+Who would win a spelling bee?
+Who wins a fight in a crowded lift at rush hour?
+Who gets the biggest round of applause at a school assembly?
+Who wins a fight inside a giant snow globe?
+Who is better at assembling flat-pack furniture?
+Who would survive longer as a contestant on a cooking show?
+Who wins a fight in a car wash?
+Who would win a staring contest with a cat?
+Who wins a fight on ice skates?
+Who would get away with the perfect heist?
+Who wins a fight in a museum after closing time?
+Who would make the better pet?
+Who wins a fight in a thunderstorm on a rooftop?
 
 [move]
 # Finishing moves the house writes when a player runs out of time, and bots pick from.
@@ -150,6 +200,16 @@ The Group Project
 Spicy Breath Blast
 Earthquake Stomp
 The Unskippable Ad
+The Tax Return
+Boomerang of Bad News
+The Lukewarm Shower
+Belly Laugh Bazooka
+The Surprise Party
+Fifteen Minute Warning
+The Wrong Bus
+Avalanche of Elbows
+The Endless Voicemail
+Crunchy Leaf Stomp
 
 [weakness]
 # Weaknesses the bots write in the Grudges round.
@@ -183,6 +243,14 @@ Gets lost easily
 Tells everyone its plan
 Always 10 minutes late
 Scared of the dark
+Can't stop apologising
+Believes everything it reads
+Needs a snack every five minutes
+Gets seasick on solid ground
+Stops to take a selfie
+Can't say no to a dare
+Falls asleep during speeches
+Laughs at its own jokes for too long
 
 [name]
 # Bot fighters are called "<first> <second>".

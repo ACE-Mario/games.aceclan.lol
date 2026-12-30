@@ -163,6 +163,8 @@ TESTS = [
          "Leader tools: dropped-out card, give seat, kick, move, spectator into a seat", needs="server", timeout=600),
     Test("watch-cheer", {"pr"}, node("server/playtest/watch_cheer_browsers.js"),
          "a Watch-link spectator can Cheer in Ink Brawl (moves open to watchers)", needs="server"),
+    Test("inkbrawl-browsers", {"pr"}, node("server/playtest/inkbrawl_browsers.js"),
+         "3 browsers + 2 bots play Ink Brawl: shapes, move pick, bracket, posters, Hall", needs="server", timeout=400),
     Test("deadair-browsers", {"pr"}, node("server/playtest/deadair_browsers.js"),
          "Dead Air: a player + bots play a whole show while a Watch-link listener answers along", needs="server"),
     Test("landlord-browsers", {"pr"}, node("server/playtest/landlord_browsers.js", "120"),
