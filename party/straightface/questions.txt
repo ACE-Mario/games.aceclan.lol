@@ -91,3 +91,70 @@ Games | Pac-Man's first name in Japan was ___. | Puck Man | puckman; puck-man | 
 Games | Rhydon was the very first Pokémon ever ___. | designed | drawn; created; made; designed by game freak | caught; traded; banned; given a nickname
 People | Before he was an actor, Harrison Ford worked as a ___. | carpenter | builder; woodworker | waiter; plumber; firefighter; taxi driver
 People | Van Gogh painted "The Starry Night" from his window at the ___. | asylum | mental asylum; hospital; mental hospital; psychiatric hospital; an asylum | lighthouse; prison; monastery; hotel
+
+# ---- Added Dec 29: 65 more facts, so a whole night of games doesn't come round to the same ones ----
+Animals | A group of crows is called a ___. | murder | | gang; panic; cloud; shadow
+Animals | A group of jellyfish is called a ___. | smack | bloom; swarm | jiggle; wobble; splat; slop
+Animals | A baby puffin is called a ___. | puffling | pufflings | puffkin; pufflet; chicklet; fluffin
+Animals | Cats can't taste anything ___. | sweet | sweetness; sugary; sugar; sweet things | salty; sour; bitter; spicy
+Animals | A rhino's horn is made of the same stuff as your ___. | fingernails | nails; fingernail; hair; nail; toenails | teeth; bones; ears; tears
+Animals | Under all that white fur, polar bears have ___ skin. | black | dark; black skin; dark skin | pink; blue; spotted; see-through
+Animals | Starfish have no brain and no ___. | blood | | skin; mouth; stomach; muscles
+Animals | Sharks have been around for longer than ___. | trees | tree | fish; worms; jellyfish; sponges
+Animals | An ostrich's eye is bigger than its ___. | brain | | beak; stomach; foot; egg
+Animals | Hippos make a sweat that looks ___. | red | pink; reddish; blood red; like blood | blue; green; purple; golden
+Animals | Tiny animals called tardigrades have survived being sent into ___. | space | outer space; orbit; the vacuum of space | a volcano; the Sun; lava; a black hole
+History | The Great Fire of London in 1666 is thought to have started in a ___. | bakery | baker's; bakers; bake house; bakehouse; baker | pub; church; stable; candle shop
+History | The Eiffel Tower was only meant to stand for ___ years. | 20 | twenty | 5; 50; 100; 10
+History | In World War II a bear called Wojtek served in the ___ army, carrying ammunition. | Polish | poland; polish army | British; Russian; Canadian; French
+History | In 1919 a giant wave of ___ flooded the streets of Boston. | molasses | treacle; syrup; sugar syrup | beer; milk; tar; whiskey
+History | The first ever speeding ticket, in England in 1896, was for going ___. | 8 mph | 8 miles an hour; 8mph; 13 km/h; 8 miles per hour; 13 kph | 30 mph; 15 mph; 50 mph; 25 mph
+History | Tug of war was an ___ sport from 1900 to 1920. | Olympic | olympics; olympic games | illegal; professional; school; prison
+History | The first person to go over Niagara Falls in a barrel was a 63-year-old ___. | schoolteacher | teacher; school teacher; woman; lady; grandma | fireman; circus clown; sailor; baker
+History | The first alarm clock, made in 1787, could only ring at ___. | 4 am | 4am; four in the morning; 4 o'clock; 4 a.m.; 4 in the morning | midnight; noon; 6 am; 5 am
+History | As a boy, Benjamin Franklin invented ___ for swimming. | flippers | swim fins; fins; hand fins; paddles; swimming fins; hand paddles | goggles; a snorkel; armbands; a swim cap
+Science | Octopus blood is ___. | blue | | green; clear; black; gold
+Science | There are more trees on Earth than there are ___ in the Milky Way. | stars | star | grains of sand; snowflakes; insects; raindrops
+Science | Sound travels about ___ times faster through water than through air. | four | 4 | ten; two; a hundred; twenty
+Science | Your stomach makes a fresh lining every ___ so it doesn't digest itself. | few days | 3 to 4 days; couple of days; three days; four days; 3 days; 4 days; days | few years; month; hour; few minutes
+Science | Lightning hits the Earth about ___ times every second. | 100 | hundred; a hundred; 44; 50; forty; 40 | 10; 1000; 5; 2
+Science | A diamond will ___ if it gets hot enough. | burn | catch fire; set alight; go up in flames; burst into flames | melt; turn to gold; turn to water; glow green
+Science | A fluffy white cloud can weigh about as much as 100 ___. | elephants | elephant | feathers; cats; buses; pianos
+Science | Water can boil and ___ at the same time. | freeze | turn to ice; be frozen | glow; sing; turn blue; float
+Food | Cashew nuts grow hanging off the bottom of a ___. | fruit | cashew apple; cashew fruit; apple | flower; vine; root; pod
+Food | A pineapple plant takes about ___ to grow one pineapple. | two years | 2 years; 18 months; 3 years; three years; a year and a half | two weeks; a month; ten years; six weeks
+Food | Ripe cranberries can ___. | bounce | | glow; squeak; sink; fizz
+Food | Stored in big piles, pistachios can ___ all by themselves. | catch fire | combust; burn; set on fire; burst into flames; ignite; set alight | sprout; rot; freeze; sing
+Food | Ketchup may come from a Chinese word for ___ sauce. | fish | fish sauce | tomato; soy; plum; chilli
+Food | The microwave oven was invented after an engineer noticed a ___ had melted in his pocket. | chocolate bar | chocolate; candy bar; peanut bar; peanut cluster bar; candy | crayon; candle; ice cream; butter
+Places | Alaska is the most northern, the most western and the most ___ state in the USA. | eastern | easterly; east; easternmost | southern; central; wettest; smallest
+Places | Russia stretches across ___ time zones. | 11 | eleven | 7; 9; 14; 5
+Places | Canada has more ___ than the rest of the world put together. | lakes | lake | volcanoes; deserts; islands; bridges
+Places | The shortest scheduled flight in the world, between two Scottish islands, takes about ___. | 90 seconds | 2 minutes; 1 minute; one minute; a minute and a half; 2 mins; 80 seconds; 53 seconds | 10 minutes; 15 minutes; 5 minutes; 20 minutes
+Places | In Japan there's an island called Okunoshima that's overrun by ___. | rabbits | rabbit; bunnies; bunny | goats; ducks; frogs; owls
+Places | Iceland has no ___. | mosquitoes | mosquitos; mosquito | sheep; puffins; volcanoes; horses
+Places | New Zealand has more ___ than people. | sheep | cows; cattle | kiwis; horses; penguins; dogs
+Places | Bhutan measures how well it's doing by Gross National ___. | Happiness | | Smiles; Sleep; Kindness; Luck
+Places | Australia has more than 10,000 ___. | beaches | beach | volcanoes; glaciers; castles; deserts
+Words | "Quarantine" comes from the Italian for ___ days. | forty | 40 | thirty; ten; twenty; seven
+Words | "Avocado" comes from an Aztec word for ___. | testicle | testicles; balls; testicle tree | butter; green egg; little tree; soft stone
+Words | "LEGO" comes from Danish words meaning "___". | play well | play good; play nice; play | build well; little bricks; click together; good fun
+Words | The "&" symbol is called an ___. | ampersand | | andmark; twirlet; knotsign; pretzel
+Words | "Checkmate" comes from Persian words meaning "the king is ___". | helpless | dead; defeated; stuck; at a loss; ambushed; finished; trapped | sleeping; naked; crying; hungry
+Tech | The very first text message, sent in 1992, said "___". | Merry Christmas | merry xmas; happy christmas | Happy New Year; Hello world; Can you hear me; Testing testing
+Tech | Google was first called ___. | BackRub | back rub | Googol; Searchy; Findit; Lookup
+Tech | The first computer mouse was made of ___. | wood | wooden | plastic; glass; rubber; tin
+Tech | The Firefox logo isn't really a fox, it's a ___. | red panda | panda; red pandas | cat; squirrel; raccoon; weasel
+Tech | The first thing ever sold with a barcode scan was a pack of ___. | chewing gum | gum; juicy fruit; wrigley's; wrigleys gum; wrigley's gum | biscuits; cigarettes; cornflakes; batteries
+Tech | Play-Doh was first sold as a cleaner for ___. | wallpaper | walls | carpets; windows; ovens; shoes
+Tech | Bubble wrap was first meant to be ___. | wallpaper | textured wallpaper; 3d wallpaper | a raincoat; a mattress; a pool toy; bandages
+Tech | Samsung started out in 1938 selling ___. | dried fish | fish; groceries; noodles; vegetables; fruit; food | radios; bicycles; rice cookers; clocks
+Tech | Nokia started out as a ___ mill. | paper | pulp; paper mill; wood pulp; pulp mill | steel; flour; cotton; wool
+Tech | Super Glue was discovered by accident while trying to make clear plastic ___ for guns. | sights | gun sights; gunsights; sight | bullets; handles; triggers; ear plugs
+Games | Before video games, Nintendo once ran a ___ company. | taxi | taxis; cab; taxi cab; love hotel; hotel; instant rice | bakery; shoe; fishing boat; bus
+Games | The PlayStation started life as a CD add-on for a ___ console. | Nintendo | snes; super nintendo; super nes; nintendo snes | Sega; Atari; Commodore; Philips
+Games | A Game Boy that was nearly destroyed in a ___ still works, and is on show in New York. | bombing | bomb; bomb blast; air raid; explosion; fire; war; bombing raid | flood; tornado; car crash; bear attack
+Games | The red ghost in Pac-Man is called ___. | Blinky | shadow | Sparky; Chompy; Rusty; Flicker
+People | Before he was famous, Brad Pitt dressed up as a giant ___ for a restaurant. | chicken | chicken mascot | hot dog; taco; burger; pizza slice
+People | Isaac Newton spent years in charge of the ___. | Royal Mint | mint; the mint; the royal mint | Tower of London; Bank of England; Royal Zoo; Navy
+People | Agatha Christie learned all about poisons working in a ___. | pharmacy | chemist; dispensary; hospital pharmacy; hospital; chemist's | funeral home; garden centre; zoo; bakery

@@ -40,6 +40,21 @@
   "context": "The leader just pressed Start. Excited host opening the show."
  },
  {
+  "id": "pick_1",
+  "text": "Your turn to choose. Pick a topic, any topic. Choose wisely.",
+  "context": "Said when a new round starts and one player picks the topic from three. Light, inviting, quick."
+ },
+ {
+  "id": "pick_2",
+  "text": "Three topics, one choice. Somebody's about to regret this.",
+  "context": "Said when a new round starts and one player picks the topic from three. Light, inviting, quick."
+ },
+ {
+  "id": "pick_3",
+  "text": "New fact coming up. Our picker gets to choose where we're going.",
+  "context": "Said when a new round starts and one player picks the topic from three. Light, inviting, quick."
+ },
+ {
   "id": "round_1",
   "text": "Next fact, coming up.",
   "context": "A new round is starting (not the first or the last). Quick, upbeat link line."
