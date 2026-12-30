@@ -278,9 +278,15 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `longshot/`: ACE Long Shot, most obscure right answer wins (`questions.txt`, `tools/check.py`). `longshot.py`
 - `spotlight/`: ACE Spotlight, specialist subject chair quiz (`subjects/*.txt`). `spotlight.py`
 - `civics/`: US Citizenship Test, solo practice of the 2025 naturalization civics test, no server (works offline): full test
-  of all 128 (pass 77), Interview (20, stops at 12 right / 9 wrong), 65/20, practise misses, study list. Typed answers
-  checked loosely (`civics.js` `check`) or four choices. Questions in `questions.js` (from USCIS M-1778); update the
-  "now" answers (President, VP, Speaker, Chief Justice) from uscis.gov/citizenship/testupdates when they change
+  of all 128 (pass 77), Interview (20, stops at 12 right / 9 wrong), 65/20, Smart practice (15 picked from your record),
+  topic practice, practise misses, study list; answer by typing, four choices or flashcards; Listen only (question
+  spoken, text shown after you answer). Start screen: interview pass chance (simulated from your record) + per-topic
+  bars, Your answers (state, senators, representative, governor saved in localStorage; those questions then get checked).
+  English reading + writing test practice (`english.js`: sentences built only from the USCIS vocabulary lists).
+  Typed answers checked loosely (`civics.js` `check`, `ALT` other wordings, `CONFLICT` words like "vice"). Questions in
+  `questions.js` (from USCIS M-1778); update the "now" answers (President, VP, Speaker, Chief Justice) from
+  uscis.gov/citizenship/testupdates when they change. `until` on a question = the date its "now" answer goes stale
+  (Speaker: 2027-01-03), after which the page asks players to check the new name
 - `aussie/`: Australian Citizenship Test, solo practice, no server (works offline; layout borrows `../civics/style.css`):
   timed test like the real one (20 questions incl. 5 Australian values, 45 min, pass = all 5 values right + 75%),
   every question, one booklet part, practise misses, study list. `questions.js` = 277 multiple-choice questions written
