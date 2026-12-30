@@ -18,10 +18,10 @@ const only = process.argv.slice(2);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
 
-async function open(browser, [w, h], game, { query = "", seed = {}, riot = true, noData = false, noSound = false } = {}) {
+async function open(browser, [w, h], game, { query = "", seed = {}, riot = true, noData = false, noSound = false, day = DAY } = {}) {
   const phone = w < 600;
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: phone, isMobile: phone, deviceScaleFactor: 1 });
-  await mocks.route(ctx, { day: DAY, riot, noSound });
+  await mocks.route(ctx, { day, riot, noSound });
   if (noData) await ctx.route(/ddragon|valorant-api/, r => r.abort());
   await ctx.addInitScript(s => {
     if (sessionStorage.getItem("seeded")) return;
@@ -93,6 +93,52 @@ const GAMES = {
       await typeKey(ch);
     }
     await sleep(500); await p.shot("05-solved"); await p.full("05-solved");
+    await p.ctx.close();
+
+    // A day from the puzzle bank (puzzles.json): a real, fully crossed grid. Checks the Dec 30 additions:
+    // finishing a word hops to the next open clue, Tab, the crossing clue, Pause, and the "full but wrong" note.
+    p = await open(b, size, "crossword", { day: 50 });
+    await p.waitForSelector("#grid input");
+    const bank = await p.evaluate(() => window.miniAnswer);
+    const whites = bank.cells.flat().filter(Boolean).length;
+    if (bank.entries.length < 8 || whites < 15) errors.push(`crossword ${size[0]}: bank puzzle #50 looks wrong (${bank.entries.length} words, ${whites} squares)`);
+    await p.shot("11-bank-start");
+    const first = bank.entries[0];
+    await p.click(`.sq[data-r="${first.row}"][data-c="${first.col}"] input`);
+    for (const ch of first.word) await typeKey(ch);
+    const at = await p.evaluate(() => document.querySelector(".clue-now b")?.textContent);
+    if (at === `${first.num} Across`) errors.push(`crossword ${size[0]}: finishing 1 Across didn't move on to the next clue`);
+    if (!(await p.$(".clues li.cross"))) errors.push(`crossword ${size[0]}: no crossing clue marked in the list`);
+    await p.shot("12-next-clue");
+    if (size[0] >= 600) {
+      const before = await p.evaluate(() => document.querySelector(".clue-now b")?.textContent);
+      await p.keyboard.press("Tab");
+      const after = await p.evaluate(() => document.querySelector(".clue-now b")?.textContent);
+      if (before === after) errors.push(`crossword ${size[0]}: Tab didn't change the clue`);
+    }
+    await p.click("#pauseBtn"); await p.shot("13-paused");
+    if (!(await p.$(".play.paused"))) errors.push(`crossword ${size[0]}: Pause didn't pause`);
+    const t1 = await p.textContent("#time"); await sleep(2200);
+    if (await p.textContent("#time") !== t1) errors.push(`crossword ${size[0]}: the clock kept going while paused`);
+    await p.click("#cover");
+    if (await p.$(".play.paused")) errors.push(`crossword ${size[0]}: tapping the cover didn't resume`);
+    // Fill every square, with one wrong letter, then fix it.
+    const cellsList = [];
+    for (const [r, row] of bank.cells.entries()) for (const [c, ch] of row.entries()) if (ch) cellsList.push([r, c, ch]);
+    const [wr, wc, wch] = cellsList[cellsList.length - 1];
+    for (const [r, c, ch] of cellsList) {
+      await p.click(`.sq[data-r="${r}"][data-c="${c}"] input`);
+      await typeKey(r === wr && c === wc ? (wch === "Z" ? "Y" : "Z") : ch);
+    }
+    await sleep(300);
+    const note = await p.textContent("#note").catch(() => "");
+    if (!/isn't right/.test(note || "")) errors.push(`crossword ${size[0]}: full-but-wrong grid gave no note`);
+    await p.shot("14-full-wrong");
+    await p.click(`.sq[data-r="${wr}"][data-c="${wc}"] input`);
+    await typeKey(wch);
+    await sleep(600);
+    if (!(await p.$(".end"))) errors.push(`crossword ${size[0]}: fixing the last letter didn't solve the bank puzzle`);
+    await p.shot("15-bank-solved"); await p.full("15-bank-solved");
     await p.ctx.close();
   },
 

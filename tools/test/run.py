@@ -81,6 +81,7 @@ TESTS = [
     Test("games-wiring", {"quick"}, py("tools/test/games_check.py"),
          "shared/paths.js, game folders, hidden.json, home page cards and OVERVIEW.md all list the same games"),
     Test("squads-puzzles", {"quick"}, node("daily/squads/check.js"), "Squads hand-made puzzles: 4x4, no repeats"),
+    Test("mini-puzzles", {"quick"}, node("daily/crossword/tools/check.js"), "ACE Mini puzzles: real crosswords, every square crossed, clued"),
     Test("spin-puzzles", {"quick"}, py("gameshows/spin/tools/check.py"), "Spin & Solve phrases fit the board"),
     Test("longshot-questions", {"quick"}, py("gameshows/longshot/tools/check.py"), "Long Shot answers parse, no near-duplicates"),
     Test("case-files", {"quick"}, py("party/case/tools/check_cases.py"), "Case Files: answers are choices, steps point at real cards"),

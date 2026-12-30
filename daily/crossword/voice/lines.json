@@ -21,7 +21,7 @@
  },
  {
   "id": "howto-1",
-  "text": "Here's how the ACE Mini works. It's a little five by five crossword, and every answer is something from League or VALORANT.",
+  "text": "Here's how the ACE Mini works. It's a little five by five crossword. Most answers come from League or VALORANT, and every letter is part of an across word and a down word, so the crossings help you out.",
   "context": "The how-to-play explainer, played in order. Clear and calm."
  },
  {
@@ -36,7 +36,7 @@
  },
  {
   "id": "howto-4",
-  "text": "On a keyboard, the arrow keys move you around, Backspace goes back a square, and Space or Enter flips direction.",
+  "text": "On a keyboard, the arrow keys move you around, Tab jumps to the next clue you haven't finished, Backspace goes back a square, and Space or Enter flips direction.",
   "context": "The how-to-play explainer, played in order. Clear and calm."
  },
  {
@@ -83,6 +83,21 @@
   "id": "check-wrong-2",
   "text": "Hmm, some of those need fixing.",
   "context": "You pressed Check and some letters were wrong. Gentle."
+ },
+ {
+  "id": "full-wrong-1",
+  "text": "Ooh, the grid's full, but something's not quite right. Have another look.",
+  "context": "Every square is filled in but at least one letter is wrong. Encouraging, not mean. Says nothing about where."
+ },
+ {
+  "id": "full-wrong-2",
+  "text": "So close! One of those isn't right yet.",
+  "context": "Every square is filled in but at least one letter is wrong. Encouraging, not mean. Says nothing about where."
+ },
+ {
+  "id": "full-wrong-3",
+  "text": "Full grid, not quite solved. You've got this.",
+  "context": "Every square is filled in but at least one letter is wrong. Encouraging, not mean. Says nothing about where."
  },
  {
   "id": "reveal-1",

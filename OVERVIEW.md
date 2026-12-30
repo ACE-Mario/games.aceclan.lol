@@ -84,7 +84,13 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 
 **daily/** (scores go to the RIOT API)
 - `acedle/`: ACEdle daily puzzle run; also its own Discord Activity (`activity.js`, `vendor/`). Server: `acedle.py` (call rooms)
-- `crossword/`: ACE Mini, daily 5x5 League/VALORANT crossword (`build.js` makes grids from `words.txt`)
+- `crossword/`: ACE Mini, daily 5x5 League/VALORANT crossword. From puzzle #47 each day is a real, fully crossed
+  mini (every square in an Across and a Down word) read from `puzzles.json` (one line per puzzle, rows + clues);
+  `tools/make.js --add N` makes more (seeded by puzzle number, theme words from `words.txt` first, everyday glue
+  words + clues from `fill.txt`; never rebuild, only `--add`), `tools/fill.js` = the grid filler + layouts,
+  `tools/check.js` = bank check (quick test set). Days before the bank (or past its end) still use the old
+  freeform `build.js` builder from `words.txt`. Page: pause (covers grid; tab switch pauses), Tab / auto-hop to the
+  next unfinished clue, crossing clue marked, "grid full but not right" note (host line `full-wrong`)
 - `mappin/`: ACE Map Pin, find callouts/landmarks on minimaps
 - `squads/`: ACE Squads, sort 16 tiles into 4 hidden groups (`puzzles.txt` hand-made puzzles by number, from #41; `check.js` checks it; other days built from game data). New daily content (Squads, Mini words `@from 41`, ACEdle `EMOJI_FROM`, Map Pin `riftPlaces()`) starts at a future puzzle number so old puzzles never change
 - `voices/`: Sound Check, guess the champion from a voice line (endless, no board)
