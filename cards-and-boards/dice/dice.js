@@ -1,6 +1,9 @@
 // ACE Dice, online. The server (server/games/dice.py) rolls the dice, checks the rules and keeps the
 // scorecards. This page throws the 3D dice across the tray, lets you tap dice to hold them, and draws the
 // shared scorecard with what your dice would score in every empty box.
+// Dec 29: the Coach (server/games/dice_solver.py works out perfect play; only you see your advice: the dice it would
+// hold glow, the best box gets a star and every other box shows what it costs), and the end-of-game review (accuracy,
+// points left on the table, biggest slip and luck for every player).
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
@@ -20,7 +23,7 @@
   let apiRef = null, latest = null;
   let slots = [], spin = [0, 0, 0, 0, 0], shownDice = [1, 2, 3, 4, 5];
   let held = [false, false, false, false, false], heldKey = "";
-  let lastRollN = null, lastScoreN = null, settling = 0, settleTimer = 0, popCell = null;
+  let lastRollN = null, lastScoreN = null, settling = 0, settleTimer = 0, popCell = null, coachAsked = "";
 
   // ---- The dice -------------------------------------------------------------------------------
   function buildDice() {
@@ -124,11 +127,22 @@
   }
   function paintHeld(s) {
     const active = !!(s.dice && s.dice.length);
+    const tip = coachTip(s);
     slots.forEach((sl, i) => {
       sl.classList.toggle("held", active && held[i]);
+      // Coach: glow on the dice perfect play would hold (only while it says "hold", and only once they've landed)
+      sl.classList.toggle("coach-keep", !!(tip && tip.held && tip.held[i]));
       sl.disabled = !canHold(s);
     });
   }
+  // The Coach's advice for this exact moment, or null (not my turn, switch off, dice still rolling).
+  // The server works it out for the holds it last heard about; if I've tapped since, it catches up on the next update.
+  function coachTip(s) {
+    const c = s && s.coach;
+    if (!c || !apiRef || !apiRef.inGame || s.turn !== s.mySeat || settling || !(s.dice && s.dice.length)) return null;
+    return c;
+  }
+  const fmt = v => (Math.abs(v) < 10 ? v.toFixed(1) : Math.round(v)).toString();
 
   // ---- Odds: what one more roll (keeping the held dice) would bring in each box -----------------
   const UPPER_KEYS = ["ones", "twos", "threes", "fours", "fives", "sixes"];
@@ -201,9 +215,96 @@
       const m = r.me;
       p.textContent = `You: best ${m.best} · average ${m.avg} · ${m.games} game${m.games === 1 ? "" : "s"}`
         + (m.wins ? ` · ${m.wins} win${m.wins === 1 ? "" : "s"}` : "") + (m.aces ? ` · ${m.aces} ACE${m.aces === 1 ? "" : "s"}` : "")
-        + (m.bonus ? ` · bonus ${m.bonus}×` : "");
+        + (m.bonus ? ` · bonus ${m.bonus}×` : "") + (m.lost != null ? ` · leaves ${m.lost} on the table a game` : "");
       box.appendChild(p);
     }
+  }
+
+  // ---- The Coach line under the tray --------------------------------------------------------------
+  function drawCoach(s, api) {
+    const box = $("coach");
+    const on = !!s.coachOn && api.inGame && s.mySeat != null;
+    box.hidden = !on;
+    if (!on) return;
+    box.replaceChildren();
+    const lab = document.createElement("b");
+    lab.textContent = "Coach";
+    box.appendChild(lab);
+    const c = s.coach;
+    const tip = coachTip(s);
+    const say = document.createElement("span");
+    if (tip && tip.say) {
+      // "hold 6 6 6" or "score 18 in Sixes", then the next best alternative and what it costs
+      say.textContent = tip.say.charAt(0).toUpperCase() + tip.say.slice(1);
+      const alt = (tip.holds || []).find(h => !(tip.best.kind === "hold" && h.keep.join() === tip.best.keep.join()));
+      if (alt && alt.loss < 6) {
+        const small = document.createElement("small");
+        small.textContent = ` · next best: ${alt.keep.length ? "hold " + alt.keep.join(" ") : "roll all five"} (−${fmt(alt.loss)})`;
+        say.appendChild(small);
+      }
+    } else if (s.turn === s.mySeat && !settling) {
+      say.textContent = "Roll first. I'll tell you what perfect play would do.";
+    } else {
+      say.textContent = settling ? "…" : "I'll help on your turn.";
+    }
+    box.appendChild(say);
+    if (c && c.expect) {
+      const ex = document.createElement("em");
+      ex.textContent = `on track for ~${c.expect}`;
+      ex.title = "Your score now plus what perfect play averages from here";
+      box.appendChild(ex);
+    }
+    const last = s.coachLast;
+    if (last && last.n) {
+      const l = document.createElement("i");
+      l.className = last.loss < .05 ? "ok" : last.loss >= 5 ? "bad" : "";
+      l.textContent = last.loss < .05 ? "last pick: perfect" : `last pick: −${fmt(last.loss)}`;
+      box.appendChild(l);
+    }
+  }
+
+  // ---- The review after a game: everyone's play against perfect play ----------------------------------
+  function drawReview(s, api) {
+    const box = $("review");
+    const rows = (s.over && s.review) || [];
+    box.hidden = !rows.length;
+    if (!rows.length) return;
+    box.replaceChildren();
+    const h = document.createElement("h3");
+    h.textContent = "How everyone played";
+    const sub = document.createElement("p");
+    sub.className = "ad-review-sub";
+    sub.textContent = "Every hold and box checked against perfect play (which averages 255 a game).";
+    box.append(h, sub);
+    const tbl = document.createElement("table");
+    tbl.innerHTML = "<thead><tr><th></th><th>Score</th><th title='Picks that matched perfect play'>Spot on</th><th title='Average points given away by your picks'>Left on table</th><th title='Your score against what your picks would average. Plus = the dice were kind'>Luck</th></tr></thead>";
+    const tb = document.createElement("tbody");
+    const best = Math.min(...rows.filter(r => r.n).map(r => r.loss));
+    rows.forEach(r => {
+      const tr = document.createElement("tr");
+      if (r.seat === s.mySeat) tr.className = "me";
+      const name = document.createElement("th");
+      name.appendChild(AceFX.avatar(api.seatName(r.seat), r.seat, "sm"));
+      name.append(api.seatName(r.seat));
+      const t = (s.totals || [])[r.seat] || { total: 0 };
+      const cell = (txt, cls, title) => { const c = document.createElement("td"); c.textContent = txt; if (cls) c.className = cls; if (title) c.title = title; return c; };
+      tr.append(name, cell(t.total, "sc"),
+        cell(r.acc == null ? "–" : r.acc + "%", r.acc === 100 ? "ok" : ""),
+        cell(r.n ? fmt(r.loss) : "–", r.n && r.loss === best ? "ok" : ""),
+        cell(r.luck == null ? "–" : (r.luck > 0 ? "+" : "") + r.luck, r.luck > 15 ? "lucky" : r.luck < -15 ? "unlucky" : ""));
+      tb.appendChild(tr);
+      if (r.worst) {
+        const w = document.createElement("tr");
+        w.className = "slip" + (r.seat === s.mySeat ? " me" : "");
+        const td2 = document.createElement("td");
+        td2.colSpan = 5;
+        td2.textContent = `Biggest slip, round ${r.worst.round}: ${r.worst.what}. Best was ${r.worst.better} (−${fmt(r.worst.loss)}).`;
+        w.appendChild(td2);
+        tb.appendChild(w);
+      }
+    });
+    tbl.appendChild(tb);
+    box.appendChild(tbl);
   }
 
   // ---- The scorecard ----------------------------------------------------------------------------
@@ -279,6 +380,19 @@
               b.title = `Score ${pts} in ${c.name}`;
               b.addEventListener("click", () => { b.disabled = true; api.send("score", { cat: c.key }); });
               cell.appendChild(b);
+              const tip = coachTip(s);
+              if (tip && tip.boxes && c.key in tip.boxes) {       // Coach: star on the best box, cost on the rest
+                const cost = tip.boxes[c.key];
+                const isBest = tip.best && tip.best.kind === "score" && tip.best.cat === c.key;
+                if (isBest) b.classList.add("coach-best");
+                b.title += isBest ? " (Coach: best pick)" : cost < .05 ? " (Coach: as good as the best)" : ` (Coach: costs ${fmt(cost)} points on average)`;
+                if (!od) {
+                  const sm = document.createElement("small");
+                  sm.className = "ad-odds ad-cost" + (isBest ? " best" : cost < .05 ? " hi" : cost >= 8 ? " lo" : "");
+                  sm.textContent = isBest ? "★ best" : cost < .05 ? "same" : "−" + fmt(cost);
+                  cell.appendChild(sm);
+                }
+              }
               if (od && od[c.key] && !s.joker) {
                 const o = od[c.key], sm = document.createElement("small");
                 const chancey = ["three", "four", "house", "small", "large", "ace"].includes(c.key);
@@ -355,6 +469,13 @@
       AceTableVoice.cue("over", s.over ? "over" : "on", s.over ? ((s.winners || []).includes(s.mySeat) ? "you-win" : "game-over") : null);
     }
 
+    if (s.over || !s.started) coachAsked = "";
+    // The Coach switch lives on the server (it only sends advice to you); turn it back on if you had it on last game.
+    if (api.inGame && s.mySeat != null && !s.coachOn && localStorage.getItem("ace-dice-coach") === "1" && coachAsked !== s.turnN + ":" + s.seats.length) {
+      coachAsked = s.turnN + ":" + s.seats.length;
+      if (s.turnN === 0) api.send("coach", { on: true });
+    }
+
     // Holds: take the server's copy unless it's my turn and I've been tapping (mine are newer).
     const hk = [s.turnN, s.rollN].join(":");
     if (!myTurn || hk !== heldKey) held = (s.held || [false, false, false, false, false]).slice();
@@ -387,6 +508,11 @@
     lastScoreN = s.last ? s.last.n : 0;
     drawCard(s, api);
     drawRecords(s, api);
+    drawCoach(s, api);
+    drawReview(s, api);
+    $("coachBtn").hidden = !api.inGame || s.mySeat == null;
+    $("coachBtn").classList.toggle("on", !!s.coachOn);
+    $("coachBtn").setAttribute("aria-pressed", !!s.coachOn);
     $("oddsBtn").hidden = !api.inGame || s.mySeat == null;
     $("oddsBtn").classList.toggle("on", oddsOn);
     $("oddsBtn").setAttribute("aria-pressed", oddsOn);
@@ -433,6 +559,12 @@
     localStorage.setItem("ace-dice-odds", oddsOn ? "1" : "0");
     if (latest && apiRef) render(latest, apiRef, true);
   });
+  $("coachBtn").addEventListener("click", () => {
+    if (!apiRef || !latest) return;
+    const on = !latest.coachOn;
+    localStorage.setItem("ace-dice-coach", on ? "1" : "0");     // remembered for your next game
+    apiRef.send("coach", { on });
+  });
   $("rollBtn").addEventListener("click", () => {
     if (!apiRef || !latest || settling) return;
     apiRef.send("roll", { held });
@@ -452,6 +584,8 @@
     players: "1 to 8 players. The leader can add bots.",
     canSkip: true,
     options: [
+      { key: "bots", label: "Bots", choices: [["good", "Bots play well"], ["perfect", "Bots play perfectly"], ["easy", "Bots play casually"]] },
+      { key: "dice", label: "Dice", choices: [["own", "Everyone rolls their own dice"], ["same", "Same dice: hold the same, roll the same"]] },
       { key: "away", label: "Someone away", choices: [["120", "The house plays their go after 2 min"], ["60", "After 1 minute"], ["300", "After 5 minutes"], ["off", "Always wait for everyone"]] },
     ],
     myTurn: s => s.turn === s.mySeat,
@@ -465,6 +599,9 @@
       <li><b>Extra ACEs:</b> roll five of a kind again after scoring 50 in the ACE box and you get <b>+100</b>. It also works as a joker: it must go in the matching top box if that's empty, otherwise any bottom box scores in full (even the straights), otherwise a 0 in a top box.</li>
       <li>Everyone fills all 13 boxes, one per turn. Highest total wins. Keys on a PC: <b>1</b> to <b>5</b> hold dice, <b>Space</b> rolls.</li>
       <li><b>Odds</b> (your own switch, nobody else sees it): your scorecard shows the chance of making each bottom box on your next roll with the dice you're holding, and the average you'd get in the others. Change your holds and the numbers change.</li>
+      <li><b>Coach</b> (also just yours): on your turn it shows the perfect play for your dice. The dice it would hold glow, the best box gets a ★ and every other box shows how many points it costs on average. It plays for the highest average score, the same maths as the perfect bots.</li>
+      <li>After every game, <b>How everyone played</b> checks each hold and box against perfect play: how often you were spot on, how many points your picks gave away, your biggest slip, and luck (your score against what your picks would average).</li>
+      <li><b>Same dice</b> (leader's option): everyone's rolls come from the same shared dice each round, so if you hold what someone else held, you roll what they rolled. Luck mostly cancels out and the better decisions win.</li>
       <li>Every finished game goes on the <b>hall of fame</b> (best scores ever, and your own best and average). Bots don't count.</li>
     </ol>`,
     render: (s, api) => render(s, api, false),

@@ -14,6 +14,15 @@ Whenever you roll five of a kind and the ACE box is already filled (with 50 or 0
 applies: you must score it in the matching upper box if that's empty; if not, any empty lower box
 scores in full (Full house 25, straights 30 and 40 even though they aren't really straights); if those
 are full too, you put a zero in an empty upper box.
+
+Dec 29 additions (perfect play lives in dice_solver.py, built from tools/dice_solver/solve.c):
+  * Coach: a per-player switch. On your turn the server works out the perfect hold or box for your dice and only
+    you see it (the dice it would hold glow, the best box is marked, every other choice shows what it costs).
+  * Review at the end: every hold and every box anyone picked is compared with perfect play, so the end screen
+    shows each player's accuracy, the points they left on the table, their biggest slip and how lucky the dice were.
+  * Bots option: casual, good (the old heuristic) or perfect.
+  * Dice option "Same dice": everyone's dice come from one shared stream per round, so two players who hold the same
+    dice get the same rolls. Takes most of the luck out: a duel of decisions.
 """
 import itertools
 import json
@@ -144,6 +153,9 @@ def record_game(rows):
         for r in rows:
             me = data["players"].setdefault(r["pid"], {"games": 0, "best": 0, "wins": 0, "aces": 0, "bonus": 0, "sum": 0})
             first = me["games"] == 0
+            if "lost" in r:                       # points left on the table (Dec 29 review), for the average
+                me["lost"] = me.get("lost", 0) + r["lost"]
+                me["rated"] = me.get("rated", 0) + 1
             me.update(name=r["name"], games=me["games"] + 1, wins=me["wins"] + bool(r["won"]),
                       aces=me["aces"] + r["aces"], bonus=me["bonus"] + bool(r["bonus"]), sum=me["sum"] + r["score"])
             if r["score"] > me["best"]:
@@ -167,6 +179,8 @@ def records_view(pid=None):
     if me:
         out["me"] = {k: me.get(k, 0) for k in ("games", "best", "wins", "aces", "bonus")}
         out["me"]["avg"] = round(me["sum"] / me["games"]) if me.get("games") else 0
+        if me.get("rated"):
+            out["me"]["lost"] = round(me["lost"] / me["rated"], 1)
     return out
 
 
@@ -241,7 +255,11 @@ class Dice(SeatedGame):
     bots = True
     stand_in = True       # the house plays an away player's turn ("away" option, base.py)
     lobby_text = "Take a seat (1 to 8 players), then the leader starts the game."
-    options = {}
+    options = {
+        "bots": [("good", "Bots play well"), ("perfect", "Bots play perfectly"), ("easy", "Bots play casually")],
+        "dice": [("own", "Everyone rolls their own dice"),
+                 ("same", "Same dice: hold the same, roll the same (a duel of decisions)")],
+    }
 
     # ---- Setup ----------------------------------------------------------------------------------
     def begin(self, room, s):
@@ -250,9 +268,50 @@ class Dice(SeatedGame):
             "cards": [{k: None for k in CATS} for _ in range(n)], "aces": [0] * n,
             "turn": 0, "phase": "roll", "dice": [], "held": [False] * 5, "rollsLeft": 3,
             "rollN": 0, "rolled": [], "last": None, "lastN": 0, "turnN": 0,
+            # Coach switches (per seat) and the review tally against perfect play (see _judge / _end)
+            "coach": [False] * n, "rev": [self._new_rev() for _ in range(n)],
+            # Same dice: 13 rounds x 15 values; a turn's rolls take values in order (drawn = how many used so far)
+            "deck": [[random.randint(1, 6) for _ in range(15)] for _ in range(13)], "drawn": 0,
         })
         self._log(s, f"Let's roll! {self.seat_name(room, s, 0)} goes first.", "go")
         return None
+
+    @staticmethod
+    def _new_rev():
+        """One seat's review tally. loss = points given away vs perfect play by their own decisions; house = the same
+        for turns the house played for them (not their fault, but it still counts towards the luck sum)."""
+        return {"loss": 0.0, "house": 0.0, "n": 0, "clean": 0, "worst": None, "last": None}
+
+    def _judge(self, room, s, seat, picked, best, what):
+        """Note one decision for the review. picked/best: values in expected final points; what: the slip's text."""
+        rev = s.get("rev")
+        if not rev or seat >= len(rev):
+            return
+        r = rev[seat]
+        loss = max(0.0, best - picked)
+        if s.get("_auto"):                       # the house played this one (Skip / away): not theirs
+            r["house"] += loss
+            return
+        r["loss"] += loss
+        r["n"] += 1
+        if loss < 0.05:
+            r["clean"] += 1
+        rnd = sum(v is not None for v in s["cards"][seat].values()) + 1
+        r["last"] = {"loss": round(loss, 1), "round": rnd, "n": r["n"]}
+        if loss >= 0.05 and (r["worst"] is None or loss > r["worst"]["loss"]):
+            r["worst"] = {"loss": round(loss, 1), "round": rnd, "what": what[0], "better": what[1]}
+
+    @staticmethod
+    def _say_best(best, card, dice):
+        """Plain words for the coach's pick: "hold 6 6 6", "roll all five again" or "score 18 in Sixes"."""
+        if best["kind"] == "hold":
+            k = best["keep"]
+            return "hold " + " ".join(map(str, k)) if k else "roll all five again"
+        return f"score {choices(card, dice)[best['cat']]} in {NAMES[best['cat']]}"
+
+    def _solver(self):
+        from . import dice_solver           # imported here: dice_solver imports this file for the rules
+        return dice_solver
 
     # ---- Moves ----------------------------------------------------------------------------------
     def _roll(self, room, s, seat, held=None):
@@ -264,10 +323,28 @@ class Dice(SeatedGame):
             s["held"] = [False] * 5
         if s["dice"] and all(s["held"]):
             return "You're holding every die. Let one go, or pick a box to score."
+        if s["dice"]:                            # a hold decision: compare it with perfect play
+            try:
+                S = self._solver()
+                card = s["cards"][seat]
+                keep = [d for d, h in zip(s["dice"], s["held"]) if h]
+                adv = S.advise(card, s["dice"], s["rollsLeft"])
+                mine = S.hold_value(card, s["dice"], s["rollsLeft"], keep)
+                said = "held " + " ".join(map(str, sorted(keep))) if keep else "rolled all five again"
+                self._judge(room, s, seat, mine, adv["bestValue"],
+                            (said, self._say_best(adv["best"], card, s["dice"])))
+            except (OSError, ValueError, KeyError):
+                pass                             # no table on this machine: the game still plays, just no review
         dice = s["dice"] or [1] * 5
         rolled = [i for i in range(5) if not s["dice"] or not s["held"][i]]
+        same = s["options"].get("dice") == "same" and "deck" in s
+        rnd = min(12, sum(v is not None for v in s["cards"][seat].values()))
         for i in rolled:
-            dice[i] = random.randint(1, 6)
+            if same and s["drawn"] < 15:         # Same dice: next values from this round's shared stream
+                dice[i] = s["deck"][rnd][s["drawn"]]
+                s["drawn"] += 1
+            else:
+                dice[i] = random.randint(1, 6)
         s["dice"] = dice
         s["rolled"] = rolled
         s["rollsLeft"] -= 1
@@ -291,6 +368,13 @@ class Dice(SeatedGame):
             up = UPPER[s["dice"][0] - 1]
             return (f"Five of a kind with the ACE box filled: it has to go in {NAMES[up]}."
                     if list(opts) == [up] else "Those dice can't go there.")
+        try:                                     # how good was this box? (for the review)
+            S = self._solver()
+            adv = S.advise(card, s["dice"], s["rollsLeft"])
+            self._judge(room, s, seat, adv["boxes"][cat], adv["bestValue"],
+                        (f"scored {opts[cat]} in {NAMES[cat]}", self._say_best(adv["best"], card, s["dice"])))
+        except (OSError, ValueError, KeyError):
+            pass
         name = self.seat_name(room, s, seat)
         bonus = len(set(s["dice"])) == 1 and card.get("ace") == 50
         if bonus:
@@ -328,6 +412,7 @@ class Dice(SeatedGame):
         s["rolled"] = []
         s["rollsLeft"] = 3
         s["turnN"] += 1
+        s["drawn"] = 0
 
     def _end(self, room, s):
         s["phase"] = "done"
@@ -343,6 +428,25 @@ class Dice(SeatedGame):
             rows.append({"pid": pid, "name": self.seat_name(room, s, i), "score": t["total"],
                          "aces": int(s["cards"][i].get("ace") == 50) + s["aces"][i], "bonus": bool(t["bonus"]),
                          "won": i in win and len(s["seats"]) > 1, "players": len(s["seats"])})
+        # The review: accuracy, points left on the table, biggest slip and luck, for every seat
+        try:
+            par = self._solver().future(0, 0, 0)     # 254.59: what perfect play averages over a whole game
+        except (OSError, ValueError):
+            par = None
+        review = []
+        for i, r in enumerate(s.get("rev") or []):
+            total = totals(s["cards"][i], s["aces"][i])["total"]
+            review.append({
+                "seat": i, "loss": round(r["loss"], 1), "n": r["n"],
+                "acc": round(100 * r["clean"] / r["n"]) if r["n"] else None, "worst": r["worst"],
+                # luck: the score minus what these decisions would average (perfect average minus what was given away)
+                "luck": round(total - par + r["loss"] + r["house"]) if par is not None and r["n"] else None,
+            })
+        s["review"] = review if par is not None else []
+        for row in rows:
+            rv = next((x for x in s["review"] if s["seats"][x["seat"]] == row["pid"]), None)
+            if rv and rv["n"]:
+                row["lost"] = rv["loss"]
         news = record_game(rows) if rows else {}
         s["news"] = news
         for pid, what in news.items():
@@ -366,6 +470,10 @@ class Dice(SeatedGame):
         self.finish(s, win[0], text)
 
     def play(self, room, s, seat, action, data):
+        if action == "coach":                    # your own Coach switch, any time (only you see its advice)
+            if "coach" in s and seat is not None and seat < len(s["coach"]):
+                s["coach"][seat] = bool(data.get("on"))
+            return None
         if seat != s["turn"]:
             return f"It's {self.seat_name(room, s, s['turn'])}'s turn."
         if action == "roll":
@@ -385,11 +493,19 @@ class Dice(SeatedGame):
         return "Unknown action."
 
     # ---- Bots and skips ---------------------------------------------------------------------------
-    def _auto(self, room, s, seat):
-        """One sensible move for a bot (or for the leader's Skip, which plays the turn out)."""
+    def _auto(self, room, s, seat, level="good"):
+        """One move for a bot (or an away player). level: "perfect" asks dice_solver, "easy" plays like someone
+        who only chases what's in front of them, "good" is the expected-value heuristic below."""
         card = s["cards"][seat]
         if not s["dice"]:
             return self._roll(room, s, seat)
+        if level == "perfect":
+            try:
+                return self._auto_perfect(room, s, seat)
+            except (OSError, ValueError, KeyError):
+                pass                             # no table: fall back to the heuristic
+        if level == "easy":
+            return self._auto_easy(room, s, seat)
         cat, score = best_box(card, s["dice"])
         if s["rollsLeft"] <= 0:
             return self._score(room, s, seat, cat)
@@ -410,13 +526,52 @@ class Dice(SeatedGame):
             return None
         return self._roll(room, s, seat, held)
 
+    def _show_then_roll(self, room, s, seat, held):
+        """Bots show their holds first (one move) and roll on the next, so people can see what they kept."""
+        if held != s["held"]:
+            s["held"] = held
+            s["botHoldN"] = s.get("botHoldN", 0) + 1
+            return None
+        return self._roll(room, s, seat, held)
+
+    def _auto_perfect(self, room, s, seat):
+        S = self._solver()
+        adv = S.advise(s["cards"][seat], s["dice"], s["rollsLeft"])
+        if adv["best"]["kind"] == "score":
+            return self._score(room, s, seat, adv["best"]["cat"])
+        return self._show_then_roll(room, s, seat, S.keep_to_held(s["dice"], adv["best"]["keep"], s["held"]))
+
+    def _auto_easy(self, room, s, seat):
+        """Casual: keep the most common face (or a run if there's a straight brewing), take the biggest score."""
+        card, dice = s["cards"][seat], s["dice"]
+        opts = choices(card, dice)
+        big = max(opts.items(), key=lambda kv: (kv[1], -CATS.index(kv[0])))
+        if s["rollsLeft"] <= 0 or big[1] >= 25 or random.random() < .08:
+            return self._score(room, s, seat, big[0] if big[1] or random.random() < .5 else min(opts, key=lambda c: PAR[c]))
+        face, n = Counter(dice).most_common(1)[0]
+        run = sorted(set(dice))
+        if n <= 2 and len(run) >= 4:
+            keep = run[:4] if run[3] - run[0] == 3 else run[-4:]
+        else:
+            keep = [face] * n
+        return self._show_then_roll(room, s, seat, self._solver().keep_to_held(dice, keep) if keep else [False] * 5)
+
     def bot_move(self, room, s, seat):
-        return self._auto(room, s, seat)
+        return self._auto(room, s, seat, str(s["options"].get("bots", "good")))
+
+    def stand_in_move(self, room, s, seat):
+        """An away player's turn, played by the house with the good heuristic; not counted in their review."""
+        s["_auto"] = True
+        try:
+            return self._auto(room, s, seat)
+        finally:
+            s.pop("_auto", None)
 
     def skip(self, room, s):
         seat = s["turn"]
         name = self.seat_name(room, s, seat)
         start = s["turnN"]
+        s["_auto"] = True                       # not their decisions: kept out of their review
         for _ in range(10):                     # play the turn out: roll, then score the best box
             if s["turnN"] != start or not self.in_game(s):
                 break
@@ -425,6 +580,7 @@ class Dice(SeatedGame):
             else:
                 cat, _ = best_box(s["cards"][seat], s["dice"])
                 self._score(room, s, seat, cat)
+        s.pop("_auto", None)
         self._log(s, f"{name}'s turn was played for them.")
         return None
 
@@ -453,5 +609,38 @@ class Dice(SeatedGame):
             "can": opts, "joker": joker, "last": s["last"],
             "round": min(13, min(sum(v is not None for v in c.values()) for c in s["cards"]) + 1),
             "winners": s.get("winners", []),
+            "review": s.get("review", []),
         })
+        out.update(self._coach_view(s, seat, turn))
+        return out
+
+    def _coach_view(self, s, seat, turn):
+        """The Coach, for this viewer only: their switch, how their last decision rated and, on their own turn with dice
+        on the table, the perfect pick plus what every other choice would cost (in expected final points)."""
+        if seat is None or not isinstance(seat, int) or seat >= len(s.get("coach") or []):
+            return {}
+        out = {"coachOn": s["coach"][seat]}
+        rev = s["rev"][seat] if seat < len(s.get("rev") or []) else None
+        if rev and rev.get("last"):
+            out["coachLast"] = rev["last"]
+        if not s["coach"][seat] or seat != turn or not self.in_game(s):
+            return out
+        card = s["cards"][seat]
+        try:
+            S = self._solver()
+            now = totals(card, s["aces"][seat])["total"]
+            if not s["dice"]:
+                out["coach"] = {"expect": round(now + S.start_value(card))}
+                return out
+            adv = S.advise(card, s["dice"], s["rollsLeft"])
+        except (OSError, ValueError, KeyError):
+            return out
+        bv = adv["bestValue"]
+        c = {"expect": round(now + bv), "best": adv["best"],
+             "say": self._say_best(adv["best"], card, s["dice"]),
+             "boxes": {k: round(bv - v, 1) for k, v in adv["boxes"].items()},
+             "holds": [{"keep": h["keep"], "loss": round(bv - h["value"], 1)} for h in adv["holds"][:4]]}
+        if adv["best"]["kind"] == "hold":
+            c["held"] = S.keep_to_held(s["dice"], adv["best"]["keep"], s["held"])
+        out["coach"] = c
         return out

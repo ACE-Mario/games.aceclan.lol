@@ -281,3 +281,46 @@ body.ad-page { --stage-bg: var(--tk-room-den); }
 }
 .ad-tray.idle .ad-die { opacity: .82; filter: saturate(.8) drop-shadow(0 8px 6px rgba(0,0,0,.45)); }
 .ad-pad { box-shadow: var(--tk-drop); }   /* keeps its own ruled-paper background */
+
+/* ==== Dec 29: the Coach and the end-of-game review ================================================
+   Coach: a gold ring pulses round the dice perfect play would hold, the best box gets a star, the others their cost.
+   Review: a small table under the tray after a game (accuracy, points left on the table, luck, biggest slip). */
+.ad-slot.coach-keep:not(.held) .ad-die { filter: drop-shadow(0 0 0 #ffd66b) drop-shadow(0 0 12px rgba(255,214,107,.85)); animation: coach-glow 1.4s ease-in-out infinite; }
+.ad-slot.coach-keep::after {             /* a little "keep" flag under the die */
+  content: "keep"; position: absolute; left: 50%; bottom: -16px; translate: -50% 0; pointer-events: none;
+  font: 700 .58rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; color: #ffe39a; opacity: .9;
+}
+.ad-slot.coach-keep.held::after { content: "✓"; color: #9be29b; }
+.ad-slot.coach-keep.throw .ad-die { animation: throw 1s cubic-bezier(.25,.7,.3,1) both; }
+@keyframes coach-glow { 50% { filter: drop-shadow(0 0 0 #ffd66b) drop-shadow(0 0 20px rgba(255,214,107,1)); } }
+@media (prefers-reduced-motion: reduce) { .ad-slot.coach-keep .ad-die { animation: none; } }
+.ad-pick.coach-best { outline: 2px solid #c79320; outline-offset: 1px; }
+.ad-odds.ad-cost { font-variant-numeric: tabular-nums; }
+.ad-odds.ad-cost.best { color: #a87508; font-weight: 700; }
+.btn.ad-coach-btn.on { color: #ffe39a; }
+
+.ad-coach {
+  margin: -4px 0 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 12px;
+  padding: 7px 14px; border-radius: 12px; font-size: .9rem; color: #f3e3c8;
+  background: rgba(0,0,0,.28); border: 1px solid rgba(217,169,74,.35);
+}
+.ad-coach[hidden] { display: none; }
+.ad-coach b { font: 700 .72rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; color: var(--brass); }
+.ad-coach span small { opacity: .65; }
+.ad-coach em { font-style: normal; opacity: .75; font-size: .82rem; }
+.ad-coach i { font-style: normal; font-size: .8rem; opacity: .8; }
+.ad-coach i.ok { color: #9be29b; } .ad-coach i.bad { color: #ff9b8f; }
+
+.ad-review { width: 100%; max-width: 560px; align-self: center; padding: 12px 16px; border-radius: 14px;
+  background: rgba(0,0,0,.32); border: 1px solid rgba(217,169,74,.35); }
+.ad-review[hidden] { display: none; }
+.ad-review h3 { margin: 0; font: 700 .95rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; color: var(--brass); text-align: center; }
+.ad-review-sub { margin: 4px 0 8px; text-align: center; font-size: .76rem; opacity: .65; }
+.ad-review table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
+.ad-review thead th { font: 600 .66rem/1.2 var(--display); letter-spacing: 1px; text-transform: uppercase; opacity: .6; padding: 0 4px 4px; text-align: right; }
+.ad-review tbody th { display: flex; align-items: center; gap: 6px; font-weight: 600; text-align: left; padding: 4px 4px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.ad-review td { text-align: right; padding: 4px; }
+.ad-review td.sc { font: 700 1rem/1 var(--display); color: #fff1b8; }
+.ad-review td.ok { color: #9be29b; } .ad-review td.lucky { color: #ffd66b; } .ad-review td.unlucky { color: #ff9b8f; }
+.ad-review tr.me th { color: var(--brass); }
+.ad-review tr.slip td { text-align: left; font-size: .74rem; opacity: .7; padding: 0 4px 6px 34px; border-bottom: 1px solid rgba(255,255,255,.06); }
