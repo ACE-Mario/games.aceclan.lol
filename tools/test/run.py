@@ -84,6 +84,8 @@ TESTS = [
     Test("spin-puzzles", {"quick"}, py("gameshows/spin/tools/check.py"), "Spin & Solve phrases fit the board"),
     Test("longshot-questions", {"quick"}, py("gameshows/longshot/tools/check.py"), "Long Shot answers parse, no near-duplicates"),
     Test("case-files", {"quick"}, py("party/case/tools/check_cases.py"), "Case Files: answers are choices, steps point at real cards"),
+    Test("readroom-rules", {"quick"}, py("server/playtest/readroom_rules.py"),
+         "Read the Room: question bank, Split side-first answers, the Stray, hot seat order, awards"),
     Test("wingit-rules", {"quick"}, py("server/playtest/wingit_rules.py"),
          "Winging It: slides file, title swaps, crowd meter per slide, free play, a whole scored game"),
     Test("dub-scenes", {"quick"}, py("party/dub/tools/check_scenes.py"), "Dub Off scenes: lines in order, known tones/backgrounds/hats/sounds"),

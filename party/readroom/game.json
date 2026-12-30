@@ -24,6 +24,10 @@
         [
           "12",
           "12 rounds"
+        ],
+        [
+          "each",
+          "Everyone gets a hot seat"
         ]
       ]
     },
@@ -44,6 +48,20 @@
           "20 seconds"
         ]
       ]
+    },
+    {
+      "key": "stray",
+      "label": "The Stray",
+      "choices": [
+        [
+          "on",
+          "On: the odd one out can't win"
+        ],
+        [
+          "off",
+          "Off"
+        ]
+      ]
     }
   ],
   "phases": {
@@ -53,9 +71,10 @@
   "rules": [
     "Every question is about the people playing. Three kinds of round take turns:",
     "<b>The Crowd</b>: a question with four answers. Pick the one you think <b>most of the room</b> will pick. Match the most common answer for <b>2</b>. If no answer gets more than one pick, nobody scores.",
-    "<b>The Hot Seat</b>: one player answers a question about themselves, for real. Everyone else guesses what they picked. A right guess scores <b>2</b>, and the player in the hot seat gets <b>1</b> for each person who read them right.",
-    "<b>The Split</b>: a this-or-that. Pick your side, then guess how many of the room pick the first side. Spot on scores <b>3</b>, one out scores <b>1</b>.",
-    "Nobody sees anyone's answers until the reveal. The last round counts double. Most points wins, and the end screen recaps what the room said."
+    "<b>The Stray</b>: in a Crowd round, if exactly one player is <b>alone</b> on an answer nobody else picked, they take the Stray and keep it until someone else strays. <b>You can't win holding the Stray</b>: the best score without it takes the game. (The leader can turn it off.)",
+    "<b>The Hot Seat</b>: one player answers a question about themselves, for real. Everyone else guesses what they picked. A right guess scores <b>2</b>, and the player in the hot seat gets <b>1</b> for each person who read them right. People get the hot seat before bots do.",
+    "<b>The Split</b>: a this-or-that. Tap your side (it counts straight away), then guess how many of the room pick the first side. Spot on scores <b>3</b>, one out scores <b>1</b>.",
+    "Nobody sees anyone's answers until the reveal. The last round counts double. Most points wins, and the end screen recaps what the room said and hands out awards (Mind reader, Open book, Mystery, the pair who read each other best...)."
   ],
   "made_with": "gamekit 2026-12-27"
 }

@@ -383,5 +383,60 @@
   "id": "recap_3",
   "text": "Here's the recap. Remember, it's all on the record now.",
   "context": "End screen, introducing the recap of what the room said each round."
+ },
+ {
+  "id": "stray_1",
+  "text": "Uh oh. Someone's wandered off from the herd.",
+  "context": "A Crowd round just ended and ONE player was alone on an answer nobody else picked: they take the Stray (can't win while holding it). Teasing, playful."
+ },
+ {
+  "id": "stray_2",
+  "text": "And we have a stray! Lonely out there, isn't it?",
+  "context": "A Crowd round just ended and ONE player was alone on an answer nobody else picked: they take the Stray (can't win while holding it). Teasing, playful."
+ },
+ {
+  "id": "stray_3",
+  "text": "One of you went your own way. Bold. Wrong, but bold.",
+  "context": "A Crowd round just ended and ONE player was alone on an answer nobody else picked: they take the Stray (can't win while holding it). Teasing, playful."
+ },
+ {
+  "id": "stray_4",
+  "text": "Baa. That's the sound of someone all on their own.",
+  "context": "A Crowd round just ended and ONE player was alone on an answer nobody else picked: they take the Stray (can't win while holding it). Teasing, playful."
+ },
+ {
+  "id": "stray_5",
+  "text": "The Stray has a new owner. Enjoy it. You can't win with it.",
+  "context": "A Crowd round just ended and ONE player was alone on an answer nobody else picked: they take the Stray (can't win while holding it). Teasing, playful."
+ },
+ {
+  "id": "stray_end_1",
+  "text": "Top of the board... but holding the Stray. So close. So very close.",
+  "context": "Game over, and the player with the MOST points was holding the Stray, so they don't win: the next best takes it. Dramatic, a bit cheeky."
+ },
+ {
+  "id": "stray_end_2",
+  "text": "Oh no. Most points, but you're still the Stray. That means you don't win.",
+  "context": "Game over, and the player with the MOST points was holding the Stray, so they don't win: the next best takes it. Dramatic, a bit cheeky."
+ },
+ {
+  "id": "stray_end_3",
+  "text": "Plot twist! The leader's holding the Stray, so the crown goes to someone else.",
+  "context": "Game over, and the player with the MOST points was holding the Stray, so they don't win: the next best takes it. Dramatic, a bit cheeky."
+ },
+ {
+  "id": "awards_1",
+  "text": "That's the game! Now, the awards. Let's see what the room really thinks of you.",
+  "context": "Game over: the end screen shows the room's awards (Mind reader, Open book, Mystery, Herd animal, Pollster, the pair on the same wavelength). Warm wrap-up."
+ },
+ {
+  "id": "awards_2",
+  "text": "Before you go, some awards. Who reads minds, and who's a total mystery?",
+  "context": "Game over: the end screen shows the room's awards (Mind reader, Open book, Mystery, Herd animal, Pollster, the pair on the same wavelength). Warm wrap-up."
+ },
+ {
+  "id": "awards_3",
+  "text": "Game over. Time for the awards. No speeches, please.",
+  "context": "Game over: the end screen shows the room's awards (Mind reader, Open book, Mystery, Herd animal, Pollster, the pair on the same wavelength). Warm wrap-up."
  }
 ]

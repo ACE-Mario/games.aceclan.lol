@@ -81,3 +81,72 @@
   .rr-options { grid-template-columns: 1fr; }
   .rr-bars li { grid-template-columns: minmax(70px, 110px) 1fr 3ch; }
 }
+
+/* ==== Dec 29 deep pass ============================================================================================ */
+
+/* ---- The Stray: a chip on the question card, a mark next to names, a note under the Crowd reveal ---- */
+.rr-sheep { width: 22px; height: 16px; flex: none; color: #ece4d6; vertical-align: -3px; }
+.rr-stray-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 6px; border-radius: var(--r-pill);
+  background: var(--surface-3); color: var(--text-2); font-size: .85rem; font-weight: 600; }
+.rr-stray-chip.you { background: color-mix(in srgb, #c46a4a 30%, var(--surface-3)); color: var(--text); }
+.rr-who span.stray { display: inline-flex; align-items: center; gap: 4px; outline: 1px dashed color-mix(in srgb, #ece4d6 45%, transparent); }
+.rr-who span.stray .rr-sheep { width: 18px; height: 13px; }
+.rr-stray-note { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 14px; border-radius: var(--r);
+  background: color-mix(in srgb, #c46a4a 16%, var(--surface-2)); border: 1px solid color-mix(in srgb, #c46a4a 40%, var(--line)); }
+.rr-recap-stray { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.rr-recap-stray .rr-sheep { width: 18px; height: 13px; }
+
+/* ---- Your own row in a reveal, and the "how you did" line ---- */
+.rr-bars li.mine, .rr-options li.mine { outline: 2px solid color-mix(in srgb, var(--text) 30%, transparent); outline-offset: 2px; }
+.rr-mine { margin: 2px 0 0; padding: 10px 14px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line);
+  font-weight: 700; color: var(--text); }
+
+/* ---- The reveal plays out: rows land one by one (least picked first), bars fill, the hot seat's truth lights last.
+   Only on the first draw of each reveal (.rr-anim, see firstTime() in readroom.js), and never with reduced motion. ---- */
+@keyframes rr-land { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+@keyframes rr-fill { from { width: 0; } }
+@keyframes rr-light { from { opacity: .7; box-shadow: none; border-color: var(--line); } }
+.rr-anim .rr-bars li, .rr-anim .rr-guesses li, .rr-anim .rr-options li, .rr-anim .rr-award {
+  animation: rr-land .35s ease-out both; animation-delay: calc(var(--i, 0) * 260ms + 150ms); }
+.rr-anim .rr-bars .rr-bar i { animation: rr-fill .6s ease-out both; animation-delay: calc(var(--i, 0) * 260ms + 300ms); }
+.rr-anim .rr-options li.true { animation: rr-land .35s ease-out both, rr-light .5s ease-out 1.6s both; }
+.rr-anim .rr-splitbar i { animation: rr-fill .8s ease-out both; }
+.rr-anim .rr-verdict, .rr-anim .rr-stray-note, .rr-anim .rr-mine { animation: rr-land .4s ease-out both; }
+.rr-anim .rr-verdict { animation-delay: 1.3s; }
+.rr-anim .rr-stray-note, .rr-anim .rr-mine { animation-delay: 1.6s; }
+@media (prefers-reduced-motion: reduce) { .rr-anim *, .rr-anim { animation: none !important; } }
+
+/* ---- End screen awards ---- */
+.rr-awards { list-style: none; margin: 0 0 18px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.rr-award { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: auto auto auto; column-gap: 12px; row-gap: 2px;
+  align-items: center; padding: 14px; background: var(--s-tex, none), var(--surface-2); border: 1px solid var(--line);
+  border-radius: var(--r); box-shadow: 0 2px 0 var(--s-edge, rgba(0,0,0,.4)); }
+.rr-award.you { border-color: var(--gold); }
+.rr-award-icon { grid-row: 1 / 4; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--surface-3); color: var(--gold); }
+.rr-award-icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rr-award small { text-transform: uppercase; letter-spacing: 1.5px; font-size: .7rem; color: var(--muted); }
+.rr-award b { font: 700 1.15rem var(--display); }
+.rr-award .muted { font-size: .88rem; }
+
+/* ---- The lounge set (party/readroom/set.js): a living room on game night. Wall + skirting, a row of framed
+   photos of "the group" (silhouettes), a bookcase, a standing lamp, the back of a sofa. The page's
+   panels take the room's material: soft olive wool, warm wood edges. Matte only, like every set. ---- */
+.set-lounge { --floor: #2a221b; }
+.set-lounge .set-wall { background:
+  repeating-linear-gradient(90deg, rgba(0,0,0,.10) 0 2px, transparent 2px 120px),
+  linear-gradient(180deg, #242a22 0%, #1d221c 70%, #191c17 100%); }
+/* (left by calc, not translate: the slow swing animation sets translate itself) */
+.set-lounge .set-frames { top: 4vh; left: calc(50% - min(750px, 60vw)); width: min(1500px, 120vw); height: 140px; opacity: .75; }
+.set-lounge .set-sofa { left: 50%; bottom: 9vh; width: min(1500px, 118vw); height: 210px; translate: -50% 0; opacity: .7; }
+.set-lounge .set-floor { background:
+  linear-gradient(180deg, rgba(0,0,0,.4), transparent 40%),
+  repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 2px, transparent 2px 160px),
+  linear-gradient(180deg, #2f261e, #221b15); }
+body:has(.set-lounge) { --card-bg: #262c24; --card-ink: #efe8da; --card-sub: #b9b09f; --card-edge: #d39a4c; }
+body.set-on-lounge { --surface-1: #22271f; --surface-2: #2c3228; --surface-3: #373e32; --line: rgba(235,240,215,.08); --line-strong: rgba(235,240,215,.15);
+  --text: #f0ede2; --text-2: #d2cfbf; --muted: #9c9a88; --accent: #d39a4c; --accent-ink: #20170a; --accent-soft: rgba(211,154,76,.16);
+  --s-tex: var(--felt); --s-edge: #11140f; }
+/* The question card and score panel sit on the room's material like the other sets' panels. */
+body.has-set .rr-q { background: var(--s-tex), var(--surface-1); box-shadow: var(--s-slab); }
+@media (max-width: 760px) { .set-lounge .set-frames, .set-lounge .set-sofa { display: none; } }
