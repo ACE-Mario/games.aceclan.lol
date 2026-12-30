@@ -128,6 +128,8 @@ TESTS = [
          "blueprint 3D preview: no GPU leak between blueprints, sleeps while hidden, picks when zoomed out", needs="browser", timeout=180),
     Test("critical-mass-pacing", {"quick"}, node("incremental/sim/check.js"),
          "Critical Mass: bot runs reach Meltdown in 15-50 min, no long waits, clean venting pays"),
+    Test("hangout-motion", {"quick"}, node("hangout/test/test_motion.mjs"),
+         "Hangout: other players replay smoothly, zoom spring, controller dead zone"),
     Test("landlord-rules", {"quick"}, py("server/playtest/landlord_rules.py"),
          "ACE Landlord: Rush die, set cheers, build/raise helpers, bot trade hints, all-bot games end"),
     Test("relay-rules", {"quick"}, py("server/playtest/relay_rules.py"),

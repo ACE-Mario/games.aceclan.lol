@@ -10,8 +10,9 @@ import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261223ss2";
 import { makeAudio } from "./audio.js?v=20261229tt";
 import { makeBaker, makeLightPool, setBakeScale } from "./bake.js?v=20261223k";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261227rf";
+import { makePad } from "./pad.js?v=20261229ef";
 
-const V = "20261229tt";
+const V = "20261229ef";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -22,6 +23,16 @@ const SUBSTEP = 1 / 120;          // longest slice of walking maths per step (se
 /** How much of the way to move this frame when easing towards something at `rate`: the same feel at any frame rate
  *  (Math.min(1, dt * rate) gets jumpier as frames get slower). */
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
+/** A critically damped spring: o[key] glides to `to` and keeps its speed from frame to frame (stored in o[key + "V"]),
+ *  so a target that moves mid-glide bends the motion smoothly instead of restarting it with a jolt. This is what
+ *  Roblox's smooth zoom uses. `w` is how snappy it is (bigger = quicker; about 4 / w seconds to settle). Exact for
+ *  any dt, so it behaves the same at 30 or 144 frames a second. Returns the new value. */
+function spring(o, key, to, w, dt) {
+  const vk = key + "V", x0 = o[key] - to, v0 = o[vk] || 0;
+  const e = Math.exp(-w * dt), j = (v0 + w * x0) * dt;
+  o[vk] = (v0 - w * j) * e;
+  return (o[key] = to + (x0 + j) * e);
+}
 const parentDC = (() => { try { return window.parent !== window && window.parent.AceDiscord && window.parent.AceDiscord.hub ? window.parent.AceDiscord : null; } catch { return null; } })();
 
 // ---- Renderer -------------------------------------------------------------------------------------------------------
@@ -43,7 +54,8 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 220);
 // ---- Settings (kept per browser) ----------------------------------------------------------------------------------------
 const SETTINGS_KEY = "ace-hangout-settings";
 const settings = (() => {
-  const d = { move: "roblox", gfx: mobile ? "low" : "medium", music: 0.35, sfx: 0.8, sens: 1, fov: 78, invert: false, players: "show", hidden: [], fly: false, noclip: false, fps: "60" };
+  const d = { move: "roblox", gfx: mobile ? "low" : "medium", music: 0.35, sfx: 0.8, sens: 1, fov: 78, invert: false, players: "show", hidden: [], fly: false, noclip: false, fps: "60",
+    follow: mobile };   // follow: the camera swings round behind you as you walk (Roblox's "Follow" camera, its phone default)
   try { return { ...d, ...JSON.parse(Live.store.get(SETTINGS_KEY) || "{}") }; } catch { return d; }
 })();
 if (!MOVES[settings.move]) settings.move = "roblox";
@@ -341,6 +353,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // ---- Input -------------------------------------------------------------------------------------------------------------
 const keys = new Set();
 const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
+const gamepad = makePad();     // a game controller, if one is plugged in (pad.js; read once a frame by padFrame)
 const typing = () => { const a = document.activeElement; return a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable); };
 const frozen = () => !!(S.panel || S.editing || S.paused || S.focus || S.playing || S.settingsOpen);
 const fps = () => style().view === "first" && !(settings.move === "blocky" && cam.view);     // a first-person style right now
@@ -470,6 +483,7 @@ document.addEventListener("mousemove", e => {
   if (e.target === canvas && !S.rmb && !locked()) hoverEv = e;      // checked once a frame (a fast mouse sends far more moves than frames)
   if (S.editing || S.focus || S.settingsOpen || !(S.rmb || locked())) return;
   const k = 0.0042 * settings.sens;
+  cam.manualAt = performance.now();
   cam.yaw -= (e.movementX || 0) * k;
   cam.pitch = clamp(cam.pitch + (e.movementY || 0) * k * (settings.invert ? -1 : 1), firstPerson() ? -1.45 : -0.6, firstPerson() ? 1.45 : 1.3);
 });
@@ -487,6 +501,7 @@ canvas.addEventListener("pointermove", e => {
     return;
   }
   const k = 0.0075 * settings.sens;
+  cam.manualAt = performance.now();
   cam.yaw -= (e.clientX - d.x) * k;
   cam.pitch = clamp(cam.pitch + (e.clientY - d.y) * k * 0.8 * (settings.invert ? -1 : 1), firstPerson() ? -1.3 : -0.05, firstPerson() ? 1.3 : 1.25);
   d.x = e.clientX; d.y = e.clientY;
@@ -632,11 +647,13 @@ function step(dt) {
     if (keys.has("d")) ix += 1;
     if (keys.has("arrowleft")) cam.yaw += 2.4 * dt;            // arrows turn the camera, like Roblox
     if (keys.has("arrowright")) cam.yaw -= 2.4 * dt;
+    if (keys.has("arrowleft") || keys.has("arrowright")) cam.manualAt = performance.now();
     ix += joy.x; iz -= joy.y;
+    ix += gamepad.mx; iz -= gamepad.my;                                 // a controller's left stick (0 when there isn't one)
   } else if (S.focus || S.panel || S.playing) { player.buffer = 0; }
   const len = Math.min(1, Math.hypot(ix, iz));
   if (len < 0.1 && joy.id === null) player.sprint = false;     // a double-tap sprint lasts until you stop
-  const joyRun = joy.id !== null && Math.hypot(joy.x, joy.y) > 0.95;
+  const joyRun = (joy.id !== null && Math.hypot(joy.x, joy.y) > 0.95) || gamepad.run;   // stick pushed all the way: run
   const crouch = live && (keys.has("c") || keys.has("control") || (keys.has("shift") && settings.move === "blocky"));
   const slow = live && keys.has("shift") && (settings.move === "tactical" || settings.move === "source");
   const faceCamera = S.shiftLock || firstPerson() || (settings.move === "blocky");
@@ -652,9 +669,9 @@ function step(dt) {
   player.crouch = crouch;
   player.wheelJump = Math.max(0, (player.wheelJump || 0) - dt);
   player.touchJump = Math.max(0, (player.touchJump || 0) - dt);
-  const upHeld = live && (keys.has(" ") || player.wheelJump > 0 || player.touchJump > 0 || (settings.fly && player.touchHold));
+  const upHeld = live && (keys.has(" ") || gamepad.jump || player.wheelJump > 0 || player.touchJump > 0 || (settings.fly && player.touchHold));
   // Roblox style: keep Space (or the jump button) held and you hop again each time you land
-  if (st.holdJump && live && !settings.fly && !player.air && (keys.has(" ") || player.touchHold)) player.buffer = st.buffer;
+  if (st.holdJump && live && !settings.fly && !player.air && (keys.has(" ") || gamepad.jump || player.touchHold)) player.buffer = st.buffer;
   let ev;
   if (settings.fly) ev = flyStep(dt, wx, wz, live, upHeld, crouch);
   else {
@@ -682,6 +699,14 @@ function step(dt) {
   if (faceCamera && !S.editing) player.f += angleTo(player.f, cam.yaw + Math.PI) * ease(20, dt);
   else if (sp > 0.3 && !S.editing) player.f += angleTo(player.f, Math.atan2(player.vx, player.vz)) * ease(st.turn, dt);
   player.speed = sp / WALK;
+  // Follow camera (Settings > Camera; on by default on phones, like Roblox's "Follow" mode there): while you walk and
+  // leave the camera alone, it swings slowly round behind you, quicker the more you're walking across its view, so you
+  // can steer with the stick alone. Walking towards the camera doesn't spin it round (it waits until you turn away), and
+  // touching the camera yourself pauses it for a moment.
+  if (settings.follow && live && !faceCamera && !player.air && sp > 1 && !S.rmb && drags.size === 0 && performance.now() - (cam.manualAt || 0) > 900) {
+    const d = angleTo(cam.yaw, Math.atan2(-player.vx, -player.vz));
+    if (Math.abs(d) < 2.2) cam.yaw += d * ease(2.4 * Math.min(1, Math.abs(Math.sin(d)) + 0.2) * Math.min(1, sp / WALK), dt);
+  }
   if (sp > 0.05 || keys.size || joy.id !== null) stillSince = performance.now();   // for preloadNext: you're on the move
   // feel: sounds, camera dip on landing
   if (ev.jumped) audio.jump();
@@ -787,7 +812,7 @@ function placeCamera(dt) {
   const base = firstPerson() ? settings.fov : innerWidth < innerHeight ? 74 : 62;
   const kick = st.fovKick * clamp((sp - st.walk) / Math.max(0.5, st.sprint - st.walk), 0, 1);
   setFov(base + kick, dt);
-  cam.dist += (cam.want - cam.dist) * ease(10, dt);                    // scroll zoom glides
+  spring(cam, "dist", cam.want, 12, dt);                               // scroll zoom glides (a spring, like Roblox's)
   const yaw = cam.yaw + (cam.view === 2 ? Math.PI : 0), pitch = cam.view === 2 ? -cam.pitch * 0.6 + 0.15 : cam.pitch;
   const cp = Math.cos(pitch), spp = Math.sin(pitch);
   dir.set(Math.sin(yaw) * cp, spp, Math.cos(yaw) * cp).normalize();
@@ -811,17 +836,27 @@ function placeCamera(dt) {
   if (S.R && S.R.camBlockers.length) {
     side.set(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(0.28);
     upv.crossVectors(dir, side).normalize().multiplyScalar(0.2);
-    for (const off of CAM_RAYS) {
+    for (let i = 0; i < CAM_RAYS.length; i++) {
+      const off = CAM_RAYS[i];
       tmp.copy(head).addScaledVector(side, off[0]).addScaledVector(upv, off[1]);
       ray.set(tmp, dir);
       ray.far = d + 0.3;
       const hit = ray.intersectObjects(S.R.camBlockers, false)[0];
-      if (hit) d = Math.min(d, Math.max(0.35, hit.distance - 0.3));
+      if (!hit) continue;
+      // Like Roblox's Poppercam: the middle ray always counts (something is right between you and the camera). A corner
+      // ray only counts near the camera's end, where the thing would poke into the lens. A corner grazing a pillar or a
+      // door frame halfway along doesn't hide you, and counting it made the camera jump in and out as you walked past.
+      if (i > 0 && hit.distance < d - 0.9) continue;
+      d = Math.min(d, Math.max(0.35, hit.distance - 0.3));
     }
   }
   for (const c of S.R?.colliders || []) if (c.ray) { const t = c.ray(head, dir, d + 0.3); if (t < d + 0.3) d = Math.min(d, Math.max(0.35, t - 0.3)); }
-  if (d < cam.cd) cam.cd += (d - cam.cd) * ease(30, dt);               // pull in fast (never see through a wall)
-  else cam.cd += (d - cam.cd) * ease(3.5, dt);                          // ease back out
+  if (d < cam.cd - 0.005) {                                             // pull in fast (never see through a wall)
+    cam.cd += (d - cam.cd) * ease(30, dt);
+    cam.cdV = 0; cam.hold = 0.35;
+  } else if (cam.hold > 0) cam.hold -= dt;                              // wait a moment before backing out: walking past
+                                                                        // a row of pillars doesn't pump the camera in and out
+  else spring(cam, "cd", d, 4.5, dt);                                   // then glide back out
   want.copy(head).addScaledVector(dir, cam.cd);
   if (S.R?.bounds) {
     want.y = Math.min(want.y, S.R.bounds.h - 0.3);
@@ -1093,6 +1128,27 @@ function sampleSnaps(o, now, out) {
   const a = list[Math.max(0, i - 1)], b = list[i];
   const u = b.t > a.t ? clamp((rt - a.t) / (b.t - a.t), 0, 1) : 1;
   out.x = a.x + (b.x - a.x) * u; out.z = a.z + (b.z - a.z) * u; out.y = a.y + (b.y - a.y) * u;
+  // Sideways, a curve instead of straight lines: a Hermite spline whose speed at each message is worked out from the
+  // messages either side of it. Someone running round in a circle then moves round a circle, not a polygon with a
+  // little kink in speed and direction at every message (13 a second). With no message either side yet it's the same
+  // straight line as above. Speeds are capped at 1.5 times this stretch's own, so stopping doesn't overshoot.
+  const h = (b.t - a.t) / 1000;
+  if (h > 0 && i >= 1) {
+    const p0 = list[i - 2] || a, p3 = list[i + 1] || b;
+    const seg = Math.hypot(b.x - a.x, b.z - a.z) / h, cap = seg * 1.5;
+    const tan = (p, q) => {                                   // speed (m/s) from message p to message q, capped
+      const dt = (q.t - p.t) / 1000 || h;
+      let vx = (q.x - p.x) / dt, vz = (q.z - p.z) / dt;
+      const l = Math.hypot(vx, vz);
+      if (l > cap) { vx *= cap / l; vz *= cap / l; }
+      return [vx * h, vz * h];
+    };
+    const [ax, az] = tan(p0, b), [bx, bz] = tan(a, p3);
+    const u2 = u * u, u3 = u2 * u;
+    const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = 3 * u2 - 2 * u3, h11 = u3 - u2;
+    out.x = h00 * a.x + h10 * ax + h01 * b.x + h11 * bx;
+    out.z = h00 * a.z + h10 * az + h01 * b.z + h11 * bz;
+  }
   out.f = a.f + angleTo(a.f, b.f) * u;
   return true;
 }
@@ -1633,6 +1689,8 @@ function openSettings() {
       ${slider("sens", "Mouse sensitivity", 0.3, 2.5, 0.05)}
       ${slider("fov", "First-person field of view", 60, 100, 1)}
       <label class="check"><input type="checkbox" data-check="invert" ${settings.invert ? "checked" : ""}> Invert looking up and down</label>
+      <label class="check"><input type="checkbox" data-check="follow" ${settings.follow ? "checked" : ""}> Follow camera: swings round behind you as you walk</label>
+      <p class="muted small">A game controller works too: left stick walks, right stick looks, A jumps, X uses, B goes back, Y opens quick travel, LB and RB zoom, the d-pad emotes.</p>
       <h3>Fly and noclip</h3>
       <label class="check"><input type="checkbox" data-check="fly" ${settings.fly ? "checked" : ""}> Fly: ${mobile ? "hold jump to go up, let go to drift down" : "Space goes up, C goes down, double-tap W to fly fast"}</label>
       <label class="check"><input type="checkbox" data-check="noclip" ${settings.noclip ? "checked" : ""}> Noclip: walk and fly through walls and furniture</label>
@@ -1765,15 +1823,56 @@ function viewDist(m) {
   if (!frustum.intersectsSphere(sphere)) return Infinity;
   return Math.max(0, sphere.center.distanceTo(camera.position) - sphere.radius);
 }
-function frame() {
-  if (S.playing) { S.stopped = true; return; }   // a game is open over the Hangout: the world isn't drawn or moved at all
+/** A game controller's buttons and camera stick, once a frame (its left stick and A are read in step()). The layout is
+ *  in pad.js. Buttons reuse what the keyboard does: B sends Esc, so it closes whatever Esc would close. */
+function padFrame(dt) {
+  gamepad.poll();
+  if (!gamepad.connected || S.playing) return;       // a game open over the Hangout reads the controller itself
+  if (gamepad.firstUse) toast("Controller ready: left stick walks, right stick looks, A jumps, X uses, Y travels, LB/RB zoom.", 5200);
+  const P = gamepad.pressed;
+  if (P.has("b")) dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  if (P.has("start")) $("settingsBtn").click();
+  if (S.settingsOpen || S.editing) return;
+  if (P.has("y") || P.has("back")) { if (S.panel?.travel) S.panel.close(); else if (!S.panel) openTravel(); }
+  if (frozen() || typing()) return;
+  if (P.has("a")) jump();
+  if (P.has("x")) useNearest();
+  if (P.has("l3")) player.sprint = !player.sprint;
+  if (P.has("lb")) zoom(1.25);
+  if (P.has("rb")) zoom(0.8);
+  ["up", "right", "down", "left"].forEach((d, i) => { if (P.has(d)) emote(Object.keys(EMOTES)[i]); });
+  if (gamepad.lx || gamepad.ly) {                        // the right stick turns the camera (pad.js already curved it)
+    cam.manualAt = performance.now();
+    cam.yaw -= gamepad.lx * 3.6 * settings.sens * dt;
+    const fp = firstPerson();
+    cam.pitch = clamp(cam.pitch + gamepad.ly * 2.4 * settings.sens * dt * (settings.invert ? -1 : 1), fp ? -1.45 : -0.6, fp ? 1.45 : 1.3);
+  }
+}
+
+// Smooth time steps. requestAnimationFrame hands every frame the time its screen refresh started, which ticks evenly;
+// reading the clock inside the frame instead picks up however late the browser got round to running us (a millisecond
+// or two of wobble every frame), and that wobble shows as a faint shimmer in anything that moves. On top of that, a gap
+// that's within a quarter refresh of a whole number of refreshes is rounded to it: the screen can only show frames on
+// refreshes, so that's how much time really passed between two pictures.
+let lastTs = 0;
+function frameDt(ts) {
+  const raw = lastTs ? (ts - lastTs) / 1000 : 1 / 60;
+  lastTs = ts;
+  const r = pace.refresh / 1000, n = Math.round(raw / r);
+  const snapped = n >= 1 && Math.abs(raw - n * r) < r * 0.25 ? n * r : raw;
+  return Math.min(0.05, Math.max(0.001, snapped));
+}
+function frame(ts) {
+  if (S.playing) { S.stopped = true; lastTs = 0; return; }   // a game is open over the Hangout: the world isn't drawn or moved at all
   requestAnimationFrame(frame);
+  if (typeof ts !== "number") ts = performance.now();         // first call by hand
   // Frame pacing (see pace below): on a fast screen only every n-th screen refresh is drawn, so frames come out evenly.
   // Checked first, so a skipped refresh also skips the walking, room and camera work (the clock isn't read on a skipped
   // refresh, so the next drawn frame's dt covers the gap).
-  if (!pace.tick(performance.now())) return;
+  if (!pace.tick(ts)) return;
   clock.update();
-  const dt = Math.min(0.05, clock.getDelta());
+  const dt = frameDt(ts);
+  padFrame(dt);
   const t = clock.getElapsed();
   if (S.R) {
     step(dt);
