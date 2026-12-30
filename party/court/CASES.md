@@ -55,6 +55,13 @@ Dante", "Martin from the chippy"). Animals, objects and relatives ("Carlin's nan
     "closing_prosecution": [ "..." ], "closing_defence": [ "..." ],
     "judge_sustain": [ "Sustained." ], "judge_overrule": [ "Overruled." ],
     "twist": [ "Your Honour, this changes everything!" ]   // a bot lawyer's reaction to BREAKING NEWS
+  },
+  "prompts": {                                // the "Stuck?" card for people (at most 140 characters each)
+    "ask": [ "{witness}, where exactly were you when this happened?" ],   // questions for the witness on the stand
+    "stand": [ "Remember something new, all of a sudden." ],             // tips for the witness on the stand
+    "judge": [ "Ask {floor}: what does this have to do with the charge?" ], // things to try from the bench
+    "spin_prosecution": [ "{card}: why would an innocent person have this?" ],  // ways to sell the card just played
+    "spin_defence": [ "{card} proves {defendant} was somewhere else. Say where." ]
   }
 }
 ```
@@ -70,3 +77,9 @@ that change the story without settling it: something both sides can spin.
 "Put a player in the dock" (room option): the defendant is renamed, everywhere in the case, to someone at the table
 from the jury seats. Only the defendant's full name (and a member name inside it, like "Martin" in "Uncle Martin",
 when no witness shares it) is swapped, as whole words, so write the defendant's name the same way every time.
+
+"Stuck?" prompts: whoever has to talk gets a small card of lines to try, four at a time, picked once per turn. The
+lawyer on the floor sees their side's `bot` opening/closing lines in statements, `spin_<side>` once they've played
+a card, and `ask` while a witness is on the stand; the witness on the stand sees `stand`; the judge sees `judge`.
+{defendant} {charge} {witness} {card} {floor} (whoever has the floor) fill in. Write them as nudges, not scripts:
+something a nervous player can say straight away and then run with.

@@ -94,6 +94,17 @@ const why = e => { const l = String(e.message || e).split("\n"); return [l[0], .
       const k = `${m.ci}/${m.phase}/${m.step}`;
       const r = m.myRole, mine = m.mySeat;
       const once = async (what, fn) => { const id = p.name + k + what; if (did.has(id)) return; did.add(id); await fn(); };
+      const power = (what, fn) => once(what + m.ci, async () => { try { await fn(); used.add(what); } catch (e) { fail(`${p.name}: ${what}: ${why(e)}`); await p.keyboard.press("Escape").catch(() => {}); } });
+      if ((r === "prosecution" || r === "defence") && m.floor === mine && ["opening", "turn", "closing"].includes(m.phase) && m.prompts) await power("tips", async () => {
+        const now2 = await st(p);           // still on the floor? (they may have rested a moment ago: try the next time)
+        if (now2.floor !== mine || !["opening", "turn", "closing"].includes(now2.phase) || !now2.prompts) { did.delete(p.name + k + "tips" + m.ci); return; }
+        if (!(await p.$(".kc-tips:not([hidden])"))) fail(`${p.name}: no "Stuck?" card on the floor (${m.phase})`);
+        const q1 = await p.textContent(".kc-tips q").catch(() => "");
+        await p.keyboard.press("t"); await sleep(300);
+        const q2 = await p.textContent(".kc-tips q").catch(() => "");
+        if (q1 && q1 === q2 && m.prompts.lines.length > 1) fail(`${p.name}: T didn't flick to another line`);
+        await shot(p, `c${m.ci + 1}-tips-${p.name}`);
+      });
       if ((r === "prosecution" || r === "defence") && m.floor === mine) {
         if (m.phase === "turn" && m.presented == null && (m.hand || []).length) await once("present", async () => {
           await p.click(".kc-hand button[data-card]"); await sleep(400);
@@ -150,7 +161,6 @@ const why = e => { const l = String(e.message || e).split("\n"); return [l[0], .
         const t = await (await p.$(".kc-target")).boundingBox();
         await p.mouse.move(t.x + t.width / 2, t.y + t.height / 2); await p.mouse.down(); await sleep(hold); await p.mouse.up();
       };
-      const power = (what, fn) => once(what + m.ci, async () => { try { await fn(); used.add(what); } catch (e) { fail(`${p.name}: ${what}: ${why(e)}`); await p.keyboard.press("Escape").catch(() => {}); } });
       if (r === "prosecution" && (m.phase === "prep" || (m.phase === "opening" && m.step === 0)) && !m.ownCharge) await power("charge", async () => {
         await p.click("[data-act=charge]", { force: true, timeout: 8000 }); await p.fill(".kc-cname", "Big Kev"); await p.fill(".kc-ccharge", "stealing the office microwave"); await p.click("[data-set]"); await sleep(1500);
         if (!(await st(p)).case.charge.includes("microwave")) fail(`${p.name}: own charge didn't stick`);
@@ -175,11 +185,31 @@ const why = e => { const l = String(e.message || e).split("\n"); return [l[0], .
         await shot(p, `c${m.ci + 1}-sign-${p.name}`);
       });
       if ((r === "witness" || r === "jury" || mine == null) && m.phase === "deliberate" && !m.myVote) await once("vote", async () => { await p.click("[data-vote=not]").catch(() => {}); });
+      // Dec 29: the jury's favourite, the crowd buttons, the "Stuck?" card
+      if ((r === "witness" || r === "jury" || mine == null) && m.phase === "deliberate" && m.myFav == null) await power("fav", async () => {
+        await p.click("[data-fav]", { force: true, timeout: 8000 }); await sleep(900);
+        if ((await st(p)).myFav == null) fail(`${p.name}: the jury's favourite pick didn't stick`);
+        await shot(p, `c${m.ci + 1}-fav-${p.name}`);
+      });
+      if (m.phase === "turn" && m.floor !== mine) await power("react", async () => {
+        // the floor can move on between reading the state and clicking (then the buttons are rightly gone): try again later
+        if (!(await p.$("[data-react=laugh]"))) { did.delete(p.name + k + "react" + m.ci); return; }
+        const mineN = s2 => Math.max(0, ...((s2.events || []).filter(e => e.kind === "react" && e.by === s2.you).map(e => e.n)));
+        const n0 = mineN(await st(p));
+        await p.click("[data-react=laugh]", { force: true, timeout: 8000 }); await sleep(250); await shot(p, `c${m.ci + 1}-react-${p.name}`); await sleep(650);
+        if (mineN(await st(p)) <= n0) fail(`${p.name}: the laugh button sent nothing`);
+      });
     }
     await sleep(350);
   }
   await sleep(1500);
   await A.screenshot({ path: `${SHOTS}/99-final.png` });
+  // the court record: close the Game over card, open the first case and check the new lines are there
+  await A.mouse.click(20, 400).catch(() => {}); await sleep(600);
+  const rec = await A.evaluate(() => { const d = document.querySelector(".kc-hist details"); if (!d) return null; d.open = true; d.scrollIntoView({ block: "center" }); return d.innerText; });
+  await sleep(500); await A.screenshot({ path: `${SHOTS}/99-record.png` });
+  if (rec) console.log("court record, case 1:", rec.replace(/\s+/g, " ").slice(0, 400));
+  else fail("no court record at the end");
   const end = await A.evaluate(() => (document.body.innerText.match(/Court is adjourned[^\n]*/) || [""])[0]);
   console.log("result:", end);
   console.log("powers used by the browsers:", [...used].join(", ") || "none");

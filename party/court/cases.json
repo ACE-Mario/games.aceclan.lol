@@ -2155,5 +2155,73 @@
       "This is exactly the break the case needed.",
       "I'd like it noted that I gasped first."
     ]
+  },
+  "prompts": {
+    "ask": [
+      "{witness}, where exactly were you when this happened?",
+      "{witness}, in your own words: what did you see?",
+      "How well do you know {defendant}? Be honest.",
+      "{witness}, have you ever been in trouble for something like this yourself?",
+      "Is there any reason the jury shouldn't believe you?",
+      "{witness}, describe {defendant}'s face at that moment.",
+      "What were you doing there in the first place?",
+      "Did anyone pay you to be here today?",
+      "{witness}, what's the one thing you can't stop thinking about from that day?",
+      "Would you say {defendant} is the kind of person who'd do this?",
+      "Was anyone else there who should be on trial instead?",
+      "Can you prove that? Anything at all?",
+      "{witness}, what did you have for breakfast that morning? It matters.",
+      "If you had to guess why it happened, what would you say?",
+      "Point to the person in this courtroom you trust least.",
+      "Is that your final answer, {witness}?"
+    ],
+    "stand": [
+      "Add one oddly specific detail nobody asked for.",
+      "Get one small fact slightly wrong, then insist on it.",
+      "Blame someone in the gallery.",
+      "Remember something new, all of a sudden.",
+      "Take a long pause before you answer.",
+      "Answer a question with a question.",
+      "Keep pushing your secret agenda without saying it out loud.",
+      "Get offended by the question.",
+      "Mention an alibi for yourself nobody asked about.",
+      "Turn it round: ask the lawyer where THEY were.",
+      "Bring up something from an earlier case.",
+      "Say you saw it with your own eyes. Then admit you wear glasses."
+    ],
+    "judge": [
+      "Ask {floor} to explain that last bit again, slowly.",
+      "Ask {defendant} if they'd like to say anything. Then say no.",
+      "Demand to see the evidence up close.",
+      "Ask the jury if they're following this.",
+      "Tell {floor} they have thirty seconds. Then count down out loud.",
+      "Ask a witness a question of your own.",
+      "Remind everyone this is a serious court. Very serious.",
+      "Ask {floor}: what does this have to do with the charge?",
+      "Say you've seen a case just like this before, and how it ended.",
+      "Warn the gallery: one more outburst and they're out.",
+      "Ask {floor} where they got their law degree.",
+      "Pretend to write something down. Look up. Write more."
+    ],
+    "spin_prosecution": [
+      "{card}: why would an innocent person have this?",
+      "Ask the jury: what does {card} tell you about {defendant}?",
+      "{card} puts {defendant} right at the scene. Say how.",
+      "Tie {card} to one of the known facts.",
+      "Call a witness who can say they saw {card}.",
+      "Admit {card} looks harmless. Then explain why it isn't.",
+      "Say {card} is the missing piece. Then describe the whole puzzle.",
+      "Make {card} sound as sinister as you possibly can."
+    ],
+    "spin_defence": [
+      "{card} proves {defendant} was somewhere else. Say where.",
+      "Use {card} to blame someone else entirely.",
+      "{card} shows {defendant} is a good person, deep down. Explain.",
+      "Say the prosecution's whole story falls apart because of {card}.",
+      "Tie {card} to one of the known facts, your way.",
+      "Call a witness who can back up {card}.",
+      "Say {card} is perfectly normal. Everyone has one. Ask the jury.",
+      "Use {card} to make the jury feel sorry for {defendant}."
+    ]
   }
 }

@@ -98,6 +98,9 @@ export function makeSounds() {
     drumroll: () => { for (let i = 0; i < 28; i++) hiss({ dur: 0.09, v: 0.05 + i * 0.004, f: 180, q: 1.5, type: "lowpass", at: i * 0.075 }); tone(65, { dur: 2.2, type: "sine", v: 0.12, attack: 1.6 }); },
     guilty: () => { hit("lowboom", { vol: 0.9 }); brass([131, 156, 196], { dur: 1.6, v: 0.06 }); },
     notguilty: () => { brass([262, 330, 392, 523], { dur: 1.4, v: 0.05 }); tone(1047, { dur: 0.9, type: "triangle", v: 0.05, at: 0.2 }); },
+    // the crowd buttons: a short ripple of claps (sharp noise bursts) and a low "booo" from a few voices
+    clap: () => { for (let i = 0; i < 7; i++) hiss({ dur: 0.06, v: 0.16 + Math.random() * 0.08, f: 1500 + Math.random() * 900, q: 1.2, attack: 0.003, at: i * 0.11 + Math.random() * 0.04 }); },
+    boo: () => { for (const f of [150, 178, 205]) tone(f + Math.random() * 12, { dur: 0.9, type: "sawtooth", v: 0.022, f2: f * 0.82, attack: 0.12 }); hiss({ dur: 0.8, v: 0.05, f: 420, q: 2, attack: 0.1 }); },
     cheer: () => { for (let i = 0; i < 16; i++) hiss({ dur: 0.35, v: 0.1, f: 900 + Math.random() * 1200, q: 2, at: i * 0.07 }); },
     tick: () => hit("ui_tick", { vol: 0.5 }),
     click: () => hit("ui_click", { vol: 0.6 }),

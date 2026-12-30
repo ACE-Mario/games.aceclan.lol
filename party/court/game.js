@@ -9,7 +9,7 @@ import { buildCourt, SPOTS, JURY_SEATS, WITNESS_SEATS, GALLERY_SEATS, DAIS } fro
 import { guardMaterials } from "./bake.js?v=20261223b";
 import { CourtPerson, SEAT_COLOURS, SKINS, PANTS } from "./people.js?v=20261223e";
 import { cardHtml, drawBoard, iconSvg } from "./cards.js?v=20261223a";
-import { makeSounds } from "./sounds.js?v=20261223a";
+import { makeSounds } from "./sounds.js?v=20261229a";
 import { Voice } from "../senseless/voice.js?v=20261224c";
 import { makeSketch, toolsHtml, wireTools, pictureOf } from "./sketch.js?v=20261223e";
 
@@ -20,6 +20,19 @@ const PART = { opening: "Opening statement", turn: "Evidence", closing: "Closing
 const PHASE = { intro: "All rise", prep: "Prep time", opening: "Opening statements", turn: "Evidence", closing: "Closing statements",
   objection: "Objection!", twist: "Breaking news", deliberate: "The jury is out", verdict: "The verdict", ruling: "The verdict", done: "Court adjourned" };
 const MOBILE = matchMedia("(pointer: coarse)").matches;
+// the crowd buttons: what each looks like on screen and over the person's head in the courtroom
+const REACTS = [
+  { kind: "gasp", label: "Gasp", icon: "sparkles", key: "6", word: "GASP!", colour: "#ffd84a", act: "shrug" },
+  { kind: "laugh", label: "Laugh", icon: "smile", key: "7", word: "HA HA!", colour: "#7fe0a3", act: "cheer" },
+  { kind: "clap", label: "Clap", icon: "hand", key: "8", word: "CLAP CLAP", colour: "#8ec5ff", act: "wave" },
+  { kind: "boo", label: "Boo", icon: "frown", key: "9", word: "BOOO!", colour: "#ff8a8a", act: "slump" },
+];
+const REACT_PHASES = ["opening", "turn", "closing", "objection", "twist", "deliberate", "verdict", "ruling"];
+// voice-led camera: how loud (the voice meter's RMS, about 0.02 room hiss to 0.3 shouting) and for how long someone
+// has to talk before the director cuts to them, and how long any shot holds before a talker can take it over
+const TALK_LEVEL = 0.06, TALK_HOLD = 0.5, SHOT_MIN = 2.2;
+const TIP_TITLE = { opening: "Stuck? Try opening with", closing: "Stuck? Try closing with", spin: "Ways to sell your exhibit",
+  ask: "Questions for the witness", stand: "On the stand, try this", judge: "From the bench, try this" };
 const WRITE_ICONS = ["sticky-note", "camera", "file-text", "receipt", "smartphone", "fingerprint", "footprints", "video", "mail", "pizza", "dog", "cat", "bird", "car", "key", "trophy", "skull", "ghost", "heart", "bomb", "music", "shopping-bag", "map", "clock"];
 
 export function mount({ root, api }) {
@@ -39,6 +52,8 @@ export function mount({ root, api }) {
       <div class="kc-feed" aria-live="polite"></div>
       <div class="kc-side"></div>
       <div class="kc-powers"></div>
+      <div class="kc-talk" aria-hidden="true"></div>
+      <div class="kc-tips" hidden></div>
       <div class="kc-status" hidden></div>
       <div class="kc-bottom"></div>
       <div class="kc-press" hidden></div>
@@ -51,7 +66,8 @@ export function mount({ root, api }) {
   const canvas = q(".kc-canvas");
   const hud = { top: q(".kc-top"), main: q(".kc-ph-main"), sub: q(".kc-ph-sub"), bar: q(".kc-ph-bar b"), feed: q(".kc-feed"), side: q(".kc-side"),
     bottom: q(".kc-bottom"), moment: q(".kc-moment"), modal: q(".kc-modal"), drawer: q(".kc-drawer"),
-    gate: q(".kc-gate"), voice: q(".kc-voicebtn"), powers: q(".kc-powers"), status: q(".kc-status"), press: q(".kc-press"), cam: q(".kc-cambtn"), casebtn: q(".kc-casebtn") };
+    gate: q(".kc-gate"), voice: q(".kc-voicebtn"), powers: q(".kc-powers"), status: q(".kc-status"), press: q(".kc-press"), cam: q(".kc-cambtn"), casebtn: q(".kc-casebtn"),
+    talk: q(".kc-talk"), tips: q(".kc-tips") };
 
   // ---- Renderer ------------------------------------------------------------------------------------------------------
   let renderer;
@@ -394,11 +410,33 @@ export function mount({ root, api }) {
     if (clearView(up.pos, up.look, null, 0.5) && !crowded(up.pos, up.look)) return up;
     return kind === "wideLow" ? shotAt("wide") : unblock(shotAt("wideLow"), "wideLow");
   }
-  function cut(kind, who, secs = 4, smooth = false) {
+  /** Cut to a shot. A big moment (an exhibit, an objection, a sign...) holds its shot for `secs` before anyone talking
+   *  can take the camera away (lock); the everyday shots and the voice-led cuts pass lock = false. */
+  function cut(kind, who, secs = 4, smooth = false, lock = true) {
     if (cam.mode !== "auto") return;
     const s = kind === "person" || kind === "two" || kind === "sign" ? shotAt(kind, who) : unblock(shotAt(kind, who), kind);
     cam.from = smooth && cam.shot ? { pos: camera.position.clone(), look: cam.look.clone(), fov: camera.fov } : null;
     cam.shot = s; cam.t = 0; cam.until = performance.now() + secs * 1000; cam.kind = kind; cam.who = who;
+    cam.lockUntil = lock ? cam.until : 0;
+    cam.subj = subjectOf(kind, who);
+  }
+  /** Whose face a shot is about (their player id), so the voice-led director knows when it's already on the talker. */
+  function subjectOf(kind, who) {
+    const pidAt = i => (i == null ? null : ((st.seats || [])[i] || {}).id || null);
+    if (kind === "person" || kind === "sign" || kind === "two") return who ? who.pid || null : null;
+    if (kind === "lectern" || kind === "lecternWide") return pidAt(st.floor);
+    if (kind === "witness") return pidAt(st.stand);
+    if (kind === "judge" || kind === "judgeLow") return pidAt((st.roles || []).indexOf("judge"));
+    return null;
+  }
+  /** The best shot of someone who's talking: the lectern for whoever has the floor, the stand shot for the witness,
+   *  the bench for the judge, otherwise a close-up wherever they sit (jury box, gallery, press bench). */
+  function shotFor(o) {
+    const live = ["opening", "turn", "closing", "objection"].includes(st.phase);
+    if (o.seat != null && live && o.seat === st.floor && o.spot === SPOTS.lectern) return ["lectern", null];
+    if (o.seat != null && o.seat === st.stand && o.spot === SPOTS.witnessStand) return ["witness", o];
+    if (o.spot === SPOTS.judge) return ["judge", null];
+    return ["person", o];
   }
   cam.look = V(0, 1.4, -5);
   /** The shot the state wants when nothing special is happening. */
@@ -410,10 +448,76 @@ export function mount({ root, api }) {
     if (ph === "ruling") return ["person", people.get("defendant")];
     if (ph === "objection") return ["judge"];
     if (ph === "twist") return ["person", people.get("defendant")];   // breaking news: everyone looks at the accused
+    // people argue out loud: whoever is talking right now (on the court voice) gets the shot
+    const talker = mainTalker(performance.now());
+    if (talker && VOICE_PHASES.includes(ph)) return shotFor(talker.o);
     if (s.stand != null && ph === "turn" && lastSpeaker === s.stand) return ["witness"];
     return [lastShotAlt ? "lecternWide" : "lectern"];
   }
   let lastSpeaker = null, lastShotAlt = false;
+
+  // ---- Who's talking: the court voice's levels drive a "talking" strip on screen and the camera ---------------------
+  // People argue by voice, which the server never hears, so the page watches each mic's level: someone talking for
+  // half a second gets the camera (unless a big moment is holding a shot), and their name lights up top left.
+  const VOICE_PHASES = ["opening", "turn", "closing", "deliberate"];
+  const talking = new Map();     // pid -> { o (the person), since (ms), last (ms) }
+  let talkT = 0, talkKey = "";
+  /** Who the camera should be on, of everyone talking right now: whoever has the floor first, then the witness on the
+   *  stand, then the judge, then anyone else (a heckle from the jury or the gallery), longest talker first. A heckler
+   *  gets one short shot and then has to wait (HECKLE_REST), so an open mic with a noisy fan can't keep the camera. */
+  const HECKLE_SHOT = 4000, HECKLE_REST = 12000;
+  function rank(o) {
+    if (o.seat == null) return 3;
+    if (o.seat === st.floor) return 0;
+    if (o.seat === st.stand) return 1;
+    return o.spot === SPOTS.judge ? 2 : 3;
+  }
+  function mainTalker(now) {
+    let best = null, bestR = 9;
+    for (const t of talking.values()) {
+      if (t.restUntil && now >= t.restUntil) { t.restUntil = 0; t.shotAt = 0; }     // rested: a heckle may get a shot again
+      if (now - t.last > 500 || now - t.since < TALK_HOLD * 1000) continue;
+      const r = rank(t.o);
+      if (r === 3 && (now < (t.restUntil || 0) || (t.shotAt && now - t.shotAt > HECKLE_SHOT))) {
+        if (t.shotAt && !t.restUntil) t.restUntil = now + HECKLE_REST;
+        continue;
+      }
+      if (r < bestR || (r === bestR && t.since < best.since)) { best = t; bestR = r; }
+    }
+    return best;
+  }
+  function stepTalk(now) {
+    if (now - talkT < 150) return;
+    talkT = now;
+    for (const o of people.values()) {
+      if (!o.pid) continue;
+      const typed = o.speakUntil && now < o.speakUntil ? 1 : 0;      // a bot's line in a bubble counts as talking
+      const lv = Math.max(typed, voice ? (o.pid === st.you ? voice.level : voice.levelOf(o.pid)) : 0);
+      const t = talking.get(o.pid);
+      if (lv > TALK_LEVEL && !silenced(o.pid)) {
+        if (t) { t.last = now; t.o = o; } else talking.set(o.pid, { o, since: now, last: now });
+      } else if (t && now - t.last > 900 && !(t.restUntil > now)) talking.delete(o.pid);   // a resting heckler is kept until the rest is over
+    }
+    // the strip: up to three names, longest talker first, in their seat colour with their role
+    const live = [...talking.values()].filter(t => now - t.last < 600).sort((a, b) => a.since - b.since).slice(0, 3);
+    const key = live.map(t => t.o.pid).join();
+    if (key !== talkKey) {
+      talkKey = key;
+      hud.talk.innerHTML = live.map(t => {
+        const i = t.o.seat, r = i != null ? (st.roles || [])[i] : null;
+        return `<span style="--c:${i != null ? SEAT_COLOURS[i % SEAT_COLOURS.length] : "#9aa"}"><i></i>${esc(t.o.name || "Someone")}<em>${r ? ROLE_NAME[r] : "Gallery"}</em></span>`;
+      }).join("");
+    }
+    // the director: cut to the main talker once the current shot has had its moment
+    if (cam.mode !== "auto" || !VOICE_PHASES.includes(st.phase) || now < (cam.lockUntil || 0) || cam.t < SHOT_MIN) return;
+    const best = mainTalker(now);
+    if (!best || best.o.pid === cam.subj || best.o.path.length) return;
+    const [k, w] = shotFor(best.o);
+    if (best.o.seat != null) lastSpeaker = best.o.seat;
+    cut(k, w, 4, false, false);
+    cam.subj = best.o.pid;
+    if (rank(best.o) === 3) best.shotAt = now;
+  }
   function stepCamera(dt) {
     const now = performance.now();
     if (cam.mode === "free") {
@@ -426,15 +530,15 @@ export function mount({ root, api }) {
     } else {
       if (!cam.shot || now > cam.until) {
         const [k, w] = baseShot();
-        if (!cam.shot || cam.kind !== k || cam.who !== w) cut(k, w, 6, false);
+        if (!cam.shot || cam.kind !== k || cam.who !== w) cut(k, w, 6, false, false);
         else cam.until = now + 6000;
       } else if (now > (cam.checkAt || 0)) {
         // people walk about: if someone has stepped right in front of the lens, find a new shot
         cam.checkAt = now + 300;
         if (cam.kind !== "wide" && !clearView(cam.shot.pos, cam.shot.look, cam.who, 0.4)) {
           const [k, w] = baseShot();
-          cut(k, w, 5, true);
-          if (!clearView(cam.shot.pos, cam.shot.look, cam.who, 0.4)) cut("wide", null, 5, true);
+          cut(k, w, 5, true, false);
+          if (!clearView(cam.shot.pos, cam.shot.look, cam.who, 0.4)) cut("wide", null, 5, true, false);
         }
       }
       cam.t += dt;
@@ -525,7 +629,10 @@ export function mount({ root, api }) {
     const html = `<b>${esc(main)}</b><span class="kc-ph-t"></span>`;
     if (hud.main.innerHTML !== html) hud.main.innerHTML = html;
     const caseLine = s.case ? `Case ${s.ci + 1} of ${s.caseCount}` : "";
-    const sh = `${esc(sub)}${caseLine ? `<em>${caseLine}</em>` : ""}`;
+    // the crowd meter: what the room has given whoever has the floor (laughs and claps count for the Crowd favourite)
+    const cn = s.crowdNow || {};
+    const meter = REACTS.filter(x => cn[x.kind]).map(x => `<i class="c-${x.kind}" title="${x.label}">${iconSvg(x.icon, 12)}${cn[x.kind]}</i>`).join("");
+    const sh = `${esc(sub)}${meter ? `<span class="kc-meter">${meter}</span>` : ""}${caseLine ? `<em>${caseLine}</em>` : ""}`;
     if (hud.sub.innerHTML !== sh) hud.sub.innerHTML = sh;
   }
 
@@ -534,7 +641,7 @@ export function mount({ root, api }) {
   function drawSide() {
     const s = st, r = role();
     const w = s.myWitness;
-    const key = JSON.stringify([r, s.ci, w && w.name, s.stand === mySeat(), s.phase === "intro" || s.phase === "prep"]);
+    const key = JSON.stringify([r, s.ci, w && w.name, s.stand === mySeat(), s.phase === "intro" || s.phase === "prep", s.case && s.case.defendant.name]);
     if (key === sideKey) return;
     sideKey = key;
     if (!s.case) { hud.side.innerHTML = ""; return; }
@@ -571,7 +678,7 @@ export function mount({ root, api }) {
     // the judge's verdict panel isn't rebuilt as the jury's votes come in (that would drop the sentence they're typing)
     const judging = r === "judge" && (ph === "deliberate" || ph === "verdict");
     const key = JSON.stringify([r, judging ? "v" : ph, s.ci, s.step, s.floor, s.presented, s.stand, (s.hand || []).map(c => c.id), s.blanks, s.objectionsLeft, s.nodded, s.nods,
-      s.myVote, judging ? null : s.jury, !!s.objection, s.verdict && s.verdict.guilty, (s.seats || []).length, s.ownCharge, s.pressLeft, Object.keys(s.witnesses || {}).length, handOpen]);
+      s.myVote, s.myFav, judging ? null : s.jury, !!s.objection, s.verdict && s.verdict.guilty, (s.seats || []).length, s.ownCharge, s.pressLeft, Object.keys(s.witnesses || {}).length, handOpen]);
     if (key === bottomKey) {
       const head = judging && hud.bottom.querySelector(".kc-vhead span");
       if (head) head.textContent = juryLine(s);
@@ -636,15 +743,21 @@ export function mount({ root, api }) {
       html += canSign() ? `<div class="kc-acts kc-signrow">${signBtn}</div>` : "";
       html += s.myVote ? `<div class="kc-acts"><span class="kc-note">You voted <b>${s.myVote === "guilty" ? "guilty" : "not guilty"}</b>. Waiting for the judge.</span></div>` :
         `<div class="kc-vote"><p>Members of the jury: what's your verdict?</p><div class="kc-rulebtns"><button type="button" class="kc-big bad" data-vote="guilty">Guilty</button><button type="button" class="kc-big good" data-vote="not">Not guilty</button></div></div>`;
+      // the jury's favourite: who argued best (anyone in court but the judge and yourself), +1 to whoever gets the most
+      const favs = (s.seats || []).map((x, i) => [x, i]).filter(([, i]) => s.roles[i] !== "judge" && i !== seat);
+      if (favs.length) html += `<div class="kc-fav"><small>Best in court? <em>+1 to the jury's favourite</em></small><div>${favs.map(([x, i]) =>
+        `<button type="button" class="kc-favbtn r-${s.roles[i]}${s.myFav === i ? " on" : ""}" data-fav="${i}">${esc(x.name)}<em>${ROLE_NAME[s.roles[i]]}</em></button>`).join("")}</div></div>`;
     } else if (r === "witness" || r === "jury") {
-      html += `<div class="kc-acts"><span class="kc-note">${r === "witness" ? (s.stand === seat ? "You're on the stand: talk! Answer whatever the lawyer asks, in character." : "Wait to be called to the stand. Jump in with lines any time.") : "Listen to both sides. You'll vote when they're done."}</span>${canSign() ? signBtn : ""}</div>`;
+      html += `<div class="kc-acts"><span class="kc-note">${r === "witness" ? (s.stand === seat ? "You're on the stand: talk! Answer whatever the lawyer asks, in character." : "Wait to be called to the stand. Shout from the bench any time.") : "Listen to both sides. You'll vote when they're done."}</span>${canSign() ? signBtn : ""}</div>`;
     } else if (r === "bailiff" || r === "journalist") {
       html += `<div class="kc-acts"><span class="kc-note">${r === "bailiff" ? "Keep the court in order. Your tools are on the left." : st.pressLeft ? "Got a story? Print your front page (J) while the trial is on." : "Your front page is out. Watch the fallout."}</span></div>`;
     } else if (canSign()) {
       html += `<div class="kc-acts"><span class="kc-note">You're in the gallery. Hold up a sign if you've got something to say.</span>${signBtn}</div>`;
     }
     hud.bottom.innerHTML = html;
-    hud.bottom.className = "kc-bottom" + (html ? "" : " empty");
+    // a row with nothing in it (a lawyer while the jury is out) would leave an empty pill at the bottom of the screen
+    for (const row of hud.bottom.querySelectorAll(".kc-acts")) if (!row.children.length && !row.textContent.trim()) row.remove();
+    hud.bottom.className = "kc-bottom" + (hud.bottom.children.length ? "" : " empty");
   }
   const SIGN_PHASES = ["opening", "turn", "closing", "objection", "twist", "deliberate", "verdict"];
   const canSign = () => SIGN_PHASES.includes(st.phase) && (role() === "jury" || (role() === "witness" && st.stand !== mySeat()) || (mySeat() == null && !st.spectatingBot));
@@ -681,6 +794,7 @@ export function mount({ root, api }) {
     if (b.dataset.call) { api.send("call", { witness: +b.dataset.call }); return; }
     if (b.dataset.summon) { api.send("summon", { witness: +b.dataset.summon }); return; }
     if (b.dataset.vote) { api.send("vote", { verdict: b.dataset.vote }); play("click"); return; }
+    if (b.dataset.fav) { const i = +b.dataset.fav; api.send("fav", { seat: st.myFav === i ? null : i }); play("click"); return; }
     if (b.dataset.v) { verdictPick.guilty = b.dataset.v === "guilty"; bottomKey = ""; drawBottom(); return; }
     if (b.dataset.sent) { verdictPick.pick = +b.dataset.sent; verdictPick.own = ""; bottomKey = ""; drawBottom(); return; }
     const a = b.dataset.act;
@@ -713,6 +827,45 @@ export function mount({ root, api }) {
     }
   });
   hud.bottom.addEventListener("change", e => { if (e.target.tagName === "SELECT") verdictPick.star = e.target.value === "" ? null : +e.target.value; });
+
+  // ---- "Stuck?": lines to try for whoever has to talk -----------------------------------------------------------------
+  // The server sends a few for the lawyer on the floor (a line for their statement, ways to sell the card they just
+  // played, questions for the witness), the witness on the stand and the judge. One shows at a time; ↻ (or T) flicks
+  // to the next. Hide it and it stays a small "Stuck?" button (remembered on this browser).
+  let tipsKey = "", tipI = 0, tipKind = "", tipLines = "";
+  let tipsOpen = (() => { try { return localStorage.getItem("ace-court-tips") !== "0"; } catch { return true; } })();
+  function drawTips() {
+    const p = st.prompts;
+    if (!p || !p.lines || !p.lines.length) { if (!hud.tips.hidden) { hud.tips.hidden = true; tipsKey = ""; } return; }
+    const key = JSON.stringify([p.kind, p.lines, tipsOpen]);
+    if (key === tipsKey) return;
+    // a new set of lines (the next turn, a witness called up) starts from the first one; ↻ only moves tipI
+    const lk = JSON.stringify(p.lines);
+    if (p.kind !== tipKind || lk !== tipLines) { tipKind = p.kind; tipLines = lk; tipI = 0; }
+    tipsKey = key;
+    tipI %= p.lines.length;
+    hud.tips.hidden = false;
+    hud.tips.className = "kc-tips" + (tipsOpen ? " open" : "") + " k-" + p.kind;
+    hud.tips.innerHTML = tipsOpen ? `<p class="kc-tiph">${iconSvg("lightbulb", 15)} ${esc(TIP_TITLE[p.kind] || "Stuck? Try")}<button type="button" data-tip="hide" title="Hide these" aria-label="Hide">×</button></p>
+      <q>${esc(p.lines[tipI])}</q>
+      <button type="button" class="kc-tipnext" data-tip="next">↻ Another <kbd>T</kbd><small>${tipI + 1} of ${p.lines.length}</small></button>` :
+      `<button type="button" class="kc-tipopen" data-tip="show">${iconSvg("lightbulb", 15)} Stuck? <kbd>T</kbd></button>`;
+  }
+  function nextTip() {
+    if (!tipsOpen) { setTipsOpen(true); return; }
+    tipI++; tipsKey = ""; drawTips(); play("click");
+  }
+  function setTipsOpen(on) {
+    tipsOpen = on; tipsKey = "";
+    try { localStorage.setItem("ace-court-tips", on ? "1" : "0"); } catch { /* private mode */ }
+    drawTips();
+  }
+  hud.tips.addEventListener("click", e => {
+    const b = e.target.closest("[data-tip]");
+    if (!b) return;
+    if (b.dataset.tip === "next") nextTip();
+    else setTipsOpen(b.dataset.tip === "show");
+  });
 
   // ---- Modals: a card up close, writing a card, picking an objection --------------------------------------------------------
   function modal(html, onClick) {
@@ -794,10 +947,23 @@ export function mount({ root, api }) {
   }
 
   // ---- Case file drawer ----------------------------------------------------------------------------------------------------
+  // the case file stays up to date while it's open (a twist adds a fact, exhibits go up, scores move)
+  let drawerKey = "";
+  function refreshCaseFile() {
+    const s = st;
+    const k = JSON.stringify([s.ci, s.case && s.case.facts, s.case && s.case.defendant.name, s.case && s.case.charge, (s.exhibits || []).map(x => [x.letter, x.struck]), s.scores]);
+    if (k === drawerKey) return;
+    const box = hud.drawer.querySelector(".kc-dbox"), top = box ? box.scrollTop : 0;
+    hud.drawer.hidden = true;
+    openCaseFile();
+    const nb = hud.drawer.querySelector(".kc-dbox");
+    if (nb) nb.scrollTop = top;
+  }
   function openCaseFile() {
     const s = st, c = s.case;
     if (!c) return;
     if (!hud.drawer.hidden) { hud.drawer.hidden = true; return; }
+    drawerKey = JSON.stringify([s.ci, c.facts, c.defendant.name, c.charge, (s.exhibits || []).map(x => [x.letter, x.struck]), s.scores]);
     const scores = (s.seats || []).map((x, i) => [x.name, s.scores ? s.scores[i] : 0, s.roles[i]]).sort((a, b) => b[1] - a[1]);
     hud.drawer.innerHTML = `<div class="kc-dbox">
       <button type="button" class="kc-x" data-close aria-label="Close">×</button>
@@ -962,6 +1128,7 @@ export function mount({ root, api }) {
       moment(`<b class="kc-vv">${v.guilty ? "GUILTY" : "NOT GUILTY"}</b>
         ${v.guilty ? `<p class="kc-vs"><small>The court sentences ${esc(s.case.defendant.name)} to</small>${esc(v.sentence)}</p>` : `<p class="kc-vs"><small>${esc(s.case.defendant.name)}</small>walks free</p>`}
         ${v.star != null ? `<p class="kc-vstar">${iconSvg("award", 16)} Star of the trial: <b>${esc(name(v.star))}</b></p>` : ""}
+        ${v.fav != null || v.crowd != null ? `<p class="kc-vstar kc-vcrowd">${v.fav != null ? `${iconSvg("heart", 15)} Jury's favourite: <b>${esc(name(v.fav))}</b>` : ""}${v.fav != null && v.crowd != null ? " · " : ""}${v.crowd != null ? `${iconSvg("smile", 15)} Crowd favourite: <b>${esc(name(v.crowd))}</b>` : ""}</p>` : ""}
         <ul class="kc-gain">${gained.map(([n, p, list]) => `<li><b>${esc(n)}</b> +${p}<small>${whyList(list)}</small></li>`).join("")}</ul>`, "kc-verdict-m " + (v.guilty ? "guilty" : "free"), 9500);
       if (window.AceFX && !v.guilty) AceFX.confetti(120);
     }, 2300);
@@ -1007,7 +1174,7 @@ export function mount({ root, api }) {
   let powersKey = "";
   function drawPowers() {
     const s = st, r = role();
-    const key = JSON.stringify([r, s.phase, s.balls, s.pressLeft, (s.leans || {})[me()], s.ci]);
+    const key = JSON.stringify([r, s.phase, s.balls, s.pressLeft, (s.leans || {})[me()], s.ci, myFloor()]);
     if (key === powersKey) return;
     powersKey = key;
     let h = "";
@@ -1023,12 +1190,15 @@ export function mount({ root, api }) {
         h += `<div class="kc-lean"><small>Your desk light</small><button type="button" class="kc-pow g${l === "guilty" ? " on" : ""}" data-lean="guilty">Guilty</button><button type="button" class="kc-pow n${l === "not" ? " on" : ""}" data-lean="not">Not guilty</button></div>`;
       }
     }
+    // the crowd buttons: everyone who isn't the one talking from the floor
+    if (canReact()) h += `<div class="kc-crowdbtns"><small>React</small>${REACTS.map(x => `<button type="button" class="kc-pow kc-react" data-react="${x.kind}" title="${x.label} (${x.key})">${iconSvg(x.icon, 16)}<span>${x.label}</span><kbd>${x.key}</kbd></button>`).join("")}</div>`;
     hud.powers.innerHTML = h;
   }
   hud.powers.addEventListener("click", e => {
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
     if (b.dataset.lean) { const cur = (st.leans || {})[me()]; api.send("lean", { lean: cur === b.dataset.lean ? "" : b.dataset.lean }); play("click"); return; }
+    if (b.dataset.react) { react(b.dataset.react); b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 300); return; }
     usePower(b.dataset.pow);
   });
   function usePower(kind) {
@@ -1098,7 +1268,72 @@ export function mount({ root, api }) {
       else if (e.kind === "joey" && t) { poof(t); play("laugh"); if (cam.mode === "auto") cut("person", t, 3); if (e.target === me()) moment(`<b>You're a joey!</b><small>Hop hop. Ask the judge to bonk you back.</small>`, "kc-nod", 2600); }
       else if (e.kind === "unjoey" && t) { poof(t); play("chime"); }
       else if (e.kind === "press") showPress();
+      else if (e.kind === "react") crowdReact(by, e.what, e.by === me());
     }
+  }
+
+  // ---- The crowd: gasps, laughs, claps and boos ------------------------------------------------------------------------
+  // Each one pops a comic word over the person's head, gives them a little action, and plays the crowd sound. A dozen
+  // laughs at once would be a wall of noise: each sound plays at most every 0.35 s, the words still all pop.
+  const lastCrowdSound = {};
+  function crowdReact(o, kind, mine) {
+    const r = REACTS.find(x => x.kind === kind);
+    if (!r) return;
+    if (o) {
+      popWord(o, r.word, r.colour);
+      if (!o.av.joey && !o.av.seated) o.av.do(r.act, 1.2);
+      else if (!o.av.joey) o.av.setFace(kind === "boo" ? "angry" : kind === "gasp" ? "o" : "grin", 1.6);
+    }
+    const now = performance.now();
+    if (now - (lastCrowdSound[kind] || 0) > 350 || mine) {
+      lastCrowdSound[kind] = now;
+      play(kind === "gasp" ? "gasp" : kind);
+      if (kind !== "boo") sounds.play("murmurUp");
+    }
+  }
+  /** A comic word ("HA HA!") over someone's head: a sprite that rises and fades over a second and a half. */
+  const pops = [];
+  const popTex = new Map();
+  function popWord(o, word, colour) {
+    const k = word + colour;
+    let tex = popTex.get(k);
+    if (!tex) {
+      const c = document.createElement("canvas"); c.width = 512; c.height = 160;
+      const g = c.getContext("2d");
+      g.font = '900 92px "Arial Black", Impact, system-ui, sans-serif'; g.textAlign = "center"; g.textBaseline = "middle";
+      g.lineJoin = "round"; g.lineWidth = 18; g.strokeStyle = "#140c06"; g.strokeText(word, 256, 84, 490);
+      g.fillStyle = colour; g.fillText(word, 256, 84, 490);
+      tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      popTex.set(k, tex);
+    }
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(0.9, 0.28, 1);
+    sp.userData.live = true;
+    const h = headOf(o);
+    sp.position.set(h.x + (Math.random() - 0.5) * 0.3, h.y + 0.45, h.z);
+    sp.renderOrder = 5;
+    scene.add(sp);
+    pops.push({ sp, t: 0, y: sp.position.y, wob: Math.random() * 6 });
+    while (pops.length > 24) { const old = pops.shift(); scene.remove(old.sp); old.sp.material.dispose(); }
+  }
+  function stepPops(dt) {
+    for (let i = pops.length - 1; i >= 0; i--) {
+      const p = pops[i];
+      p.t += dt;
+      const k = p.t / 1.6;
+      p.sp.position.y = p.y + k * 0.55;
+      p.sp.material.opacity = k < 0.15 ? k / 0.15 : Math.max(0, 1 - (k - 0.55) / 0.45);
+      p.sp.material.rotation = Math.sin(p.t * 9 + p.wob) * 0.06;
+      const s = 1 + Math.min(1, p.t * 8) * 0.12;
+      p.sp.scale.set(0.9 * s, 0.28 * s, 1);
+      if (k >= 1) { scene.remove(p.sp); p.sp.material.dispose(); pops.splice(i, 1); }
+    }
+  }
+  const canReact = () => REACT_PHASES.includes(st.phase) && (mySeat() != null || !st.spectatingBot) && !myFloor();
+  function react(kind) {
+    if (!canReact()) return;
+    api.send("react", { kind });
   }
   function stepFlying(dt) {
     for (let i = flying.length - 1; i >= 0; i--) {
@@ -1234,6 +1469,9 @@ export function mount({ root, api }) {
     if (!hud.modal.hidden) { if (e.key === "Escape") closeModal(); return; }
     const k = e.key.toLowerCase(), r = role();
     if (e.key === "Escape") { hud.drawer.hidden = true; return; }
+    const rx = REACTS.find(x => x.key === k);
+    if (rx && canReact()) { react(rx.kind); return; }
+    if (k === "t" && st.prompts) { nextTip(); return; }
     if (k === "f") openCaseFile();
     else if (k === "c") setCam(cam.mode === "auto" ? "free" : "auto");
     else if (k === "e" && hud.bottom.querySelector("[data-act=hand]")) toggleHand();
@@ -1327,7 +1565,8 @@ export function mount({ root, api }) {
     drawPhase(); drawSide(); drawBottom();
     drawSays(firstUpdate);
     drawSigns(firstUpdate);
-    applyPowers(); drawPowers(); drawStatus();
+    applyPowers(); drawPowers(); drawStatus(); drawTips();
+    if (!hud.drawer.hidden) refreshCaseFile();
     processEvents(firstUpdate);
     if (s.press && firstUpdate) pressShown = s.press.n;
     if (s.fx && fxN !== null && s.fx.n !== fxN) onFx(s.fx);
@@ -1351,7 +1590,9 @@ export function mount({ root, api }) {
     stepCamera(dt);
     court.update(now / 1000);
     stepHush();
+    stepTalk(now);
     stepFlying(dt);
+    stepPops(dt);
     if ((frame.n = (frame.n || 0) + 1) % 15 === 0) { drawStatus(); for (const o of people.values()) if (o.pid) o.av.setCuffed(left("cuffs", o.pid) > 0); }
     drawClock();
     if (voice) {

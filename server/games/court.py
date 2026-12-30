@@ -21,10 +21,14 @@ Two room options add to that:
     dock    "Put a player in the dock": the defendant takes the name of someone at the table (one of the jury or
             witnesses), everywhere in the case file, so the court tries one of your friends
 
-Talking is by voice (the page has optional court voice) or typed lines that pop up over a character's head.
+Talking is by voice (the court voice on the page, a plain group call). Only bots "type": their lines pop up over
+their heads. Everyone who isn't arguing has something to do too: the crowd buttons (gasp, laugh, clap, boo) play
+for the whole room and count towards the Crowd favourite, the jury picks who argued best, and whoever is on the
+floor or the stand can open a "Stuck?" card of lines and questions to try (from the `prompts` in cases.json).
 
 Points: winning side's lawyer 3, each judge's nod 1, a sustained objection 1, a witness whose secret side wins 2,
-each juror who called it right 1, the judge's Star of the trial 2, and the judge 2 when the verdict matches the jury.
+each juror who called it right 1, the judge's Star of the trial 2, the judge 2 when the verdict matches the jury,
+the jury's favourite 1 and the Crowd favourite (most laughs and claps on the floor) 1.
 
 Cases, evidence, sentences, witness agendas and the bots' lines come from party/court/cases.json (format: CASES.md).
 """
@@ -72,6 +76,16 @@ MAX_NOTE = 90
 SAY_GAP = 1.2                 # seconds between typed lines from one person
 GAVEL_GAP = 1.5
 SENTENCE_CHOICES = 3
+# crowd reactions: anyone in court (gallery too) can gasp, laugh, clap or boo; every screen plays it over the
+# person, and laughs + claps while a lawyer has the floor count towards that case's Crowd favourite
+REACTIONS = ("gasp", "laugh", "clap", "boo")
+REACT_GAP = 1.5               # seconds between reactions from one person
+REACT_PHASES = ("opening", "turn", "closing", "objection", "twist", "deliberate", "verdict", "ruling")
+CROWD_MIN = 3                 # laughs + claps a lawyer needs before they can be the Crowd favourite
+CROWD_EACH = 3                # reactions one person can add to the tally per statement or turn (spam still plays, it just doesn't count)
+CROWD_POINTS = 1
+FAV_POINTS = 1                # the jury's favourite: the person most jurors picked as best in court
+PROMPTS_SENT = 4              # "Stuck?" lines sent to whoever needs them (they flick through them on the page)
 TWIST_SECONDS = 10            # how long the court stops for BREAKING NEWS before the trial carries on
 TWIST_BLANKS = 1              # fresh blank cards each lawyer gets when a twist lands
 MAX_TWIST_TITLE = 60
@@ -232,7 +246,7 @@ def load_cases():
             raw = json.load(f)
     except (OSError, ValueError):
         return FALLBACK
-    out = {"cases": [], "evidence": [], "sentences": [], "agendas": [], "objections": [], "bot": {}, "twists": []}
+    out = {"cases": [], "evidence": [], "sentences": [], "agendas": [], "objections": [], "bot": {}, "twists": [], "prompts": {}}
     for c in raw.get("cases") or []:
         try:
             d = c.get("defendant") or {}
@@ -267,6 +281,9 @@ def load_cases():
     out["twists"] = [x for x in (_twist(t) for t in raw.get("twists") or []) if x]
     bot = raw.get("bot") or {}
     out["bot"] = {k: [clean(x, MAX_SAY) for x in v if clean(x, MAX_SAY)] for k, v in bot.items() if isinstance(v, list)}
+    # "Stuck?" prompts for people: questions to ask a witness, tips for the stand and the bench, ways to spin a card
+    prompts = raw.get("prompts") or {}
+    out["prompts"] = {k: [clean(x, MAX_SAY) for x in v if clean(x, MAX_SAY)] for k, v in prompts.items() if isinstance(v, list)}
     for k in ("cases", "evidence", "sentences", "agendas", "objections", "twists"):
         if not out[k]:
             out[k] = FALLBACK[k]
@@ -434,6 +451,9 @@ class Court(SeatedGame):
             # closings when there's only one exchange), and the twist itself once it has happened
             "twist": None, "twist_at": 2 + 2 * max(1, (exch + 1) // 2) if s["options"].get("twists", "on") == "on" else -1,
             "docked": docked,
+            # the crowd: reactions per lawyer while they had the floor ({seat: {"laugh": n, ...}}), the loudest single
+            # part of the trial (for the court record), and each juror's pick for best in court ({pid: seat})
+            "crowd": {}, "loud": None, "loud_now": None, "react_at": {}, "react_n": {}, "favs": {},
         })
         s["case"]["facts"] = list(s["case"]["facts"])   # a twist adds a fact: never touch the shared case file
         names = ", ".join(f"{self._name(room, s, i)} ({r})" for i, r in enumerate(roles) if r in ("judge",) + SIDES)
@@ -461,6 +481,7 @@ class Court(SeatedGame):
             if hand:
                 self._present(room, s, seat, random.choice(hand)["id"], auto=True)
         s["objection"] = None
+        self._close_loud(s)
         s["step"] += 1
         s["presented"] = None
         s["nodded"] = False
@@ -508,6 +529,7 @@ class Court(SeatedGame):
         self._fx(s, "twist", title=t["title"], text=t["text"])
 
     def _to_deliberate(self, room, s, now):
+        self._close_loud(s)
         s["stand"] = None
         s["phase"] = "deliberate"
         s["until"] = now + self._t(s, "deliberate")
@@ -553,15 +575,27 @@ class Court(SeatedGame):
             self._add(s, judge, JUDGE_POINTS, "Agreed with the jury")
         if star is not None and star != judge:
             self._add(s, star, STAR_POINTS, "Star of the trial")
+        crowd = self._crowd_favourite(s)
+        if crowd is not None:
+            self._add(s, crowd, CROWD_POINTS, "Crowd favourite")
+        fav = self._jury_favourite(s)
+        if fav is not None:
+            self._add(s, fav, FAV_POINTS, "The jury's favourite")
+        loud = s.get("loud")
         name = case["defendant"]["name"]
         s["verdict"] = {"guilty": guilty, "sentence": sentence if guilty else "", "star": star, "auto": auto,
-                        "jury": [g, ng]}
+                        "jury": [g, ng], "crowd": crowd, "fav": fav}
         s["history"].append({"title": case["title"], "defendant": name, "guilty": guilty,
                              "sentence": sentence if guilty else "", "judge": self._name(room, s, judge),
                              "winner": self._name(room, s, win), "star": self._name(room, s, star) if star is not None else "",
                              "charge": case.get("charge", ""), "jury": [g, ng],
                              "exhibits": [{"letter": x["letter"], "title": x["title"], "struck": x["struck"]} for x in s["exhibits"]],
                              "twist": dict(s["twist"]) if s.get("twist") else None,
+                             "crowd": self._name(room, s, crowd) if crowd is not None else "",
+                             "fav": self._name(room, s, fav) if fav is not None else "",
+                             # the loudest part of the trial: whose statement or turn got the most reactions
+                             "loudest": {"who": self._name(room, s, loud["seat"]), "part": loud["part"], "n": loud["n"],
+                                         "counts": dict(loud["counts"])} if loud else None,
                              "papers": list(s.get("papers", []))})
         if guilty:
             self._log(s, f"GUILTY! {name} is sentenced to: {sentence}.", "bad")
@@ -569,6 +603,10 @@ class Court(SeatedGame):
             self._log(s, f"NOT GUILTY! {name} walks free.", "good")
         if star is not None:
             self._log(s, f"Star of the trial: {self._name(room, s, star)}.", "good")
+        if fav is not None:
+            self._log(s, f"The jury's favourite: {self._name(room, s, fav)}.", "good")
+        if crowd is not None:
+            self._log(s, f"Crowd favourite: {self._name(room, s, crowd)}.", "good")
         self._fx(s, "verdict", judge, guilty=guilty)
         s["phase"] = "ruling"
         s["until"] = now + self._t(s, "ruling")
@@ -583,10 +621,76 @@ class Court(SeatedGame):
         g, ng = self._tally(s)
         score += (g - ng) * 0.7 + random.uniform(-1.2, 1.2)
         guilty = score > 0 if score else random.random() < 0.5
-        others = [i for i, r in enumerate(s["roles"]) if r != "judge"]
-        talked = [i for i in others if any(x["seat"] == i for x in s["says"])] or others
-        star = random.choice(talked) if talked else None
+        star = self._best_in_court(s)
         self._rule(room, s, guilty, random.choice(s["sentences"]) if s["sentences"] else "Community service", star, now, auto=True)
+
+    def _best_in_court(self, s):
+        """The judge's Star of the trial when the judge doesn't pick (a bot, or the clock ran out): whoever did the
+        most that the court noticed. People talk by voice, which the server never hears, so it goes on the judge's
+        nods, sustained objections, the crowd's laughs and claps, and the jury's picks; lawyers break ties."""
+        score = {}
+        for i, r in enumerate(s["roles"]):
+            if r == "judge":
+                continue
+            c = s.get("crowd", {}).get(i, {})
+            score[i] = (2 * s["nods"].get(i, 0) + 0.5 * (c.get("laugh", 0) + c.get("clap", 0))
+                        + sum(1 for v in s.get("favs", {}).values() if v == i)
+                        + sum(1 for why, _ in s["gained"].get(i, []) if why == "Objection sustained")
+                        + (0.3 if r in SIDES else 0) + random.uniform(0, 0.25))
+        return max(score, key=score.get) if score else None
+
+    def _crowd_favourite(self, s):
+        """The lawyer whose floor time got the most laughs and claps (at least CROWD_MIN, and a clear winner)."""
+        tot = sorted(((c.get("laugh", 0) + c.get("clap", 0), seat) for seat, c in s.get("crowd", {}).items()), reverse=True)
+        if not tot or tot[0][0] < CROWD_MIN or (len(tot) > 1 and tot[1][0] == tot[0][0]):
+            return None
+        return tot[0][1]
+
+    def _jury_favourite(self, s):
+        """The person most jurors picked as best in court (a clear winner only)."""
+        n = {}
+        for seat in s.get("favs", {}).values():
+            n[seat] = n.get(seat, 0) + 1
+        top = sorted(n.items(), key=lambda kv: -kv[1])
+        if not top or (len(top) > 1 and top[1][1] == top[0][1]):
+            return None
+        return top[0][0]
+
+    def _close_loud(self, s):
+        """A part of the trial has ended: if it got more reactions than the loudest so far, it's the new loudest."""
+        cur = s.get("loud_now")
+        s["loud_now"] = None
+        if cur and cur["n"] >= CROWD_MIN and cur["n"] > ((s.get("loud") or {}).get("n") or 0):   # a couple of claps isn't a moment
+            s["loud"] = cur
+
+    def _react(self, room, s, pid, data):
+        """A gasp, a laugh, a clap or a boo from anyone in court. Every screen plays it over the person; while a lawyer
+        has the floor, laughs and claps count towards the Crowd favourite (not their own, and not their opponent's)."""
+        kind = str(data.get("kind") or "")
+        if kind not in REACTIONS:
+            return "Gasp, laugh, clap or boo."
+        if s["phase"] not in REACT_PHASES:
+            return None
+        now = time.time()
+        if now - s["react_at"].get(pid, 0) < REACT_GAP:
+            return None                                   # quietly drop spam: the button just doesn't fire again yet
+        s["react_at"][pid] = now
+        self._event(s, "react", by=pid, what=kind)
+        floor = self._floor(s)
+        me = self.seat_of(s, pid)
+        counted = s.setdefault("react_n", {})
+        k = f"{pid}/{s['step']}"
+        if floor is not None and s["phase"] in ("opening", "turn", "closing") and me not in [self._seat_with(s, x) for x in SIDES] \
+                and counted.get(k, 0) < CROWD_EACH:
+            counted[k] = counted.get(k, 0) + 1
+            c = s["crowd"].setdefault(floor, {})
+            c[kind] = c.get(kind, 0) + 1
+            cur = s.get("loud_now")
+            if not cur or cur["seat"] != floor or cur["step"] != s["step"]:
+                cur = s["loud_now"] = {"seat": floor, "step": s["step"], "part": s["phase"], "n": 0, "counts": {}}
+            cur["n"] += 1
+            cur["counts"][kind] = cur["counts"].get(kind, 0) + 1
+        return None
 
     def _end(self, room, s):
         s["phase"] = "done"
@@ -663,6 +767,12 @@ class Court(SeatedGame):
             why = self._blocked(s, pid, action)
             if why:
                 return why
+        if action == "react" and self.in_game(s) and "crowd" in s:
+            if self.seat_of(s, pid) is None and not (room.players.get(pid) or {}).get("sids"):
+                return None
+            return self._react(room, s, pid, data if isinstance(data, dict) else {})
+        if action == "fav" and self.in_game(s) and "favs" in s:
+            return self._fav(room, s, pid, data if isinstance(data, dict) else {})
         if action == "sign" and self.in_game(s) and self.seat_of(s, pid) is None:
             return self._sign(room, s, pid, None, data if isinstance(data, dict) else {})
         if action in ("throw", "lean") and self.in_game(s) and "pow" in s and self.seat_of(s, pid) is None:
@@ -684,6 +794,25 @@ class Court(SeatedGame):
         if v not in ("guilty", "not"):
             return "Guilty or not guilty?"
         s["votes"][pid] = v
+        return None
+
+    def _fav(self, room, s, pid, data):
+        """A juror (or someone in the gallery) picks who argued best in court: anyone seated but the judge and themselves."""
+        if s["phase"] not in ("deliberate", "verdict"):
+            return "Pick your favourite once the jury goes out."
+        seat = self.seat_of(s, pid)
+        if seat is not None and self._role(s, seat) not in ("witness", "jury"):
+            return "The jury picks the favourite."
+        try:
+            pick = int(data.get("seat"))
+        except (TypeError, ValueError):
+            pick = None
+        if pick is None:
+            s["favs"].pop(pid, None)
+            return None
+        if not 0 <= pick < len(s["seats"]) or pick == seat or self._role(s, pick) == "judge":
+            return "Pick someone else in court."
+        s["favs"][pid] = pick
         return None
 
     def _sign(self, room, s, pid, seat, data):
@@ -719,8 +848,8 @@ class Court(SeatedGame):
         return t if t > now else 0
 
     def _blocked(self, s, pid, action):
-        if action in ("vote", "rest", "verdict", "seat", "leave", "start", "admin", "options", "add_bot", "new_game") or action.startswith("admin_"):
-            return None                                  # leader tools work even for a stunned / cuffed leader
+        if action in ("vote", "rest", "verdict", "seat", "leave", "start", "admin", "options", "add_bot", "new_game", "react", "fav") or action.startswith("admin_"):
+            return None                                  # leader tools (and a gasp from the floor) work even when stunned / cuffed
         now = time.time()
         if self._until(s, "stun", pid, now) and action not in ("say",):
             return "You're seeing stars. Give it a second."
@@ -797,7 +926,7 @@ class Court(SeatedGame):
         s["press"] = {"n": s.get("evn", 0) + 1, "seat": seat, "headline": head, "panels": panels, "captions": caps, "t": round(now, 2)}
         s.setdefault("papers", []).append({"headline": head, "panels": panels, "captions": caps, "by": self._name(room, s, seat)})
         s["exhibits"].append({"id": f"press{s['ci']}-{s['pressed'][seat]}", "title": head, "note": "From the ACE Gazette's front page.",
-                              "letter": chr(65 + len(s["exhibits"]) % 26), "seat": seat, "side": None, "origin": "press", "struck": False})
+                              "letter": self._letter(s), "icon": "newspaper", "seat": seat, "side": None, "origin": "press", "struck": False})
         self._event(s, "press", by=s["seats"][seat])
         self._log(s, f"STOP THE PRESS! The ACE Gazette: \u201c{head}\u201d", "go")
         return None
@@ -810,13 +939,19 @@ class Court(SeatedGame):
                 return True
         return False
 
+    @staticmethod
+    def _letter(s):
+        """The next exhibit's letter: A to Z, then numbers (27, 28...) for a very long trial."""
+        n = len(s["exhibits"])
+        return chr(ord("A") + n) if n < 26 else str(n + 1)
+
     def _present(self, room, s, seat, card_id, auto=False):
         hand = s["hands"].get(seat) or []
         card = next((c for c in hand if c["id"] == card_id), None)
         if not card:
             return "That card isn't in your hand."
         hand.remove(card)
-        letter = chr(ord("A") + len(s["exhibits"])) if len(s["exhibits"]) < 26 else str(len(s["exhibits"]) + 1)
+        letter = self._letter(s)
         side = self._role(s, seat)
         ex = {"letter": letter, "seat": seat, "side": side, "title": card["title"], "note": card["note"],
               "icon": card["icon"], "custom": card.get("from") == "custom", "struck": False}
@@ -1184,7 +1319,16 @@ class Court(SeatedGame):
                             self._say(room, s, seat, self._bot_line(s, "call", witness=s["witness"][w]["name"], **fill)
                                       or f"I call {s['witness'][w]['name']} to the stand.")
                             changed = True
-                    if self._plan(s, tag + "/rest", now, 15, 20):
+                    # a witness on the stand (maybe a person, improvising): ask them something to answer
+                    if s["stand"] is not None:
+                        wname = s["witness"].get(s["stand"], {}).get("name", "the witness")
+                        asks = (load_cases().get("prompts") or {}).get("ask") or []
+                        for k in range(2):
+                            if asks and self._plan(s, f"{tag}/ask{k}/{s['stand']}", now, 4 + 6 * k, 6 + 6 * k):
+                                q = random.choice(asks).replace("{witness}", wname).replace("{defendant}", fill["defendant"])
+                                self._say(room, s, seat, re.sub(r"\{\w+\}", "", q).strip())
+                                changed = True
+                    if self._plan(s, tag + "/rest", now, 17, 23):    # long enough for a question or two to the stand
                         self.play(room, s, seat, "rest", {})
                         return True
             elif ph in ("opening", "turn", "closing") and role in SIDES and floor is not None and seat != floor:
@@ -1240,6 +1384,19 @@ class Court(SeatedGame):
             if role in ("jury", "witness") and s["stand"] != seat and ph in ("turn", "closing", "deliberate") and self._plan(s, tag + "/sign", now, 12, 30):
                 recent = s.get("signs") and now - s["signs"][-1]["t"] < 20
                 if not recent and random.random() < 0.25 and self._sign(room, s, pid, seat, {"text": random.choice(BOT_SIGNS)}) is None:
+                    changed = True
+            # the crowd: bots off the floor gasp at objections and twists, and laugh, clap or boo now and then
+            if role not in SIDES and ph in ("objection", "twist") and self._plan(s, tag + "/gasp", now, 0.4, 1.6) and random.random() < 0.5:
+                if self._react(room, s, pid, {"kind": "gasp"}) is None:
+                    changed = True
+            elif role not in SIDES and ph in ("opening", "turn", "closing") and self._plan(s, tag + "/react", now, 5, 25) and random.random() < 0.45:
+                if self._react(room, s, pid, {"kind": random.choice(("laugh", "laugh", "clap", "clap", "gasp", "boo"))}) is None:
+                    changed = True
+            if ph == "deliberate" and role in ("witness", "jury") and pid not in s.get("favs", {}) and self._plan(s, tag + "/fav", now, 3, 9):
+                lean = s["votes"].get(pid)
+                side = "prosecution" if lean == "guilty" else "defence" if lean == "not" else random.choice(SIDES)
+                pick = self._seat_with(s, side) if random.random() < 0.75 else random.choice([i for i, r in enumerate(s["roles"]) if r != "judge" and i != seat] or [None])
+                if pick is not None and self._fav(room, s, pid, {"seat": pick}) is None:
                     changed = True
             if ph == "twist" and role in SIDES and self._plan(s, tag + "/twist", now, 2, 6):
                 line = self._bot_line(s, "twist", **fill)
@@ -1317,7 +1474,49 @@ class Court(SeatedGame):
             out["myWitness"] = s["witness"].get(seat)
         if role == "judge":
             out["sentences"] = s["sentences"]
+        out["myFav"] = s.get("favs", {}).get(me_key) if me_key else None
+        # the crowd's laughs and claps for whoever has the floor right now (the little crowd meter)
+        fl = out["floor"]
+        out["crowdNow"] = dict((s.get("loud_now") or {}).get("counts") or {}) if fl is not None and (s.get("loud_now") or {}).get("seat") == fl else {}
+        out["prompts"] = self._prompts(room, s, seat)
         return out
+
+    def _prompts(self, room, s, seat):
+        """"Stuck?" lines for whoever has to talk right now: the lawyer on the floor (a line for their statement, a
+        way to spin the card they just played, questions for the witness on the stand), the witness on the stand
+        (ways to play it) and the judge (things to do from the bench). Picked the same way for the whole step so
+        the list doesn't jump about on every update: {"kind": what they are, "lines": [...]}, or None."""
+        if seat is None or s["phase"] not in ("opening", "turn", "closing"):
+            return None
+        role = self._role(s, seat)
+        data = load_cases()
+        pr, bot = data.get("prompts") or {}, data.get("bot") or {}
+        case = s["case"]
+        fill = {"defendant": case["defendant"]["name"], "charge": case["charge"][0].lower() + case["charge"][1:],
+                "floor": self._name(room, s, self._floor(s)) if self._floor(s) is not None else "the lawyer"}
+        kind, pool = None, []
+        if role in SIDES and seat == self._floor(s):
+            if s["stand"] is not None and s["phase"] == "turn":
+                kind, pool = "ask", pr.get("ask") or []
+                fill["witness"] = s["witness"].get(s["stand"], {}).get("name", "the witness")
+            elif s["phase"] == "turn" and s["presented"] is not None and s["presented"] >= 0:
+                kind, pool = "spin", pr.get("spin_" + role) or []
+                fill["card"] = s["exhibits"][s["presented"]]["title"]
+            elif s["phase"] in ("opening", "closing"):
+                kind, pool = s["phase"], bot.get(f"{s['phase']}_{role}") or []
+        elif role == "witness" and s["stand"] == seat:
+            kind, pool = "stand", pr.get("stand") or []
+        elif role == "judge" and self._floor(s) is not None:
+            kind, pool = "judge", pr.get("judge") or []
+        if not pool:
+            return None
+        rng = random.Random(f"{s['ci']}/{s['step']}/{kind}/{seat}/{s.get('stand')}")
+        lines = []
+        for text in rng.sample(pool, min(PROMPTS_SENT, len(pool))):
+            for k, v in fill.items():
+                text = text.replace("{" + k + "}", str(v))
+            lines.append(re.sub(r"\{\w+\}", "", text).strip())
+        return {"kind": kind, "lines": lines}
 
     def view(self, room, pid):
         out = super().view(room, pid)
