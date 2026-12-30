@@ -5,12 +5,20 @@
 // pile, meld, discard). Fill with bots works from the HUD; bots and people who play from the page or Discord sit at the
 // table as stand-in characters. G opens the full 2D game (options, the log, the admin panel) over the room.
 //
+// Dec 29 pass: cards are dealt from the button (or the stock) one after another and slide into the middle when folded
+// or thrown away; chips glide (stack -> bet -> pot -> winner); a showdown lifts the winning five and the plates say who
+// won what with which hand; your poker hand is named under your cards (cardroom/hands.js, checked against the server);
+// canasta gets the server's Hint and a Wait before the next deal; the wall boards show the standings and count down to
+// the next hand; quiet card/chip sounds (cardroom/sound.js); the lamps over the felts step out of the camera's way.
+//
 // Shared state: server/games/cardroom.py (room "hangout-cards": which game room each table plays). Each table's game
 // is an ordinary poker / canasta room (server/games/poker.py, canasta.py), joined with watch: true (server.py) so
 // walking in doesn't take a seat; if you already have a seat there (from the page or Discord) you get it back.
 // Built the same way as the Town of ACE Square (rooms/townsquare.js).
 
 import { C, moving, sofa, armchair, roundTable, floorLamp, sconce, plant, stool, bookcase, board } from "./_gameroom.js?v=20261223a";
+import { pokerHandName, winningCards } from "./cardroom/hands.js?v=20261229cr";   // "You have: Pair of Kings", showdown lifts
+import { makeCardSound } from "./cardroom/sound.js?v=20261229cr";                 // card flicks, chip clacks, your-turn chime
 
 const W = 22, D = 18, H = 4.6;
 const CARDS = "hangout-cards";
@@ -42,6 +50,8 @@ function gameUrl(id, params) {
   for (const [k, v] of Object.entries(params || {})) u.searchParams.set(k, v);
   return u.href;
 }
+/** A seat's name, with "(bot)" after a bot's name unless the name already says so ("Bot 2" not "Bot 2 (bot)"). */
+const botName = p => { const n = (p && p.name) || "Someone"; return p && p.bot && !/\bbot\b/i.test(n) ? `${n} (bot)` : n; };
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = n => Number(n || 0).toLocaleString("en-AU");
 
@@ -54,7 +64,9 @@ export default {
     const me = () => kit.me();
     let inside = false;
     const N = { sq: null, st: null, err: "" };
-    const ui = { focus: null, sel: new Set(), target: null, sitting: null, raise: null };
+    const ui = { focus: null, sel: new Set(), target: null, sitting: null, raise: null, hint: null };
+    const snd = makeCardSound();                                 // table sounds (quiet; through the Hangout's Effects volume)
+    const loud = () => inside && !kit.solo;                      // a game page's 3D view has the page's own sounds
     const stand = (kit.solo && kit.solo.seated) || new Map();   // (a game page's 3D view hides the one the camera sits behind)                        // "table:player id" -> stand-in avatar sitting in a chair
 
     // ---- The room: dark wood, deep green walls, warm lamps over the felts (matte: nothing glossy) ---------------------
@@ -161,14 +173,19 @@ export default {
         add(kit.pk.cyl(0.45, 0.06, 28, 0.02), wood, 0, 0.03, 0);
         kit.block({ x: d.x, z: d.z, w: SQ * 2 + 0.3, d: SQ * 2 + 0.3, h: TOP + 0.04 });
       }
-      // the lamp over the table (a steady warm glow: no flicker)
+      // the lamp over the table (a steady warm glow: no flicker). Its own group, so it can step out of the way when it
+      // hangs between the third-person camera and you (lampsOutOfTheWay, the same as kit.pendant lamps)
       const sr = poker ? 0.56 : 0.44;
-      add(new THREE.CylinderGeometry(0.01, 0.01, H - 2.6, 6), kit.mat("#2b2622"), 0, 2.6 + (H - 2.6) / 2, 0);
-      add(kit.pk.lathe([[0, 0.005], [sr - 0.02, 0.005], [sr, 0.02], [sr * 0.9, 0.08], [sr * 0.5, 0.22], [0.08, 0.3], [0, 0.3]], 32),
-        kit.mat("#2f4a3a", { flat: false, roughness: 0.8 }), 0, 2.4, 0);
-      add(kit.pk.lathe([[0, 0], [0.09, 0], [0.11, 0.05], [0.06, 0.09], [0, 0.09]], 16), kit.mat("#2b2622", { flat: false }), 0, 2.69, 0);
+      const lampG = new THREE.Group();
+      lampG.userData.keep = true;
+      g.add(lampG);
+      const addL = (geo, m, y) => { const o = new THREE.Mesh(geo, m); o.position.set(0, y, 0); o.castShadow = o.receiveShadow = true; lampG.add(o); return o; };
+      addL(new THREE.CylinderGeometry(0.01, 0.01, H - 2.6, 6), kit.mat("#2b2622"), 2.6 + (H - 2.6) / 2);
+      addL(kit.pk.lathe([[0, 0.005], [sr - 0.02, 0.005], [sr, 0.02], [sr * 0.9, 0.08], [sr * 0.5, 0.22], [0.08, 0.3], [0, 0.3]], 32),
+        kit.mat("#2f4a3a", { flat: false, roughness: 0.8 }), 2.4);
+      addL(kit.pk.lathe([[0, 0], [0.09, 0], [0.11, 0.05], [0.06, 0.09], [0, 0.09]], 16), kit.mat("#2b2622", { flat: false }), 2.69);
       const bulb = new THREE.Mesh(new THREE.CircleGeometry(sr - 0.06, 32), kit.glow("#ffe2b0", 0.8));
-      bulb.rotation.x = Math.PI / 2; bulb.position.set(0, 2.398, 0); bulb.userData.noShadow = true; g.add(bulb);
+      bulb.rotation.x = Math.PI / 2; bulb.position.set(0, 2.398, 0); bulb.userData.noShadow = true; lampG.add(bulb);
 
       // chairs: where they stand (world), their facing and the spots in front of them on the felt (local)
       const spots = [];
@@ -215,7 +232,10 @@ export default {
       const cards = moving(new THREE.Group());
       g.add(cards);
       kit.text({ text: d.name.toUpperCase(), w: 1.2, h: 0.16, size: 70, color: "#d8b46a", x: d.x, y: 0.28, z: d.z + (poker ? STAD.r + 0.08 : SQ + 0.13), lit: true });
-      T = { ...d, poker, g, chairs, plates, board, turnRing, button, chips, cards, live: new Map(), sock: null, code: null, v: null, err: "", ring: 0 };
+      T = { ...d, poker, g, lampG, chairs, plates, board, turnRing, button, chips, cards, live: new Map(), sock: null, code: null, v: null, err: "", ring: 0,
+        dying: [],                    // cards leaving the felt (folded, discarded): they slide to the middle, then go
+        chipNow: new Map(),           // chip key -> where that chip is drawn now ({x, y, z}); it glides to its target
+        chipList: [], chipMove: false, nextAt: 0, nextShown: -1 };
       return T;
     }
 
@@ -282,9 +302,12 @@ export default {
     }
     function closeTable(T) {
       if (T.sock) { T.sock.disconnect(); T.sock = null; }
-      T.code = null; T.v = null;
+      T.code = null; T.v = null; T.nextAt = 0;
       for (const [, m] of T.live) m.removeFromParent();
       T.live.clear();
+      for (const m of T.dying) m.removeFromParent();
+      T.dying = [];
+      T.chipNow.clear(); T.chipList = []; T.chips.count = 0; T.chipMove = false;
     }
     function act(T, type, data = {}) {
       return new Promise(resolve => {
@@ -325,10 +348,13 @@ export default {
       if (ui.sitting && ui.sitting.t === T.id && chair != null && chair !== ui.sitting.chair) sitIn(T, chair, true);
       if (ui.sitting && ui.sitting.t === T.id && chair == null && prev && v.started === prev.started) ui.sitting = null;
       if (T.poker && prev && prev.handNo !== v.handNo) ui.raise = null;
-      if (!T.poker && prev && (prev.turn !== v.turn || prev.handNo !== v.handNo)) { if (T === focusT()) { ui.sel.clear(); ui.target = null; } }
+      if (!T.poker && prev && (prev.turn !== v.turn || prev.handNo !== v.handNo)) { if (T === focusT()) { ui.sel.clear(); ui.target = null; ui.hint = null; } }
       if (prev && !prev.started && v.started && inside && chair != null) kit.toast(`${GAME_NAME[T.game]} is on at ${T.name}. Good luck!`, 3500);
       const tk = `${T.id}:${v.handNo}:${v.turn}:${v.phase}`;
-      if (myTurn(T) && tk !== lastTurnKey && inside && !kit.solo) { lastTurnKey = tk; chime(); }
+      if (myTurn(T) && tk !== lastTurnKey && loud()) { lastTurnKey = tk; snd.turn(); }
+      if (loud() && v.started && prev && prev.started && prev.handNo !== v.handNo) snd.shuffle(T.x, T.z);
+      // the next hand deals itself after a pause: count it down here (the server only says how long was left)
+      T.nextAt = v.started && v.nextIn != null ? performance.now() / 1000 + v.nextIn : 0;
       layTable(T);
       refresh();
     }
@@ -345,8 +371,11 @@ export default {
         if (T.poker) layPoker(T, v, list, chipList);
         else layCanasta(T, v, list);
       }
-      // reconcile: reuse meshes by key, new ones fly in from the middle of the table
+      // reconcile: reuse meshes by key; new ones are dealt from the dealer's button (poker) or the stock (canasta), one
+      // after another, so a new hand looks dealt rather than appearing all at once
       const keep = new Set();
+      const from = dealFrom(T);
+      let fresh = 0;
       for (const w of list) {
         keep.add(w.key);
         let m = T.live.get(w.key);
@@ -354,8 +383,10 @@ export default {
           m = new THREE.Mesh(cardGeo, [edgeMat, edgeMat, backMat, backMat, edgeMat, edgeMat]);
           m.castShadow = true; m.receiveShadow = true;
           m.rotation.order = "YXZ";
-          m.position.set(0, TOP + 0.25, 0);
-          m.userData.flip = w.up ? 0 : Math.PI;
+          m.position.set(from.x, TOP + 0.05, from.z);
+          m.userData.flip = Math.PI;                         // dealt face down, turned over on the way if it's face up
+          m.userData.wait = Math.min(fresh, 24) * 0.045;     // seconds before it leaves the deck
+          fresh++;
           T.cards.add(m);
           T.live.set(w.key, m);
         }
@@ -364,18 +395,16 @@ export default {
         m.scale.setScalar(w.s);
         m.userData.to = { x: w.x, y: TOP + 0.013 + CT / 2 * w.s + w.y, z: w.z, ry: w.ry, flip: w.up ? 0 : Math.PI, tilt: w.tilt };
       }
-      for (const [k, m] of T.live) if (!keep.has(k)) { m.removeFromParent(); T.live.delete(k); }
-      // chips
-      const col = new THREE.Color(), mtx = new THREE.Matrix4();
-      T.chips.count = Math.min(chipList.length, 420);
-      for (let i = 0; i < T.chips.count; i++) {
-        const [x, y, z, c] = chipList[i];
-        mtx.makeTranslation(x, TOP + 0.016 + y, z);
-        T.chips.setMatrixAt(i, mtx);
-        T.chips.setColorAt(i, col.set(c));
+      // cards that left (folded, discarded, a finished hand): slide into the middle and go
+      const muck = T.poker ? { x: 0, z: -0.05 } : { x: 0.14, z: 0 };
+      for (const [k, m] of T.live) if (!keep.has(k)) {
+        T.live.delete(k);
+        m.userData.to = { ...m.userData.to, x: muck.x, z: muck.z, y: TOP + 0.02, flip: Math.PI };
+        m.userData.wait = 0; m.userData.die = 0.4;
+        T.dying.push(m);
       }
-      T.chips.instanceMatrix.needsUpdate = true;
-      if (T.chips.instanceColor) T.chips.instanceColor.needsUpdate = true;
+      if (fresh && loud()) snd.cards(T.x, T.z, fresh);
+      layChips(T, chipList);
       // the dealer button and the turn ring
       const turn = v && v.started && !v.over && v.turn != null && (T.poker ? v.phase === "betting" : v.phase !== "between") ? v.turn : null;
       T.ringTo = turn != null ? 1 : 0;
@@ -389,19 +418,80 @@ export default {
       T.board.redraw();
     }
 
-    function stack(list, x, z, n, colors, h0 = 0) {
-      for (let k = 0; k < n; k++) list.push([x, h0 + k * 0.0092, z, colors[Math.floor(k / 5) % colors.length]]);
+    /** n chips in a column at (x, z) on the felt; each chip gets a key (`${key}:${k}`) so it can glide when it moves. */
+    function stack(list, key, x, z, n, colors, h0 = 0) {
+      for (let k = 0; k < n; k++) list.push([`${key}:${k}`, x, h0 + k * 0.0092, z, colors[Math.floor(k / 5) % colors.length]]);
+    }
+    /** Where new cards come from: the dealer's button at poker, the stock at canasta (table-local x, z). */
+    function dealFrom(T) {
+      const v = T.v;
+      if (T.poker && v && v.dealer != null && T.chairs[v.dealer]) return at(T.chairs[v.dealer].sp, 0.45);
+      return T.poker ? { x: 0, z: 0 } : { x: -0.14, z: 0 };
+    }
+    /**
+     * Put the chips on the felt. Chips that were already there glide to where they now belong (a bet into the pot, the
+     * pot over to whoever won it); new bets drop in. One InstancedMesh per table, so this stays one draw call.
+     */
+    function layChips(T, list) {
+      const now = T.chipNow, keep = new Set(list.map(c => c[0]));
+      // Chips that left a stack hand their spot to the chips that appear where they went: a seat's stack feeds that
+      // seat's bet ("s3" -> "b3"), and bets feed the pot ("b*" -> "pot"). Anything else just drops in.
+      const freed = {};
+      const group = k => k.split(":")[0];                       // "s3:1:4" -> "s3", "b3:2" -> "b3", "pot2:5" -> "pot2"
+      for (const [k, p] of now) if (!keep.has(k)) { const g = group(k); (freed[g] = freed[g] || []).push(p); now.delete(k); }
+      const source = k => {
+        const g = group(k);
+        if (g[0] === "b") return freed["s" + g.slice(1)];
+        if (g.startsWith("pot")) return Object.entries(freed).find(([f, l]) => f[0] === "b" && l.length)?.[1];
+        return null;
+      };
+      let added = 0, moved = 0;
+      for (const [k, x, y, z] of list) {
+        const p = now.get(k);
+        if (!p) {
+          const from = source(k), f = from && from.length ? from.pop() : null;
+          now.set(k, f ? { ...f } : { x, y: y + 0.1, z });
+          added++;
+        } else if (Math.abs(p.x - x) + Math.abs(p.z - z) > 0.01) moved++;
+      }
+      T.chipList = list.slice(0, 420);
+      T.chipMove = true;
+      const col = new THREE.Color();
+      T.chips.count = T.chipList.length;
+      T.chipList.forEach((c, i) => T.chips.setColorAt(i, col.set(c[4])));
+      if (T.chips.instanceColor) T.chips.instanceColor.needsUpdate = true;
+      drawChips(T, 1);
+      if ((added || moved) && loud() && T.v && T.v.started) snd.chips(T.x, T.z, Math.ceil((added + moved) / 4));
+    }
+    /** Move each chip a step (k = 0..1) toward its place and draw it; stops asking for frames once they've all landed. */
+    const chipM = new THREE.Matrix4();
+    function drawChips(T, k) {
+      let busy = false;
+      T.chipList.forEach(([key, x, y, z], i) => {
+        const p = T.chipNow.get(key);
+        if (!p) return;
+        p.x += (x - p.x) * k; p.y += (y - p.y) * k; p.z += (z - p.z) * k;
+        if (Math.abs(x - p.x) + Math.abs(y - p.y) + Math.abs(z - p.z) > 0.002) busy = true;
+        // chips crossing the felt lift a little, so they pass over the cards and other stacks
+        const lift = Math.min(0.05, Math.hypot(x - p.x, z - p.z) * 0.3);
+        chipM.makeTranslation(p.x, TOP + 0.016 + p.y + lift, p.z);
+        T.chips.setMatrixAt(i, chipM);
+      });
+      T.chips.instanceMatrix.needsUpdate = true;
+      T.chipMove = busy;
     }
     function layPoker(T, v, list, chipList) {
       const start = Number((v.options || {}).stack) || 1000, big = v.big || 10;
       const mine = v.mySeat;
+      const lift = winningCards(v);                            // at a showdown, the winners' five cards rise a little
+      const between = v.phase === "between" && v.results;
       (v.table || []).forEach((p, i) => {
         const ch = T.chairs[i];
         if (!ch) return;
         const sp = ch.sp, ry = Math.atan2(sp.nx, sp.nz);
         if (p.cards) p.cards.forEach((c, k) => {
           const q = at(sp, 0.6, (k - 0.5) * 0.12);
-          want(list, `h${v.handNo}:${i}:${k}`, c, q.x, q.z, { ry: ry + (k - 0.5) * 0.08, y: k * 0.003, up: c !== "??", s: i === mine ? 1.05 : 1 });
+          want(list, `h${v.handNo}:${i}:${k}`, c, q.x, q.z, { ry: ry + (k - 0.5) * 0.08, y: k * 0.003 + (lift.has(c) ? 0.012 : 0), up: c !== "??", s: i === mine ? 1.05 : 1 });
         });
         // the seat's points: three little columns (red, blue, black)
         if (p.chips > 0) {
@@ -409,21 +499,40 @@ export default {
           const per = Math.ceil(n / 3);
           for (let c = 0; c < 3; c++) {
             const q = at(sp, 0.64 - (c === 2 ? 0.06 : 0), 0.24 + (c % 2) * 0.06 + (c === 2 ? 0.03 : 0));
-            stack(chipList, q.x, q.z, Math.max(0, Math.min(per, n - c * per)), [["#b3261e", "#1f4f9e", "#1b1b1b"][c]]);
+            stack(chipList, `s${i}:${c}`, q.x, q.z, Math.max(0, Math.min(per, n - c * per)), [["#b3261e", "#1f4f9e", "#1b1b1b"][c]]);
           }
         }
-        if (p.bet > 0) {
+        if (p.bet > 0 && !between) {
           const q = at(sp, 0.38);
-          stack(chipList, q.x, q.z, Math.max(1, Math.min(12, Math.ceil(p.bet / big))), ["#2f7d3b", "#e8e2d0"]);
+          stack(chipList, `b${i}`, q.x, q.z, Math.max(1, Math.min(12, Math.ceil(p.bet / big))), ["#2f7d3b", "#e8e2d0"]);
         }
       });
-      (v.board || []).forEach((c, k) => want(list, `b${v.handNo}:${k}`, c, (k - 2) * 0.14, 0.02, {}));
-      const pot = (v.pot || 0) - (v.table || []).reduce((t, p) => t + (p.bet || 0), 0);
+      (v.board || []).forEach((c, k) => want(list, `b${v.handNo}:${k}`, c, (k - 2) * 0.14, 0.02, { y: lift.has(c) ? 0.012 : 0 }));
+      // the pot: in the middle while the hand is on; once it's won, pushed over in front of the winner(s)
+      const pot = between ? (v.pot || 0) : (v.pot || 0) - (v.table || []).reduce((t, p) => t + (p.bet || 0), 0);
       if (pot > 0) {
         const n = Math.max(1, Math.min(60, Math.ceil(pot / big / 1.5)));
         const per = Math.ceil(n / 5);
-        for (let c = 0; c < 5; c++) stack(chipList, -0.14 + c * 0.065, -0.22 + (c % 2) * 0.03, Math.max(0, Math.min(per, n - c * per)), [["#b3261e", "#1f4f9e", "#1b1b1b", "#2f7d3b", "#e8e2d0"][c]]);
+        const winners = between ? [...new Set((v.results.pots || []).flatMap(p => p.winners || []))].filter(w => T.chairs[w]) : [];
+        for (let c = 0; c < 5; c++) {
+          let x = -0.14 + c * 0.065, z = -0.22 + (c % 2) * 0.03;
+          if (winners.length) {                                // column c goes to winner c (shared out when it's split)
+            const sp = T.chairs[winners[c % winners.length]].sp;
+            const q = at(sp, 0.36, -0.12 + (c % 3) * 0.065);
+            x = q.x; z = q.z;
+          }
+          stack(chipList, `pot${c}`, x, z, Math.max(0, Math.min(per, n - c * per)), [["#b3261e", "#1f4f9e", "#1b1b1b", "#2f7d3b", "#e8e2d0"][c]]);
+        }
       }
+    }
+    /** What each seat won in the hand that just ended: { seat: points } (from the server's results). */
+    function wonBy(v) {
+      const out = {};
+      for (const p of (v && v.results && v.results.pots) || []) {
+        const ws = p.winners || [];
+        for (const w of ws) out[w] = (out[w] || 0) + Math.floor(p.amount / ws.length);
+      }
+      return out;
     }
     function layCanasta(T, v, list) {
       const n = (v.seats || []).length;
@@ -477,16 +586,20 @@ export default {
       const P = T.plates[i], v = T.v;
       let line1 = "", line2 = "", hot = false;
       if (p) {
-        line1 = (p.name || "Someone") + (p.bot ? " (bot)" : "");
+        line1 = botName(p);
         if (v && v.started) {
           if (T.poker) {
             const t = (v.table || [])[i];
-            if (t) line2 = t.out ? "Out" : t.folded ? "Folded" : t.allin ? `All in · ${fmt(t.chips)}` : `${fmt(t.chips)} pts${t.action ? " · " + t.action : ""}`;
+            const won = v.phase === "between" ? wonBy(v)[i] : 0, res = v.results || {};
+            const hand = res.showdown && res.hands ? res.hands[String(i)] : null;
+            if (won) { line2 = `Wins ${fmt(won)}${hand ? " · " + hand : ""}`; hot = true; }
+            else if (hand && t && !t.folded) line2 = hand;                 // shown at the showdown but beaten
+            else if (t) line2 = t.out ? "Out" : t.folded ? "Folded" : t.allin ? `All in · ${fmt(t.chips)}` : `${fmt(t.chips)} pts${t.action ? " · " + t.action : ""}`;
           } else {
             const sd = v.sides ? v.sides.findIndex(s => s.includes(i)) : i;
             line2 = `${(v.counts || [])[i] ?? 0} cards · ${fmt((v.scores || [])[sd])} pts`;
           }
-          hot = !v.over && v.turn === i;
+          hot = hot || (!v.over && v.turn === i);
         } else line2 = "Ready";
       }
       const sig = [line1, line2, hot].join("|");
@@ -523,8 +636,9 @@ export default {
       else if (v.over) { l1 = "Game over"; l2 = v.result || ""; }
       else if (T.poker) {
         const who = v.turn != null && v.seats[v.turn] ? v.seats[v.turn].name : "";
-        l1 = `Hand ${v.handNo} · Pot ${fmt(v.pot)} · Blinds ${fmt(v.big / 2)}/${fmt(v.big)}`;
-        l2 = v.phase === "between" ? lastLog(v) : `${who} to act`;
+        const side = (v.pots || []).length > 1 ? ` (${v.pots.length - 1} side pot${v.pots.length > 2 ? "s" : ""})` : "";
+        l1 = `Hand ${v.handNo} · Pot ${fmt(v.pot)}${side} · Blinds ${fmt(v.big / 2)}/${fmt(v.big)}`;
+        l2 = v.phase === "between" ? winLine(v) : `${who} to act`;
       } else {
         const sc = (v.scores || []).map((s, sd) => `${sideName(v, sd)} ${fmt(s)}`).join("  ·  ");
         l1 = `Hand ${v.handNo} · to ${fmt(v.target)}`;
@@ -539,8 +653,29 @@ export default {
         g.fillText(clip(g, `${who} to ${v.phase === "draw" ? "draw" : "play"}`, w - 50), w / 2, 218);
       } else if (v && v.started) {
         g.fillStyle = "#8f866e"; g.font = "500 24px Rajdhani, system-ui, sans-serif";
-        g.fillText(clip(g, v.phase === "between" ? "" : lastLog(v), w - 50), w / 2, 218);
+        const left = T.nextAt ? Math.max(0, Math.ceil(T.nextAt - performance.now() / 1000)) : 0;
+        const l3 = v.phase === "between" ? (v.over ? "" : left ? `Next hand in ${left}s` : "") : lastLog(v);
+        g.fillText(clip(g, l3, w - 50), w / 2, 218);
       }
+      // the standings along the bottom: everyone's points at poker, each side's canastas at canasta
+      if (v && v.started && !N.err) {
+        let row = "";
+        if (T.poker) row = (v.table || []).map((p, i) => ({ n: (v.seats[i] || {}).name || "?", c: p.chips, out: p.out }))
+          .filter(p => !p.out).sort((a, b) => b.c - a.c).map(p => `${p.n} ${fmt(p.c)}`).join("   ");
+        else row = (v.canastas || []).map((c, sd) => `${sideName(v, sd)}: ${c} canasta${c === 1 ? "" : "s"}`).join("   ·   ")
+          + (v.needCanastas > 1 ? `   (${v.needCanastas} to go out)` : "");
+        g.fillStyle = "#b9a982"; g.font = "600 22px Rajdhani, system-ui, sans-serif";
+        g.fillText(clip(g, row, w - 50), w / 2, h - 30);
+      }
+    }
+    /** Who won the hand that just ended, from the server's results ("Ann wins 340 with Full house, Kings full of 3s"). */
+    function winLine(v) {
+      const won = wonBy(v), seats = Object.keys(won);
+      if (!seats.length) return lastLog(v);
+      const res = v.results || {}, names = seats.map(i => (v.seats[i] || {}).name || "?");
+      const hand = res.showdown && res.pots && res.pots[0] && res.pots[0].hand;
+      const total = seats.reduce((t, i) => t + won[i], 0);
+      return `${names.join(" & ")} ${seats.length > 1 ? "split" : "wins"} ${fmt(total)}${hand ? " with " + hand : ""}`;
     }
     const lastLog = v => { const l = (v.log || []).filter(x => x.kind !== "admin"); return l.length ? l[l.length - 1].text : ""; };
     function sideName(v, sd) {
@@ -615,11 +750,21 @@ export default {
         onExit: () => { view = null; refresh(); } });
       refresh();
     }
-    let opening = false;
+    let opening = null;                                       // the id of the table being opened, while it opens
     async function openGame(T) {
       if (opening) return;
-      opening = true;
+      opening = T.id;
       kit.toast(`Opening ${GAME_NAME[T.game]} at ${T.name}…`);
+      // Sit down straight away (whoever opens a table gets its first chair), so you're not left standing there while
+      // the games server makes the game; the table view comes once the seat is really yours.
+      const c0 = T.chairs[0];
+      if (c0 && inside) {
+        if (view) { view.release(); view = null; }
+        kit.teleport({ x: c0.x, z: c0.z, facing: c0.facing });
+        setTimeout(() => kit.emote("sit"), 40);
+        ui.sitting = { t: T.id, chair: 0 }; ui.focus = T.id;
+        hudSig = ""; renderHud();
+      }
       try {
         await leaveOtherSeats(T);
         const code = await new Promise((resolve, reject) => {
@@ -639,7 +784,7 @@ export default {
         }
       } catch (e) {
         kit.toast(e.message || "Couldn't open a game.", 5000);
-      } finally { opening = false; }
+      } finally { opening = null; hudSig = ""; }
     }
 
     // ---- Full screen: the poker / canasta page over the room --------------------------------------------------------------
@@ -692,7 +837,7 @@ export default {
     });
     strip.addEventListener("click", e => {
       const c = e.target.closest("[data-c]");
-      if (c) { const k = c.dataset.c; if (ui.sel.has(k)) ui.sel.delete(k); else ui.sel.add(k); stripSig = ""; renderStrip(); hudSig = ""; renderHud(); return; }
+      if (c) { const k = c.dataset.c; if (ui.sel.has(k)) ui.sel.delete(k); else ui.sel.add(k); ui.hint = null; stripSig = ""; renderStrip(); hudSig = ""; renderHud(); return; }
       const m = e.target.closest("[data-m]");
       if (m) { ui.target = ui.target === m.dataset.m ? null : m.dataset.m; stripSig = ""; renderStrip(); }
     });
@@ -705,7 +850,11 @@ export default {
       if (a === "view") return tableView(T);
       if (a === "open") return openGame(T);
       if (a === "myseat") { const c = myChair(T); if (c != null) sitIn(T, c); return; }
-      if (a === "sit") return chairUse(T, occupants(T).findIndex(p => !p));
+      if (a === "sit") {
+        const free = occupants(T).findIndex(p => !p);
+        if (free < 0) { kit.toast("Every chair at this table is taken. Watch, or try the other table."); return; }
+        return chairUse(T, free);
+      }
       if (a === "stand") { ui.sitting = null; return act(T, "seat", { play: false }); }
       if (a === "fill") return act(T, "fill_bots");
       if (a === "bot") return act(T, "add_bot");
@@ -731,13 +880,28 @@ export default {
           return act(T, "discard", { card: [...ui.sel][0] }).then(ok => ok && clearSel());
         }
         if (a === "clearsel") return clearSel();
+        if (a === "hint") return showHint(T);
+        if (a === "wait") return act(T, "wait");
       }
     }
-    function clearSel() { ui.sel.clear(); ui.target = null; stripSig = ""; hudSig = ""; renderStrip(); renderHud(); }
+    /** Canasta's Suggest (server/games/canasta.py suggest(): what the bots would do): pick those cards in your hand. */
+    function showHint(T) {
+      const sug = T.v && T.v.suggest;
+      if (!sug || !sug.groups || !sug.groups.length) { kit.toast("Nothing to meld right now. Draw, then throw away a card you don't need."); return; }
+      ui.sel.clear(); ui.target = null;
+      const hand = T.v.hand || [];
+      for (const g of sug.groups) for (const c of g.cards) if (hand.includes(c)) ui.sel.add(c);
+      // keep the hint's own groups: it may put wild cards on two different ranks, which picking by hand can't say
+      ui.hint = { groups: sug.groups.map(g => ({ ...g, cards: g.cards.slice() })), sig: [...ui.sel].sort().join(",") };
+      stripSig = ""; hudSig = ""; renderStrip(); renderHud();
+      kit.toast(sug.take ? "Picked: take the pile with these." : "Picked: meld these.", 3000);
+    }
+    function clearSel() { ui.sel.clear(); ui.target = null; ui.hint = null; stripSig = ""; hudSig = ""; renderStrip(); renderHud(); }
     /** Turn the picked cards into meld groups for the server: one group per rank, wild cards join the one rank picked
      *  (or the meld you tapped above your hand). Taking the pile adds its top card. */
     function groups(T, take) {
       const v = T.v, picked = [...ui.sel].filter(c => (v.hand || []).includes(c));
+      if (ui.hint && ui.hint.sig === [...picked].sort().join(",")) return ui.hint.groups;   // the Hint, as the bots planned it
       const cards = take ? [...picked, v.pileTop] : picked;
       if (!picked.length && !take) { kit.toast("Pick the cards to meld first (tap them in your hand)."); return null; }
       const rk = c => (c.startsWith("JK") ? "JK" : c[0]);
@@ -765,6 +929,7 @@ export default {
       const B = (a, label, cls = "") => btns.push(`<button type="button" data-a="${a}" class="${cls}">${label}</button>`);
       if (!sub) {
         if (!N.st) sub = "Connecting to the Card Room…";
+        else if (!st && opening === T.id) sub = `Opening the table for ${GAME_NAME[T.game]}…`;
         else if (!st) { sub = `Nobody's playing here. Sit in any chair to open a ${GAME_NAME[T.game]} table.`; B("open", "Open a table", "primary"); }
         else if (!v) sub = "Joining the table…";
         else if (!v.started || v.over) {
@@ -781,7 +946,7 @@ export default {
         } else if (T.poker) {
           const me_ = (v.table || [])[v.mySeat] || {};
           tag = `Hand ${v.handNo}`;
-          if (!seated) sub = v.phase === "between" ? lastLog(v) : `Pot ${fmt(v.pot)}. ${v.seats[v.turn] ? v.seats[v.turn].name : ""} to act. You're watching.`;
+          if (!seated) sub = v.phase === "between" ? winLine(v) + "." : `Pot ${fmt(v.pot)}. ${v.seats[v.turn] ? v.seats[v.turn].name : ""} to act. You're watching.`;
           else if (myTurn(T)) {
             const m = v.me || {};
             sub = m.owe ? `${fmt(m.owe)} to call. Pot ${fmt(v.pot)}.` : `Nothing to call. Pot ${fmt(v.pot)}.`;
@@ -797,7 +962,8 @@ export default {
             }
             B("allin", "All in", "ghost");
           } else if (v.phase === "between") {
-            sub = lastLog(v);
+            const left = T.nextAt ? Math.max(0, Math.ceil(T.nextAt - performance.now() / 1000)) : 0;
+            sub = winLine(v) + "." + (left ? ` Next hand in ${left}s.` : "");
             if (me_.cards && me_.cards[0] !== "??" && !(v.results && v.results.showdown) && !me_.folded) B("show", "Show my cards");
             if (leader) B("next", "Deal next hand", "primary");
           } else sub = me_.folded ? "You folded. Wait for the next hand." : me_.out ? "You're out of points. Watch the rest." : `${v.seats[v.turn] ? v.seats[v.turn].name : "Someone"} to act.`;
@@ -806,7 +972,12 @@ export default {
           tag = `Hand ${v.handNo}`;
           const sd = v.mySide;
           if (!seated) sub = v.phase === "between" ? lastLog(v) : `${v.seats[v.turn] ? v.seats[v.turn].name : ""} to ${v.phase === "draw" ? "draw" : "play"}. You're watching.`;
-          else if (v.phase === "between") { sub = lastLog(v); B("next", "Deal next hand", "primary"); }
+          else if (v.phase === "between") {
+            const left = T.nextAt ? Math.max(0, Math.ceil(T.nextAt - performance.now() / 1000)) : 0;
+            sub = lastLog(v) + (left ? ` Next hand in ${left}s.` : "");
+            B("next", "Deal next hand", "primary");
+            if (left) B("wait", "Wait", "ghost");                // hold the deal (e.g. to read the score table)
+          }
           else if (myTurn(T)) {
             const need = sd != null && (v.minMeld || [])[sd] ? ` Your first meld needs ${v.minMeld[sd]} points.` : "";
             if (v.phase === "draw") {
@@ -816,6 +987,7 @@ export default {
               sub = `Meld what you can, then throw one card away.${need}`;
               B("meld", ui.sel.size ? `Meld ${ui.sel.size}` : "Meld", "primary"); B("discard", "Discard", ui.sel.size === 1 ? "primary" : "");
             }
+            if (v.suggest) B("hint", "Hint", "ghost");
             if (ui.sel.size) B("clearsel", "Clear picks", "ghost");
           } else sub = `${v.seats[v.turn] ? v.seats[v.turn].name : "Someone"} to ${v.phase === "draw" ? "draw" : "play"}.`;
           if (sd != null) tag += ` · ${fmt((v.scores || [])[sd])} pts`;
@@ -845,7 +1017,10 @@ export default {
       if (inside && !fullP && v && v.started && v.mySeat != null) {
         if (T.poker) {
           const p = (v.table || [])[v.mySeat];
-          if (p && p.cards && !p.folded) html = `<div class="kr-cards">${p.cards.map(c => cardHtml(c)).join("")}</div>`;
+          if (p && p.cards && !p.folded) {
+            const have = pokerHandName([...p.cards, ...(v.board || [])]);
+            html = `${have ? `<div class="kr-have">You have <b>${esc(have)}</b></div>` : ""}<div class="kr-cards">${p.cards.map(c => cardHtml(c)).join("")}</div>`;
+          }
         } else if (v.hand) {
           for (const c of [...ui.sel]) if (!v.hand.includes(c)) ui.sel.delete(c);
           const mine = v.mySide != null ? (v.melds || [])[v.mySide] || [] : [];
@@ -885,7 +1060,7 @@ export default {
       for (const [k, w] of wantMap) {
         let a = stand.get(k);
         if (!a) {
-          a = new AV.Avatar(lookFor(w.p.name + w.p.id), w.p.name + (w.p.bot ? " (bot)" : ""));
+          a = new AV.Avatar(lookFor(w.p.name + w.p.id), botName(w.p));
           a.play("sit");
           if (kit.solo) a.tag.visible = false;            // a game page's 3D view: the plates on the felt say who it is
           kit.add(a.group);
@@ -904,21 +1079,6 @@ export default {
         skin: pick(AV.SKIN_COLORS.slice(0, 6), 11), hat: (n >>> 15) % 3 ? "none" : pick(AV.HATS, 17), face: "natural" });
     }
 
-    // ---- A soft two-note chime when it's your turn (made live, quiet) --------------------------------------------------------
-    let actx = null;
-    function chime() {
-      try {
-        actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-        const t0 = actx.currentTime;
-        [[659, 0], [880, 0.12]].forEach(([f, dt]) => {
-          const o = actx.createOscillator(), a = actx.createGain();
-          o.type = "sine"; o.frequency.value = f;
-          a.gain.setValueAtTime(0, t0 + dt); a.gain.linearRampToValueAtTime(0.06, t0 + dt + 0.02); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.7);
-          o.connect(a).connect(actx.destination); o.start(t0 + dt); o.stop(t0 + dt + 0.75);
-        });
-      } catch { /* no sound: fine */ }
-    }
-
     // ---- Keys: G opens the full game --------------------------------------------------------------------------------------
     const onKey = e => {
       const a = document.activeElement;
@@ -928,9 +1088,19 @@ export default {
       if (e.key.toLowerCase() === "v") { e.preventDefault(); tableView(); }
     };
 
+    /** The lamps over the felts hang at head height for the camera: let the engine hide one while it's between the camera
+     *  and you (main.js fadeInTheWay reads the room's camFade list; kit.pendant joins it the same way). */
+    function lampsOutOfTheWay() {
+      const R = window.hangout && window.hangout.room;
+      if (kit.solo || !R || R.root !== kit.root) return;
+      R.camFade = R.camFade || [];
+      for (const T of tables) if (!R.camFade.includes(T.lampG)) R.camFade.push(T.lampG);
+    }
+
     // ---- Coming and going ---------------------------------------------------------------------------------------------------
     kit.onEnter(() => {
       inside = true;
+      lampsOutOfTheWay();
       if (!kit.solo) {                                     // a game page's 3D view has the page's own controls instead
         if (!hud.isConnected) document.body.appendChild(hud);
         if (!strip.isConnected) document.body.appendChild(strip);
@@ -957,24 +1127,42 @@ export default {
     const camPos = new THREE.Vector3();
     kit.onFrame((dt, t) => {
       const k = Math.min(1, dt * 9);
+      const glide = m => {                                   // one card a step toward its place (after its deal delay)
+        const to = m.userData.to;
+        if (!to) return;
+        if (m.userData.wait > 0) { m.userData.wait -= dt; return; }
+        m.position.x += (to.x - m.position.x) * k;
+        m.position.z += (to.z - m.position.z) * k;
+        const lift = Math.min(0.08, Math.hypot(to.x - m.position.x, to.z - m.position.z) * 0.5);
+        m.position.y += (to.y + lift - m.position.y) * k;
+        let dr = to.ry - m.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+        m.rotation.y += dr * k;
+        m.userData.flip += (to.flip - m.userData.flip) * k;
+        m.rotation.x = m.userData.flip;
+      };
+      const nowS = performance.now() / 1000;
       for (const T of tables) {
-        for (const [, m] of T.live) {
-          const to = m.userData.to;
-          if (!to) continue;
-          m.position.x += (to.x - m.position.x) * k;
-          m.position.z += (to.z - m.position.z) * k;
-          const lift = Math.min(0.08, Math.hypot(to.x - m.position.x, to.z - m.position.z) * 0.5);
-          m.position.y += (to.y + lift - m.position.y) * k;
-          let dr = to.ry - m.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
-          m.rotation.y += dr * k;
-          m.userData.flip += (to.flip - m.userData.flip) * k;
-          m.rotation.x = m.userData.flip;
+        for (const [, m] of T.live) glide(m);
+        if (T.dying.length) {                                // folded / discarded cards: slide to the middle, then go
+          for (const m of T.dying) { glide(m); m.userData.die -= dt; if (m.userData.die <= 0) m.removeFromParent(); }
+          T.dying = T.dying.filter(m => m.userData.die > 0);
         }
+        if (T.chipMove) drawChips(T, Math.min(1, dt * 7));
+        // the turn ring fades in and out but holds steady while it's showing (nothing on the felt pulses or blinks)
         T.ring += (T.ringTo - T.ring) * Math.min(1, dt * 3);
-        T.turnRing.material.opacity = T.ring * (0.55 + 0.15 * Math.sin(t * 2));
+        T.turnRing.material.opacity = T.ring * 0.62;
         T.turnRing.visible = T.ring > 0.01;
+        // the "next hand in" count on the wall board ticks once a second
+        const left = T.nextAt ? Math.max(0, Math.ceil(T.nextAt - nowS)) : -1;
+        if (left !== T.nextShown) { T.nextShown = left; T.board.redraw(); hudSig = ""; }
       }
-      for (const [, a] of stand) a.update(dt, 0, 0, { seatH: 0.49 });
+      // stand-ins' name tags step aside when the camera is right next to them (table view sits among them); the
+      // plates on the felt say who's who up close
+      const cam = window.hangout && window.hangout.camera;
+      for (const [, a] of stand) {
+        a.update(dt, 0, 0, { seatH: 0.49 });
+        if (cam && !kit.solo) a.tag.visible = Math.hypot(cam.position.x - a.group.position.x, cam.position.z - a.group.position.z) > 2.4;
+      }
       hudT += dt;
       if (hudT > 0.3) { hudT = 0; renderHud(); }
       peopleT += dt;
@@ -1236,6 +1424,9 @@ function injectCss() {
   .kr-melds button { padding: 4px 10px; border-radius: 8px; border: 1px solid rgba(216,180,106,.5); background: rgba(18,16,12,.85); color: #f1e6cc;
     font: 700 14px Rajdhani, sans-serif; cursor: pointer; }
   .kr-melds button.on { background: #8a7246; color: #fff; }
+  .kr-have { padding: 4px 12px; border-radius: 999px; background: rgba(18, 16, 12, .85); border: 1px solid rgba(216, 180, 106, .35);
+    color: #e2d6bb; font: 600 14px Rajdhani, system-ui, sans-serif; letter-spacing: .03em; }
+  .kr-have b { color: #f1d28a; font-weight: 700; }
   @media (max-width: 760px), (max-height: 500px) {
     .kr-hud { top: max(60px, env(safe-area-inset-top)); transform: none; width: 200px; padding: 8px 10px; border-radius: 12px; }
     .kr-title { font-size: 15px; }

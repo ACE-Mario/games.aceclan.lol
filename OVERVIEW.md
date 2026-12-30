@@ -441,7 +441,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 | Trophy Room (clan records, leaderboards, member banners, trophy table, multikills + milestones boards; NEW ribbons from localStorage `ace.trophies.seen`) | `trophies.js` | clan API via `/api/hangout/lookup/clan` (records with match ids, leaderboard, multikills, milestones, members, played) |
 | History Hall (month by month; bottom bar Newer/Older/Months/Follow, ribbon hover, LP per month) | `history.js` | `server/history_hall.py` (test: `server/playtest/history_hall_check.py`, fake RIOT API `history_fake.py`) |
 | Casino (3D tables) | `casino.js` | casino tables |
-| Card Room (poker + canasta felts) | `cardroom.js` | `games/cardroom.py` |
+| Card Room (poker + canasta felts) | `cardroom.js`, `cardroom/` (`hands.js` poker hand names, `sound.js` card/chip sounds, `test.mjs`) | `games/cardroom.py` |
 | Chess Room (Stockfish + bot personalities) | `chessroom.js`, `chessroom/` | `games/acechess.py`, `chessrules.py`, `chessreview.py` (game reviews from browser Stockfish evals) |
 | Cinema (synced videos, YouTube, OBS live; subtitles, reactions, resume) | `cinema.js`, `cinema-bingo.js`, `../screen.js`; `CINEMA.md` | `server/cinema.py` (folder, subtitles, resume spots in cinema.json), `cinema_chrome.py`, `cinema_bingo.py`; queue in `games/hangout.py`. Test: `python server/playtest/cinema_queue_check.py` |
 | Game Show Studio (all 8 shelf shows on a 3D stage: docked answer window, host captions/voice from each show's `voice/lines.json`) | `studio.js`, `studio/` | `games/studio.py` |
