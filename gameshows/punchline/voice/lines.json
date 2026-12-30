@@ -52,12 +52,12 @@
  {
   "id": "final_write_1",
   "text": "It's the Last Laugh! One prompt, everybody writes.",
-  "context": "The Last Laugh starts: one prompt for everyone, triple points."
+  "context": "The Last Laugh starts (classic style): one prompt for everyone, one answer each."
  },
  {
   "id": "final_write_2",
   "text": "Last Laugh time. Save your best joke for this one.",
-  "context": "The Last Laugh starts: one prompt for everyone, triple points."
+  "context": "The Last Laugh starts (classic style): one prompt for everyone, one answer each."
  },
  {
   "id": "vote_1",
@@ -153,5 +153,75 @@
   "id": "end_win_3",
   "text": "You win! Somebody give this one a stand-up special.",
   "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "final_three_1",
+  "text": "It's the Last Laugh, and this time I want three answers from each of you.",
+  "context": "The Last Laugh starts in the Three of a kind style: one list prompt, everyone writes three short answers."
+ },
+ {
+  "id": "final_three_2",
+  "text": "Three of a kind! One prompt, three answers. Quantity and quality, please.",
+  "context": "The Last Laugh starts in the Three of a kind style: one list prompt, everyone writes three short answers."
+ },
+ {
+  "id": "final_three_3",
+  "text": "Last Laugh time. Give me three. Make every one of them count.",
+  "context": "The Last Laugh starts in the Three of a kind style: one list prompt, everyone writes three short answers."
+ },
+ {
+  "id": "final_letters_1",
+  "text": "It's the Last Laugh! Here are your letters. Every word has to start with one of them, in order.",
+  "context": "The Last Laugh starts in the Initials style: three letters are dealt and every word of the answer must start with them, in order."
+ },
+ {
+  "id": "final_letters_2",
+  "text": "Initials round! Three letters, one phrase. Make them spell something funny.",
+  "context": "The Last Laugh starts in the Initials style: three letters are dealt and every word of the answer must start with them, in order."
+ },
+ {
+  "id": "final_letters_3",
+  "text": "Last Laugh time. Look at the letters, and get creative.",
+  "context": "The Last Laugh starts in the Initials style: three letters are dealt and every word of the answer must start with them, in order."
+ },
+ {
+  "id": "final_vote_1",
+  "text": "Pick your favourites! Gold for the best, then silver, then bronze.",
+  "context": "Voting starts in the Last Laugh: everyone taps their top three answers in order, gold, silver and bronze."
+ },
+ {
+  "id": "final_vote_2",
+  "text": "Time to hand out the medals. Tap your top three in order.",
+  "context": "Voting starts in the Last Laugh: everyone taps their top three answers in order, gold, silver and bronze."
+ },
+ {
+  "id": "final_vote_3",
+  "text": "Gold, silver, bronze. Who made you laugh the most?",
+  "context": "Voting starts in the Last Laugh: everyone taps their top three answers in order, gold, silver and bronze."
+ },
+ {
+  "id": "jinx_1",
+  "text": "Jinx! Great minds think alike. Sadly, great minds get no points.",
+  "context": "Two players wrote exactly the same answer: a jinx, no points for either. Teasing, amused."
+ },
+ {
+  "id": "jinx_2",
+  "text": "Oh no. You wrote the exact same thing. Jinx! Nobody scores.",
+  "context": "Two players wrote exactly the same answer: a jinx, no points for either. Teasing, amused."
+ },
+ {
+  "id": "jinx_3",
+  "text": "Same answer, word for word. Jinx! Are you two sharing a brain?",
+  "context": "Two players wrote exactly the same answer: a jinx, no points for either. Teasing, amused."
+ },
+ {
+  "id": "walkover_1",
+  "text": "Only one answer came in, so that's a walkover. Easy points.",
+  "context": "Only one of the two players answered, so the other wins by walkover. Light, a little cheeky."
+ },
+ {
+  "id": "walkover_2",
+  "text": "Somebody forgot to write. Walkover! Free points for the other one.",
+  "context": "Only one of the two players answered, so the other wins by walkover. Light, a little cheeky."
  }
 ]

@@ -298,7 +298,10 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `bigboard/`: ACE Big Board, Jeopardy-style buzzer board (`clues.txt`). `bigboard.py`
 - `hunted/`: ACE Hunted, cash builder then outrun the Hunter (`questions.js` + Crown's bank). `hunted.py`
 - `trivia/`: Clan Trivia, multiple choice (`questions.js`, `numbers.txt`). `trivia.py`
-- `punchline/`: ACE Punchline, write funny answers and vote (`prompts.txt`; ACE Custom pack saved on PC). `punchline.py`
+- `punchline/`: ACE Punchline, write funny answers and vote (`prompts.txt`: packs + hidden `[_three]`/`[_letters]` packs for the
+  Last Laugh styles; ACE Custom pack saved on PC). Last Laugh option: one answer / Three of a kind / Initials / mix, voted
+  gold-silver-bronze (300/200/100). One prompt swap per player per game. End screen: awards + Every matchup.
+  `punchline.py`; rules test `server/playtest/punchline_rules.py` (quick set)
 - `longshot/`: ACE Long Shot, most obscure right answer wins (`questions.txt`, `tools/check.py`). `longshot.py`
 - `spotlight/`: ACE Spotlight, specialist subject chair quiz (`subjects/*.txt`). `spotlight.py`
 - `civics/`: US Citizenship Test, solo practice of the 2025 naturalization civics test, no server (works offline): full test

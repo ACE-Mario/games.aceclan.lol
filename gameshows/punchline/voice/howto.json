@@ -26,7 +26,7 @@
  },
  {
   "id": "howto-6",
-  "text": "Stuck? Pick for me fills in a stock answer for you, but it only scores half.",
+  "text": "Stuck? Pick for me fills in a stock answer for you, but it only scores half. And if you hate a prompt, you can swap it for a new one, once a game.",
   "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
@@ -36,16 +36,21 @@
  },
  {
   "id": "howto-8",
-  "text": "At the end there's the Last Laugh. One prompt for everybody, and every vote you get is worth three hundred points.",
+  "text": "At the end there's the Last Laugh. One prompt for everybody, and everyone picks their top three: gold is worth three hundred, silver two hundred, and bronze one hundred.",
   "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-9",
-  "text": "In the lobby, anyone can add prompts for the room. Put player in curly brackets and it becomes someone's name.",
+  "text": "The leader can make the Last Laugh a Three of a kind, where you write three answers, or Initials, where every word has to start with the letters on screen.",
   "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-10",
+  "text": "In the lobby, anyone can add prompts for the room. Put player in curly brackets and it becomes someone's name.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-11",
   "text": "Most points wins. Now go be funny!",
   "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  }

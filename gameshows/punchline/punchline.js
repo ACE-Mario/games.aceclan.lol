@@ -6,7 +6,16 @@
   const num = v => Number(v || 0).toLocaleString("en-GB");
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const MAX = 80;
+  const MAX = 80, THREE_MAX = 40;
+  const MEDAL = ["Gold", "Silver", "Bronze"];
+  // The first letters of the words in an answer, with and without little filler words (same rule as the server).
+  const FILLERS = new Set(["a", "an", "the", "of", "and", "to", "in", "on", "for", "with", "my", "your", "at", "by", "or", "is"]);
+  function initials(text) {
+    const words = String(text || "").match(/[A-Za-z0-9']+/g) || [];
+    return [words.map(w => w[0].toUpperCase()).join(""),
+      words.filter(w => !FILLERS.has(w.toLowerCase())).map(w => w[0].toUpperCase()).join("")];
+  }
+  const dotted = l => String(l || "").split("").join(". ") + (l ? "." : "");
   let send = null, api = null, state = null, deadline = 0, timer = 0, lastSecond = null;
   let built = "", prevPhase = null, prevKey = "", shownScores = {};
 
@@ -167,43 +176,7 @@
       const cards = document.createElement("div");
       cards.className = "cards";
       body.appendChild(cards);
-      (s.mine || []).forEach((m, i) => {
-        const card = document.createElement("form");
-        card.className = "prompt-card pop-in";
-        card.style.setProperty("--d", i * 90 + "ms");
-        card.autocomplete = "off";
-        card.innerHTML = `
-          <span class="stamp" aria-hidden="true">Sent</span>
-          <p class="prompt"></p>
-          <div class="write-row">
-            <label class="sr" for="ans${i}">Your answer</label>
-            <input id="ans${i}" maxlength="${MAX}" placeholder="Your answer…" enterkeyhint="send">
-            <button class="send-btn" type="submit">Send</button>
-          </div>
-          <div class="card-foot">
-            <span class="sent"></span>
-            <span class="count muted small"></span>
-            <button class="link-btn pick" type="button" title="A stock answer for half points">Pick for me</button>
-          </div>`;
-        card.querySelector(".prompt").textContent = m.prompt;
-        const input = card.querySelector("input");
-        input.value = m.answer && !m.safe ? m.answer : "";
-        const count = () => { card.querySelector(".count").textContent = `${input.value.length}/${MAX}`; };
-        input.addEventListener("input", count);
-        count();
-        card.addEventListener("submit", e => {
-          e.preventDefault();
-          const text = input.value.trim();
-          if (!text) { input.focus(); return; }
-          send("answer", { prompt: i, text });
-          AceFX.sound("chip");
-          const next = body.querySelectorAll("input")[i + 1];
-          if (next && !next.value) next.focus();
-          else input.blur();
-        });
-        card.querySelector(".pick").addEventListener("click", () => send("pick_for_me", { prompt: i }));
-        cards.appendChild(card);
-      });
+      (s.mine || []).forEach((m, i) => cards.appendChild(promptCard(s, m, i, body)));
       if (s.mine && s.mine.length && !matchMedia("(pointer: coarse)").matches) body.querySelector("input").focus();
     }
     (s.mine || []).forEach((m, i) => {
@@ -212,7 +185,16 @@
       card.classList.toggle("done", !!m.answer);
       card.querySelector(".sent").innerHTML = m.answer
         ? `✔ Sent: <b></b>${m.safe ? ' <span class="tag">Picked for you, half points</span>' : ""}` : "";
-      if (m.answer) card.querySelector(".sent b").textContent = m.answer;
+      if (m.answer) card.querySelector(".sent b").textContent = m.answer.replace(/\n/g, " · ");
+      // A swapped prompt (by you or the other writer) changes in place, so nothing you typed is lost.
+      const p = card.querySelector(".prompt");
+      if (p.textContent !== m.prompt) {
+        p.textContent = m.prompt;
+        card.classList.remove("swapped"); void card.offsetWidth; card.classList.add("swapped");
+        AceFX.sound("flip");
+      }
+      const swap = card.querySelector(".swap");
+      if (swap) swap.hidden = !m.canSwap;
     });
     const note = $("waitNote");
     if (note) note.textContent = s.writing ? `${s.writing} player${s.writing === 1 ? " is" : "s are"} still writing.` : "";
@@ -227,6 +209,77 @@
     }
   }
 
+  // One prompt to answer. Classic and round prompts get one line; Three of a kind gets three short lines; Initials
+  // shows the three letters and lights each one up as your words match it.
+  function promptCard(s, m, i, body) {
+    const card = document.createElement("form");
+    const kind = m.kind || "classic";
+    card.className = `prompt-card pop-in k-${kind}`;
+    card.style.setProperty("--d", i * 90 + "ms");
+    card.autocomplete = "off";
+    const lines = kind === "three" ? [0, 1, 2] : [0];
+    const max = kind === "three" ? THREE_MAX : MAX;
+    card.innerHTML = `
+      <span class="stamp" aria-hidden="true">Sent</span>
+      <p class="prompt"></p>
+      ${kind === "letters" ? `<p class="letters" aria-label="Every word starts with ${esc(dotted(m.letters))}">${m.letters.split("").map(c => `<b>${esc(c)}</b>`).join("")}</p>` : ""}
+      <div class="write-rows">${lines.map(k => `
+        <div class="write-row">
+          <label class="sr" for="ans${i}_${k}">${kind === "three" ? `Answer ${k + 1} of 3` : "Your answer"}</label>
+          ${kind === "three" ? `<span class="num" aria-hidden="true">${k + 1}</span>` : ""}
+          <input id="ans${i}_${k}" maxlength="${max}" placeholder="${kind === "letters" ? esc(dotted(m.letters)) + "…" : kind === "three" ? `Answer ${k + 1}…` : "Your answer…"}" enterkeyhint="${k === lines.length - 1 ? "send" : "next"}">
+          ${k === lines.length - 1 ? '<button class="send-btn" type="submit">Send</button>' : ""}
+        </div>`).join("")}</div>
+      <div class="card-foot">
+        <span class="sent"></span>
+        <span class="count muted small"></span>
+        ${s.phase === "write" ? '<button class="link-btn swap" type="button" title="Swap this prompt for a new one (once a game, before anyone answers it)">New prompt</button>' : ""}
+        <button class="link-btn pick" type="button" title="A stock answer for half points">Pick for me</button>
+      </div>`;
+    card.querySelector(".prompt").textContent = m.prompt;
+    const inputs = [...card.querySelectorAll("input")];
+    if (m.answer && !m.safe) {
+      const parts = kind === "three" ? m.answer.split("\n") : [m.answer];
+      inputs.forEach((inp, k) => { inp.value = parts[k] || ""; });
+    }
+    const count = () => {
+      const len = inputs.reduce((n, inp) => n + inp.value.length, 0);
+      card.querySelector(".count").textContent = kind === "three" ? `${inputs.filter(x => x.value.trim()).length}/3` : `${len}/${max}`;
+      if (kind === "letters") {
+        // Light each letter whose word is in place, so it's clear what still needs to change.
+        const [full, short] = initials(inputs[0].value), got = full === m.letters ? full : short;
+        card.querySelectorAll(".letters b").forEach((b, k) => b.classList.toggle("ok", got[k] === m.letters[k]));
+        card.classList.toggle("fits", full === m.letters || short === m.letters);
+      }
+    };
+    inputs.forEach(inp => inp.addEventListener("input", count));
+    count();
+    inputs.forEach((inp, k) => inp.addEventListener("keydown", e => {
+      if (e.key === "Enter" && k < inputs.length - 1) { e.preventDefault(); inputs[k + 1].focus(); }
+    }));
+    card.addEventListener("submit", e => {
+      e.preventDefault();
+      const vals = inputs.map(x => x.value.trim());
+      const gap = vals.findIndex(v => !v);
+      if (gap >= 0) { inputs[gap].focus(); return; }
+      if (kind === "letters" && !card.classList.contains("fits")) AceFX.pulse(card.querySelector(".letters"), "beat");
+      // (the server checks the letters too and says what's wrong if they don't fit)
+      send("answer", kind === "three" ? { prompt: i, parts: vals } : { prompt: i, text: vals[0] });
+      AceFX.sound("chip");
+      const next = [...body.querySelectorAll(".prompt-card")][i + 1];
+      const ni = next && next.querySelector("input");
+      if (ni && !ni.value) ni.focus();
+      else inputs.forEach(x => x.blur());
+    });
+    card.querySelector(".pick").addEventListener("click", () => send("pick_for_me", { prompt: i }));
+    const swap = card.querySelector(".swap");
+    if (swap) {
+      swap.hidden = !m.canSwap;
+      swap.addEventListener("click", () => send("swap", { prompt: i }));
+    }
+    return card;
+  }
+
   // ---- Voting and reveals ---------------------------------------------------------------------
   // One answer as a speech bubble. On the reveal it gains who wrote it, the points, a vote bar
   // and the voters' faces.
@@ -239,9 +292,14 @@
     b.style.setProperty("--d", i * 120 + "ms");
     b.disabled = !opts.can;
     b.innerHTML = `<span class="text"></span>`;
-    b.querySelector(".text").textContent = a.text || "(no answer)";
-    const ribbon = opts.win ? (opts.rank || "Winner") : opts.mine ? "Your vote" : a.own && !opts.show ? "Yours" : "";
-    if (ribbon) b.insertAdjacentHTML("afterbegin", `<span class="ribbon">${esc(ribbon)}</span>`);
+    const t = b.querySelector(".text");
+    if (a.text && a.text.includes("\n")) {            // Three of a kind: three short answers as a list
+      t.classList.add("list");
+      a.text.split("\n").forEach(line => { const li = document.createElement("span"); li.textContent = line; t.appendChild(li); });
+    } else t.textContent = a.text || "(no answer)";
+    const ribbon = opts.win ? (opts.rank || "Winner") : opts.medal != null ? `${MEDAL[opts.medal]} pick` : opts.mine ? "Your vote" : a.own && !opts.show ? "Yours" : "";
+    if (ribbon) b.insertAdjacentHTML("afterbegin", `<span class="ribbon${opts.medal != null ? " m" + opts.medal : ""}">${esc(ribbon)}</span>`);
+    if (opts.medal != null) b.classList.add("picked", "m" + opts.medal);
     if (opts.show) {
       const who = document.createElement("span");
       who.className = "by";
@@ -250,8 +308,16 @@
       who.querySelector("b").textContent = a.name;
       if (a.safe) who.insertAdjacentHTML("beforeend", '<span class="tag">Picked for them</span>');
       b.appendChild(who);
+      if (a.medals && a.medals.some(Boolean)) {        // Last Laugh: how many gold / silver / bronze picks it got
+        const md = document.createElement("span");
+        md.className = "medals";
+        a.medals.forEach((n, k) => { if (n) md.insertAdjacentHTML("beforeend", `<i class="m${k}" title="${MEDAL[k]}">${n}</i>`); });
+        b.appendChild(md);
+      }
       b.insertAdjacentHTML("beforeend", `<span class="pts${a.pts ? "" : " zero"}">+${num(a.pts)}</span>`);
-      const pct = opts.total ? Math.round(100 * a.voters.length / opts.total) : 0;
+      // The bar shows the share of votes; in the Last Laugh (medals) it shows the share of the points instead.
+      const pct = a.medals ? (opts.ptsTotal ? Math.round(100 * (a.pts || 0) / opts.ptsTotal) : 0)
+        : opts.total ? Math.round(100 * a.voters.length / opts.total) : 0;
       b.insertAdjacentHTML("beforeend", `<span class="meter" aria-hidden="true"><i style="--w:${pct}%"></i></span>`);
       const v = document.createElement("span");
       v.className = "voters";
@@ -326,30 +392,38 @@
   function final(s) {
     const f = s.final, show = s.phase !== "final_vote";
     const key = `f/${s.phase}`;
-    if (s.phase === "final_vote" && built === key && sameVote(`${key}/${f.myVote}/${s.over}`, f.voted, f.voters)) return;
-    if (s.phase === "final_vote") voteSig = `${key}/${f.myVote}/${s.over}`;
+    const picks = f.myVotes || (f.myVote != null ? [f.myVote] : []);
+    const sig = `${key}/${picks.join(",")}/${s.over}`;
+    if (s.phase === "final_vote" && built === key && sameVote(sig, f.voted, f.voters)) return;
+    if (s.phase === "final_vote") voteSig = sig;
     const fresh = key !== prevKey;
     const body = $("stBody");
     built = key;
     body.innerHTML = `<p class="prompt big-prompt"></p><div class="final-grid"></div><p class="vote-note"></p>`;
     body.querySelector(".prompt").textContent = f.prompt;
+    if (f.kind === "letters" && f.letters) body.querySelector(".prompt").insertAdjacentHTML("beforeend", ` <span class="letters inline">${f.letters.split("").map(c => `<b class="ok">${esc(c)}</b>`).join("")}</span>`);
+    if (f.kind === "three" || f.kind === "letters") body.querySelector(".prompt").insertAdjacentHTML("afterbegin", `<small class="style-tag">${f.kind === "three" ? "Three of a kind" : "Initials"}</small>`);
     const grid = body.querySelector(".final-grid");
     let rows = f.answers.map((a, i) => ({ a, i }));
-    if (show) rows = rows.sort((x, y) => y.a.voters.length - x.a.voters.length);
+    if (show) rows = rows.sort((x, y) => (y.a.pts || 0) - (x.a.pts || 0) || y.a.voters.length - x.a.voters.length);
     const top = show && rows.length ? rows[0].a.voters.length : -1;
     const total = show ? rows.reduce((n, r) => n + r.a.voters.length, 0) : 0;
+    const ptsTotal = show ? rows.reduce((n, r) => n + (r.a.pts || 0), 0) : 0;
     rows.forEach(({ a, i }, k) => {
+      const medal = !show && picks.includes(i) ? picks.indexOf(i) : null;
       const b = answerButton(a, k, {
-        choice: i, can: s.phase === "final_vote" && !a.own, mine: f.myVote === i && !show, show, pop: fresh, total, anyWin: top > 0,
-        win: show && top > 0 && a.voters.length === top, rank: "Last Laugh",
+        choice: i, can: s.phase === "final_vote" && !a.own, mine: false, medal, show, pop: fresh, total, ptsTotal, anyWin: top > 0,
+        win: show && top > 0 && rows[0].a.pts > 0 && a.pts === rows[0].a.pts, rank: "Last Laugh",
       });
       if (a.own && !show) b.classList.add("own");
       grid.appendChild(b);
     });
     const noteEl = body.querySelector(".vote-note");
+    const med = f.medals || [300, 200, 100], n = f.myPicks || 0;
     noteEl.textContent = s.phase === "final_vote"
-      ? (f.myVote != null ? "Vote in. You can change it until time's up." : "Vote for your favourite (not your own).")
-      : `Each vote was worth 300 points.`;
+      ? (picks.length >= n && n ? "All your picks are in. Tap one again to take it back."
+        : `Tap your ${n === 1 ? "favourite" : `top ${n} in order`}: ${MEDAL.slice(0, n).map((m, k) => `${m.toLowerCase()} ${med[k]}`).join(", ")}. ${picks.length ? `${n - picks.length} to go.` : ""}`)
+      : `Gold picks were worth ${med[0]}, silver ${med[1]}, bronze ${med[2]}.`;
     if (s.phase === "final_vote") noteEl.appendChild(voteDots(f.voted, f.voters));
     if (fresh) AceFX.sound(show ? "chime" : "flip");
     prevKey = key;
@@ -425,7 +499,7 @@
   function podium(s) {
     const box = $("podium");
     box.hidden = !s.over || !s.board;
-    if (box.hidden) { nightLine(s); return; }
+    if (box.hidden) { nightLine(s); recap(s); return; }
     box.innerHTML = "";
     const top = s.board.slice(0, 3);
     [1, 0, 2].forEach(k => {
@@ -445,6 +519,62 @@
       box.appendChild(d);
     });
     nightLine(s);
+    recap(s);
+  }
+
+  // After the show: the awards and every matchup of the night, so the best lines can be read again (and screenshotted).
+  let recapKey = "";
+  function recap(s) {
+    let box = $("recap");
+    if (!box) {
+      box = document.createElement("section");
+      box.id = "recap";
+      box.className = "recap";
+      ($("nightLine") || $("podium")).after(box);
+    }
+    box.hidden = !(s.over && (s.history || []).length);
+    if (box.hidden) { recapKey = ""; return; }
+    const key = JSON.stringify([s.history.length, s.awards, s.round]);
+    if (key === recapKey) return;
+    recapKey = key;
+    box.innerHTML = "";
+    if ((s.awards || []).length) {
+      const aw = document.createElement("div");
+      aw.className = "awards";
+      s.awards.forEach(a => {
+        const d = document.createElement("div");
+        d.className = "award";
+        d.innerHTML = "<small></small><b></b><span></span>";
+        d.querySelector("small").textContent = a.title;
+        d.querySelector("b").textContent = a.name;
+        d.querySelector("span").textContent = a.why;
+        aw.appendChild(d);
+      });
+      box.appendChild(aw);
+    }
+    const det = document.createElement("details");
+    det.className = "matchups";
+    det.open = false;                                   // closed at first, so the podium still fits the screen
+    det.innerHTML = `<summary>Every matchup (${s.history.length})</summary><ol></ol>`;
+    const ol = det.querySelector("ol");
+    s.history.forEach(h => {
+      const li = document.createElement("li");
+      li.className = h.final ? "final" : h.note || "";
+      li.innerHTML = `<p class="mu-prompt"><small></small><span></span></p><div class="mu-answers"></div>`;
+      li.querySelector("small").textContent = h.final ? "Last Laugh" : `Round ${h.round}` + (h.note === "jinx" ? " · Jinx" : h.note === "walkover" ? " · Walkover" : "");
+      li.querySelector("span").textContent = h.prompt;
+      const ans = li.querySelector(".mu-answers");
+      (h.answers || []).forEach(a => {
+        const row = document.createElement("div");
+        row.className = "mu-ans" + (a.win ? " win" : "");
+        row.innerHTML = `<q></q><span class="mu-by"></span>`;
+        row.querySelector("q").textContent = a.text.replace(/\n/g, " · ");
+        row.querySelector(".mu-by").textContent = `${a.name}${a.safe ? " (picked for them)" : ""} · ${a.votes} vote${a.votes === 1 ? "" : "s"} · +${num(a.pts)}`;
+        ans.appendChild(row);
+      });
+      ol.appendChild(li);
+    });
+    box.appendChild(det);
   }
 
   // Under the podium: the Line of the Night (the answer that won its vote most convincingly).
@@ -460,7 +590,7 @@
     if (!n.hidden) {
       n.innerHTML = '<p class="kicker">Line of the night</p><small></small><q></q><span></span>';
       n.querySelector("small").textContent = s.night.prompt;
-      n.querySelector("q").textContent = s.night.text;
+      n.querySelector("q").textContent = s.night.text.replace(/\n/g, " · ");
       n.querySelector("span").textContent = `${s.night.name} · ${s.night.votes} of ${s.night.total} vote${s.night.total === 1 ? "" : "s"}`;
     }
   }
@@ -499,13 +629,15 @@
       api.status("Final scores", s.result, "win");
       api.hint(s.isHost ? "Press Play again for another game. Player prompts are kept." : "Waiting for the leader to start another game.");
     } else if (ph === "write" || ph === "final_write") {
-      api.status(ph === "final_write" ? "The Last Laugh" : `Round ${s.round}: write`, `${s.limit} seconds`, "go");
+      const style = ph === "final_write" ? { three: "Three of a kind", letters: "Initials" }[s.kind] : "";
+      api.status(ph === "final_write" ? "The Last Laugh" + (style ? `: ${style}` : "") : `Round ${s.round}: write`, `${s.limit} seconds`, "go");
       api.hint(!(s.mine || []).length ? (seated ? "You'll get prompts from the next round." : "You're watching. You can still vote.")
         : todo ? `Answer ${todo === 1 ? "your last prompt" : `your ${todo} prompts`} before time runs out.` : "All sent. You can still change an answer until time's up.", todo ? "go" : "");
     } else if (ph === "vote" || ph === "final_vote") {
       const iWrote = ph === "vote" && s.match.iWrote;
-      api.status("Vote", ph === "final_vote" ? "Pick your favourite" : "Which answer is funnier?", "go");
-      api.hint(iWrote ? "One of these is yours. No voting for yourself." : "Tap the answer you like best.", iWrote ? "" : "go");
+      api.status("Vote", ph === "final_vote" ? "Pick your favourites in order" : "Which answer is funnier?", "go");
+      api.hint(iWrote ? "One of these is yours. No voting for yourself."
+        : ph === "final_vote" ? "Gold, silver, bronze: tap your favourites in order." : "Tap the answer you like best.", iWrote ? "" : "go");
     } else {
       api.status(ph === "ready" ? "Get ready" : ph === "scores" ? "Scores" : "Results", "");
       api.hint("");
@@ -527,8 +659,10 @@
         { key: "rounds", label: "Length", choices: [["2", "2 rounds + Last Laugh"], ["1", "1 round + Last Laugh"], ["3", "3 rounds + Last Laugh"]] },
         { key: "time", label: "Writing time", choices: [["90", "90 seconds to write"], ["60", "60 seconds"], ["120", "120 seconds"], ["150", "150 seconds"]] },
         { key: "custom", label: "Player prompts", choices: [["on", "Use prompts players add"], ["off", "Only the built-in prompts"]] },
+        { key: "final", label: "Last Laugh", choices: [["classic", "Last Laugh: one answer each"], ["three", "Last Laugh: Three of a kind"], ["letters", "Last Laugh: Initials"], ["mix", "Last Laugh: surprise me"]] },
       ],
-      myTurn: s => (s.mine || []).some(m => !m.answer) || (s.phase === "vote" && s.match && !s.match.iWrote && s.match.myVote == null),
+      myTurn: s => (s.mine || []).some(m => !m.answer) || (s.phase === "vote" && s.match && !s.match.iWrote && s.match.myVote == null)
+        || (s.phase === "final_vote" && s.final && (s.final.myVotes || []).length < (s.final.myPicks || 0)),
       iWon: s => (s.winners || []).includes(s.you),
       seatTag: (i, s) => {
         const id = s.seats[i] && s.seats[i].id, r = (s.board || []).find(x => x.id === id);
@@ -538,9 +672,10 @@
         <li>Each round, everyone gets two prompts and writes the funniest answer they can before time runs out.</li>
         <li>Every prompt went to two players. Their answers go head to head, and everyone else votes for the one they like best, without knowing who wrote which.</li>
         <li>Each matchup shares 1,000 points by votes, plus 250 for a clean sweep. Round 2 is worth double, round 3 triple.</li>
-        <li>Stuck? <b>Pick for me</b> fills in a stock answer, but it only scores half.</li>
+        <li>Stuck? <b>Pick for me</b> fills in a stock answer, but it only scores half. Hate a prompt? <b>New prompt</b> swaps it once a game, as long as nobody has answered it yet.</li>
         <li>Write the same thing as your opponent and it's a jinx: no points for either of you.</li>
-        <li>The Last Laugh: one prompt for everybody. Vote for your favourite; each vote is 300 points. Most points wins.</li>
+        <li>The Last Laugh: one prompt for everybody. Everyone picks their top three in order: gold is 300, silver 200, bronze 100. Most points wins.</li>
+        <li>The leader picks the Last Laugh style: one answer each, <b>Three of a kind</b> (three short answers to a list prompt) or <b>Initials</b> (a phrase whose words start with three letters, e.g. <i>G. P. T.</i>: <i>Goblins Pay Taxes</i>).</li>
       </ol>
       <p class="muted small">In the lobby anyone can add prompts for that room, and the leader can fill the <b>ACE Custom</b> pack, which is saved for every game; <code>{player}</code> in a prompt becomes someone's name. Built-in prompts live in <code>punchline/prompts.txt</code>.</p>`,
       render(s, a) {
@@ -562,7 +697,8 @@
       if (m) { cur = { key: m[1], name: m[2] || m[1], n: 0 }; packs.push(cur); }
       else if (cur) cur.n++;
     }
-    const choices = packs.filter(p => p.n).map(p => [p.key, `${p.name} (${p.n})`]);
+    // Packs whose key starts with "_" feed the Last Laugh styles, so they aren't tickable.
+    const choices = packs.filter(p => p.n && !p.key.startsWith("_")).map(p => [p.key, `${p.name} (${p.n})`]);
     choices.push(["own", "ACE Custom (your saved prompts)"]);
     start(choices.length ? choices : [["league", "League of Legends"], ["valorant", "VALORANT"], ["clan", "Clan life"], ["everyday", "Everyday stuff"]]);
   });

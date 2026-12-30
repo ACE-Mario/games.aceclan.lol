@@ -89,6 +89,8 @@ TESTS = [
     Test("aussie-questions", {"quick"}, node("gameshows/aussie/check.js"),
          "Australian Citizenship Test bank: 4 different choices, booklet line, right answer not a giveaway"),
     Test("longshot-questions", {"quick"}, py("gameshows/longshot/tools/check.py"), "Long Shot answers parse, no near-duplicates"),
+    Test("punchline-rules", {"quick"}, py("server/playtest/punchline_rules.py"),
+         "Punchline: Last Laugh styles, gold/silver/bronze picks, prompt swap, recap, chest menus"),
     Test("case-files", {"quick"}, py("party/case/tools/check_cases.py"), "Case Files: answers are choices, steps point at real cards"),
     Test("bingo-rules", {"quick"}, py("together/bingo/tools/check.py"), "ACE Bingo odds, fair dealt cards, even lines, read scores"),
     Test("yearbook-rules", {"quick"}, py("server/playtest/yearbook_rules.py"),

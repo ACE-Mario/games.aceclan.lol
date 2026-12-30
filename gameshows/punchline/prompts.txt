@@ -52,6 +52,15 @@ What the Poro really wants
 An honest description of solo queue at 2 AM
 The worst champion to bring on a first date
 {player}'s real reason for dodging that lobby
+The champion {player} would be if they were in League
+A brand new way to lose a won game
+What the enemy jungler is doing instead of ganking
+The worst possible name for a summoner icon
+A ranked reward that would make everyone stop playing
+The real reason Zed has a shadow
+What Karthus says when he's bored in the fountain
+A terrible thing to type right before Baron
+The worst champion to have as a roommate
 
 [valorant] VALORANT
 The worst possible callout for a spot on the map
@@ -85,6 +94,13 @@ The most suspicious thing to say in a lobby
 Why the Sova arrow went straight into the sky
 A gun buddy that would curse your aim
 {player}'s excuse for losing the pistol round
+The worst thing to say on a 0-12 half
+What Omen is actually whispering
+A rejected name for a VALORANT agent
+The real reason the round was lost on pistols
+The worst possible Night Market deal
+A voice line Killjoy would never say
+What {player} is doing instead of holding their angle
 
 [clan] Clan life
 The real reason ACE was started
@@ -126,6 +142,21 @@ What {player} would do with a million casino dollars
 The headline if {player} became famous tomorrow
 {player}'s most likely reason to get kicked from a game
 The villain {player} would be in a movie
+What ACE stands for, according to {player}
+The worst possible thing to hear when you join the voice call
+A new rule for game night that {player} would break first
+The reason the ACE website went down this time
+What {player}'s browser history says about them
+The worst thing to name the clan's group chat
+A brand new game show {player} would definitely lose
+What Jerry the bot would say if it got fed up
+The real reason {player} always plays support
+The first thing {player} would buy with casino winnings
+A terrible thing to stream on the clan Discord
+{player}'s secret plan to take over the clan
+What gets said in the call right after someone leaves
+An ACE family recipe nobody should cook
+The worst possible apology from {player}
 
 [everyday] Everyday stuff
 The worst thing to find in your pocket
@@ -171,3 +202,163 @@ A new reality TV show nobody should make
 The worst possible ringtone at a funeral
 What the moon thinks about every night
 A bad thing to name a pet snake
+The worst thing to whisper at a funeral
+A terrible name for a fancy restaurant
+What your phone would say about you if it could talk
+The worst thing to hear from the next room at 3 AM
+A school subject that should exist but doesn't
+The real reason the printer never works
+The worst thing to say to a cop who pulled you over
+A rejected flavour of toothpaste
+What the dog is barking about this time
+A terrible thing to bring to show and tell
+The worst possible thing to find in your hotel room
+A bad name for a new cereal
+The worst thing to hear from IT support
+What babies are actually thinking
+The real reason dinosaurs went extinct
+
+[skyblock] Hypixel SkyBlock
+What the Jerry on your private island is plotting
+The real reason your minions stopped working
+A new SkyBlock update nobody asked for
+What {player} would spend a billion coins on
+The worst possible name for a new Slayer boss
+What the Bazaar is really selling
+A terrible name for a new pet
+The worst thing to drop right before a server restart
+What Kat is doing with all those pets
+A new skill Hypixel should add to SkyBlock
+The worst way to lose your Hyperion
+What the Dark Auction actually sells after midnight
+The excuse {player} gives for dying on floor 1
+A rejected Mayor perk
+What the Rift is actually for
+A new item that only {player} would use
+The worst possible thing to type in the auction house
+The real reason the garden visitor wanted that
+
+[satisfactory] Satisfactory
+What FICSIT is really building all those parts for
+The worst thing to find at the end of a long conveyor belt
+A new alternate recipe nobody would use
+What the Lizard Doggo is thinking when it brings you a gift
+The real reason {player}'s factory is all spaghetti
+A terrible name for a power plant
+What the spitters are angry about
+The worst possible thing to happen right before Phase 4
+A new FICSIT employee perk
+The real reason the power keeps tripping
+What {player} built that nobody can explain
+A terrible name for a train station
+What the Space Elevator is really delivering
+
+[aussie] Straya
+The real reason the magpies swoop
+What the drop bears are planning
+The worst thing to throw on the barbie
+A rejected Bunnings sausage sizzle topping
+What a kangaroo would say at a job interview
+The worst possible Australian slang word
+What the bin chickens are up to tonight
+A new deadly Australian animal nobody's heard of
+The worst thing to hear at a servo at 2 AM
+A terrible name for a new beer
+What {player} would do on a Melbourne Cup day off
+What Vegemite is actually made of
+
+[dnd] Tabletop & D&D
+The worst possible thing to roll a natural 20 on
+What the Dungeon Master is really writing behind the screen
+A terrible name for a magic sword
+The worst spell to cast at a wedding
+What the mimic was pretending to be this time
+A new class nobody should play
+The worst possible thing to say to a dragon
+What {player}'s character does in the tavern while everyone plans
+A rejected magic item from the treasure hoard
+The real reason the bard is in the party
+The worst thing to find in a bag of holding
+What goblins do on the weekend
+
+[deadlock] Deadlock
+A new hero Valve should never add to Deadlock
+The worst possible thing to buy first
+What the Patron is really thinking about
+The real reason {player} never pushed the lane
+A terrible name for a Deadlock item
+What the creeps gossip about between waves
+The worst ultimate to have in a team fight
+
+# ---- Last Laugh styles (hidden packs: the game picks from these, the leader never ticks them) ----
+# [_three] Three of a kind: list prompts, each player writes three short answers.
+[_three] Three of a kind
+Three things you should never say to {player}
+Three items in a supervillain's lunchbox
+Three rejected names for a new energy drink
+Three things you'd find in {player}'s fridge
+Three words that would ruin a wedding speech
+Three things nobody says at a job interview
+Three terrible names for a band
+Three things the clan Discord needs right now
+Three things that shouldn't be in a sandwich
+Three signs your duo partner is about to throw
+Three things you'd find in Teemo's mushrooms
+Three rules for a really bad game night
+Three things {player} would bring to a desert island
+Three new flavours of chips nobody should make
+Three things a pirate would never say
+Three things you never want to hear from a surgeon
+Three items in the worst possible care package
+Three new Olympic sports for gamers
+Three things the dog would buy if it had money
+Three things you shouldn't say in all chat
+Three rejected names for a superhero
+Three things {player} is secretly afraid of
+Three ways to annoy a wizard
+Three things a ghost would put on its CV
+Three things to never say to a dragon
+Three items on a goblin's shopping list
+Three dumb things to do with a billion coins
+Three signs the factory is about to explode
+Three things you'd find in Jerry the bot's search history
+Three terrible slogans for a funeral home
+Three bad names for a new planet
+Three ways to lose an argument with a goose
+Three things that should be illegal at a sleepover
+Three things that would make a kangaroo angry
+Three questions you should never ask your nan
+Three things {player} would do as king for a day
+
+# [_letters] Initials: a theme; the game deals three letters and every word must start with them.
+[_letters] Initials
+ACE's new clan motto
+A new show on TV tonight
+The name of {player}'s autobiography
+A brand new League champion
+A band name {player} would start
+The worst possible restaurant name
+A secret society's name
+A brand new holiday
+A new flavour of ice cream
+The name of a terrible superhero
+A shop you'd never walk into
+The title of the next ACE movie
+A brand new VALORANT agent
+A brand new sport
+A new SkyBlock item
+The name of a pirate ship
+What {player}'s gamer tag should really be
+A new medical condition
+A new kind of dinosaur
+A spell the wizard got wrong
+A new energy drink
+A brand new country
+A diet that won't work
+A cereal nobody should eat
+A new Discord channel
+A crime that should exist
+A new dance move
+A terrible podcast
+A new Deadlock hero
+A dish at the worst restaurant
