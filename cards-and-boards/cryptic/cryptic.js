@@ -17,6 +17,10 @@
   const peers = {};                   // player id -> { cell, dir }
   let recvAt = 0, elapsedAt = 0, running = false;
   let doneShownFor = "", liveHooked = false, sureTimer = 0;
+  // Dec 29: pencil mode (letters go in as guesses, grey for everyone), the clue note being
+  // written (so a redraw doesn't wipe it), and each clue's scratch pad (only you see it).
+  let pencilOn = false, pencilSet = new Set(), noteEditing = null;
+  const scratch = {};                 // entry index -> { pool: "LETTERS", slots: ["", "A", ...] }
 
   // ---- Helpers --------------------------------------------------------------------------
   const K = (r, c) => r + "," + c;
@@ -40,6 +44,25 @@
       else return p.ch;
     } else if (p) delete pending[key];
     return S.fill[key] || "";
+  }
+  // A square's letter is pencilled (a guess) if it went in with the pencil on. Letters typed
+  // here that the server hasn't echoed yet use the mode they were typed in.
+  function pencilled(key) {
+    const p = pending[key];
+    if (p && Date.now() - p.t < 4000) return !!p.p;
+    return pencilSet.has(key);
+  }
+  // Where a multi-word answer breaks: (5,4) gets a thick bar after the 5th letter, (3-4) a dash.
+  function breaks(e) {
+    const out = {};
+    let n = 0;
+    for (const part of String(e.enum || "").split(/([,-])/)) {
+      if (part === ",") out[n - 1] = "bar";
+      else if (part === "-") out[n - 1] = "dash";
+      else n += parseInt(part, 10) || 0;
+    }
+    delete out[e.len - 1];
+    return out;
   }
   function locked(key) {
     if (!S) return true;
@@ -71,6 +94,14 @@
         d.setAttribute("role", "gridcell");
         d.innerHTML = (numAt[key] ? `<small>${numAt[key]}</small>` : "") + `<b></b><i class="own"></i><em class="tag"></em>`;
         grid.appendChild(d);
+      }
+    }
+    // Dec 29: word breaks drawn on the grid (bar or dash on the right of / under the square)
+    for (const e of entries) {
+      const cells = cellsOf(e);
+      for (const [i, kind] of Object.entries(breaks(e))) {
+        const d = grid.querySelector(`.cx-sq[data-k="${cells[+i]}"]`);
+        if (d) d.insertAdjacentHTML("beforeend", `<s class="brk ${kind}-${e.dir === "a" ? "r" : "b"}"></s>`);
       }
     }
     sel = null;
@@ -107,6 +138,7 @@
       d.classList.toggle("revealed", revealed.has(key));
       d.classList.toggle("locked", locked(key) && !revealed.has(key));
       d.classList.toggle("pending", !!pending[key]);
+      d.classList.toggle("pencil", !!ch && pencilled(key));
       const pw = peerWords[key], pc = peerCells[key];
       d.classList.toggle("peer-word", !!pw && !curCells.has(key));
       d.classList.toggle("peer", !!pc);
@@ -115,10 +147,18 @@
       tag.textContent = pc ? nameOf(pc) : "";
     }
     drawCurrent(cur);
+    drawNote(cur);
     drawLists(cur);
     drawBar();
     drawTools(cur);
   }
+
+  // Who else is on a clue right now (online people whose cursor is in it).
+  function peersOn(e) {
+    return Object.entries(peers).filter(([pid, p]) => pid !== S.you && entryOf(p.cell, p.dir) === e
+      && S.players.some(x => x.id === pid && x.online)).map(([pid]) => pid);
+  }
+  const noteOf = e => (S.notes || {})[indexOf(e)] || null;
 
   function clueHTML(e) {
     let html = "", pos = 0;
@@ -139,12 +179,57 @@
   function drawCurrent(cur) {
     const box = $("current");
     if (!cur) { box.innerHTML = ""; return; }
-    const others = Object.entries(peers).filter(([pid, p]) => pid !== S.you && entryOf(p.cell, p.dir) === cur
-      && S.players.some(x => x.id === pid && x.online)).map(([pid]) => pid);
-    box.innerHTML = `<span class="cx-num">${esc(label(cur))}</span><span class="cx-clue">${clueHTML(cur)}</span>`
+    const others = peersOn(cur);
+    // Dec 29: back / next arrows either side, so phones can step through clues without the lists
+    box.innerHTML = `<button type="button" class="cx-go" data-go="-1" aria-label="Previous clue">‹</button>`
+      + `<button type="button" class="cx-go next" data-go="1" aria-label="Next clue">›</button>`
+      + `<span class="cx-num">${esc(label(cur))}</span><span class="cx-clue">${clueHTML(cur)}</span>`
       + (others.length ? `<span class="cx-with">${others.map(pid => `<i style="--pc:${colorOf(pid)}">${esc(nameOf(pid))}</i>`).join("")} here too</span>` : "")
       + (cur.solved ? `<span class="cx-how"><b>${esc(cur.answer)}</b> ${esc(cur.how)}${cur.by ? ` <small>Solved by ${esc(cur.by)}</small>` : ""}</span>` : "");
   }
+
+  // The shared note on the clue you're on: shown to everyone, anyone can write or change it.
+  function drawNote(cur) {
+    const box = $("noteRow");
+    if (!cur || S.phase !== "solving" && !noteOf(cur)) { box.hidden = true; noteEditing = null; return; }
+    box.hidden = false;
+    const i = indexOf(cur);
+    if (noteEditing === i) return;                      // you're typing: leave the box alone
+    noteEditing = null;
+    const n = noteOf(cur);
+    const can = S.phase === "solving";
+    box.innerHTML = n
+      ? `<span class="cx-note" style="--pc:${colorOf(n.by)}"><b>${esc(nameOf(n.by))}:</b> ${esc(n.text)}</span>`
+        + (can ? `<button type="button" class="cx-link" data-note="edit">Change</button><button type="button" class="cx-link" data-note="clear">Clear</button>` : "")
+      : (can ? `<button type="button" class="cx-link" data-note="edit">+ Note for everyone on ${esc(label(cur))}</button>` : "");
+  }
+  function editNote() {
+    const cur = sel && entryOf(sel.key, sel.dir);
+    if (!cur) return;
+    noteEditing = indexOf(cur);
+    const n = noteOf(cur);
+    const box = $("noteRow");
+    box.innerHTML = `<form class="cx-note-form"><input maxlength="90" placeholder="e.g. anagram of TEACHERS? or: definition is 'bird'" value="${esc(n ? n.text : "")}">`
+      + `<button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-note="cancel">Cancel</button></form>`;
+    const input = box.querySelector("input");
+    input.focus();
+    input.addEventListener("keydown", ev => { if (ev.key === "Escape") { noteEditing = null; draw(); } });
+  }
+  $("noteRow").addEventListener("click", ev => {
+    const b = ev.target.closest("[data-note]");
+    if (!b) return;
+    const cur = sel && entryOf(sel.key, sel.dir);
+    if (b.dataset.note === "edit") editNote();
+    else if (b.dataset.note === "clear" && cur) api.send("note", { entry: indexOf(cur), text: "" });
+    else if (b.dataset.note === "cancel") { noteEditing = null; draw(); }
+  });
+  $("noteRow").addEventListener("submit", ev => {
+    ev.preventDefault();
+    const input = ev.target.querySelector("input");
+    if (noteEditing != null && input) api.send("note", { entry: noteEditing, text: input.value });
+    noteEditing = null;
+    draw();
+  });
 
   function drawLists(cur) {
     const crossing = sel ? entryOf(sel.key, sel.dir === "a" ? "d" : "a") : null;
@@ -164,12 +249,15 @@
       for (const li of ol.children) {
         const e = entries[+li.dataset.i];
         const filled = cellsOf(e).every(k => letter(k));
-        const sig = [e.clue, (e.defs || []).join("|"), e.solved, e.by, filled].join("~");
+        const note = noteOf(e), here = peersOn(e);
+        const sig = [e.clue, (e.defs || []).join("|"), e.solved, e.by, filled, note && note.text, note && note.by, here.join(",")].join("~");
         if (li.dataset.sig !== sig) {
           li.dataset.sig = sig;
           li.innerHTML = `<b class="n">${e.num}</b><span class="t">${clueHTML(e)}`
-            + (e.solved ? `<span class="how"><b>${esc(e.answer)}</b> ${esc(e.how)}${e.by ? ` · ${esc(e.by)}` : ""}</span>` : "") + `</span>`
-            + (e.solved ? `<span class="tick" aria-label="Solved">✓</span>` : "");
+            + (e.solved ? `<span class="how"><b>${esc(e.answer)}</b> ${esc(e.how)}${e.by ? ` · ${esc(e.by)}` : ""}</span>` : "")
+            + (note ? `<span class="note" style="--pc:${colorOf(note.by)}">${esc(note.text)}</span>` : "") + `</span>`
+            + `<span class="end">${here.map(pid => `<i class="dot" style="--pc:${colorOf(pid)}" title="${esc(nameOf(pid))} is here"></i>`).join("")}`
+            + (e.solved ? `<span class="tick" aria-label="Solved">✓</span>` : "") + `</span>`;
         }
         li.classList.toggle("solved", !!e.solved);
         li.classList.toggle("filled", filled && !e.solved);
@@ -210,6 +298,7 @@
     const can = S.phase === "solving" && (S.mySeat !== null || S.lateJoin);
     for (const b of $("tools").querySelectorAll("[data-do]")) {
       if (b.dataset.do === "wheel") continue;
+      if (b.dataset.do === "pencil") { b.classList.toggle("on", pencilOn); b.setAttribute("aria-pressed", pencilOn); continue; }
       const kind = b.dataset.do.split("-")[0];
       b.hidden = !allow[kind];
       b.disabled = !can || !cur || (kind === "hint" && (cur.defs || cur.solved));
@@ -254,8 +343,8 @@
     if (!sel || S.phase !== "solving") return;
     const key = sel.key;
     if (!locked(key)) {
-      pending[key] = { ch, t: Date.now() };
-      api.send("fill", { cells: [[key, ch]] });
+      pending[key] = { ch, t: Date.now(), p: pencilOn && !!ch };
+      api.send("fill", { cells: [pencilOn && ch ? [key, ch, "p"] : [key, ch]] });
     }
     if (ch) step(1, false);
     else draw();
@@ -308,13 +397,24 @@
     const k = ev.key;
     if (/^[a-z]$/i.test(k)) { put(k.toUpperCase()); ev.preventDefault(); }
     else if (k === "Backspace") { backspace(); ev.preventDefault(); }
-    else if (k === "Delete") { if (!locked(sel.key)) put(""); ev.preventDefault(); }
+    else if (k === "Delete") { if (sel && !locked(sel.key)) put(""); ev.preventDefault(); }
+    else if (k === ".") { togglePencil(); ev.preventDefault(); }
     else if (k === "ArrowLeft") { move(0, -1); ev.preventDefault(); }
     else if (k === "ArrowRight") { move(0, 1); ev.preventDefault(); }
     else if (k === "ArrowUp") { move(-1, 0); ev.preventDefault(); }
     else if (k === "ArrowDown") { move(1, 0); ev.preventDefault(); }
     else if (k === "Tab" || k === "Enter") { nextEntry(ev.shiftKey); ev.preventDefault(); }
     else if (k === " ") { if (sel) select(sel.key, sel.dir === "a" ? "d" : "a"); ev.preventDefault(); }
+  });
+
+  function togglePencil() {
+    pencilOn = !pencilOn;
+    document.body.classList.toggle("cx-pencil-on", pencilOn);
+    if (S && S.cells) draw();
+  }
+  $("current").addEventListener("click", ev => {
+    const b = ev.target.closest("[data-go]");
+    if (b) nextEntry(b.dataset.go === "-1");
   });
 
   $("grid").addEventListener("click", ev => {
@@ -331,6 +431,7 @@
     const rows = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
     const box = $("keys");
     box.innerHTML = rows.map((row, i) => `<div class="kr">${i === 2 ? `<button type="button" data-key="dir" class="wide" aria-label="Switch direction">⇄</button>` : ""}`
+      + (i === 1 ? `<button type="button" data-key="pencil" class="wide pencil-key" aria-label="Pencil">✎</button>` : "")
       + [...row].map(ch => `<button type="button" data-key="${ch}">${ch}</button>`).join("")
       + (i === 2 ? `<button type="button" data-key="back" class="wide" aria-label="Delete">⌫</button>` : "") + `</div>`).join("");
     box.addEventListener("click", ev => {
@@ -339,6 +440,7 @@
       const k = b.dataset.key;
       if (k === "back") backspace();
       else if (k === "dir") { if (sel) select(sel.key, sel.dir === "a" ? "d" : "a"); }
+      else if (k === "pencil") togglePencil();
       else put(k);
     });
     box.hidden = false;
@@ -352,6 +454,7 @@
     if (!b || b.disabled) return;
     const what = b.dataset.do;
     if (what === "wheel") { openWheel(); return; }
+    if (what === "pencil") { togglePencil(); return; }
     const cur = sel && entryOf(sel.key, sel.dir);
     if (!cur) return;
     const entry = indexOf(cur);
@@ -375,27 +478,101 @@
     else if (what === "hint") api.send("hint", { entry });
   });
 
-  // ---- Letter wheel (anagram helper, just for you) --------------------------------------
+  // ---- Scratch pad: the letter wheel plus the clue's squares, just for you (Dec 29) ------------
+  // Type the letters you think are being mixed up; they sit round the wheel. Tap one to drop it
+  // into the next empty square of the answer (squares already in the grid stay fixed), tap a
+  // square to take it back out, then "Write in pencil" puts your try into the grid as a guess.
+  // Each clue keeps its own pad until you close the page.
+  let padFor = null;
+  const count = str => [...str].reduce((m, ch) => (m[ch] = (m[ch] || 0) + 1, m), {});
+  function pad() {
+    if (padFor == null) return null;
+    const e = entries[padFor];
+    return scratch[padFor] = scratch[padFor] || { pool: "", slots: Array(e.len).fill("") };
+  }
   function openWheel() {
-    $("wheel").hidden = false;
     const cur = sel && entryOf(sel.key, sel.dir);
-    $("wheelIn").placeholder = cur ? `Letters for ${label(cur)} (${cur.enum})` : "e.g. SILENT";
+    padFor = cur ? indexOf(cur) : null;
+    $("wheel").hidden = false;
+    $("wheelFor").textContent = cur ? `${label(cur)} (${cur.enum}). Only you can see this.` : "Only you can see this.";
+    $("wheelIn").value = cur ? pad().pool : "";
     $("wheelIn").focus();
     ring();
   }
-  function ring(mix) {
-    let letters = [...$("wheelIn").value.toUpperCase().replace(/[^A-Z]/g, "")];
-    if (mix) for (let i = letters.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [letters[i], letters[j]] = [letters[j], letters[i]]; }
-    const box = $("wheelRing");
-    box.innerHTML = letters.map((ch, i) => {
-      const a = (i / Math.max(1, letters.length)) * Math.PI * 2 - Math.PI / 2;
-      return `<span style="left:${50 + 38 * Math.cos(a)}%;top:${50 + 38 * Math.sin(a)}%">${ch}</span>`;
-    }).join("");
+  // The letters still to place: what's typed, minus the ones already dropped into squares.
+  function leftover(p) {
+    const used = count(p.slots.join(""));
+    return [...p.pool].filter(ch => used[ch] ? (used[ch]--, false) : true);
   }
-  $("wheelIn").addEventListener("input", () => ring());
-  $("wheelMix").addEventListener("click", () => ring(true));
+  function ring() {
+    const p = pad();
+    const letters = p ? leftover(p) : [...$("wheelIn").value.toUpperCase().replace(/[^A-Z]/g, "")];
+    $("wheelRing").innerHTML = letters.map((ch, i) => {
+      const a = (i / Math.max(1, letters.length)) * Math.PI * 2 - Math.PI / 2;
+      return `<button type="button" data-ch="${ch}" style="left:${50 + 38 * Math.cos(a)}%;top:${50 + 38 * Math.sin(a)}%">${ch}</button>`;
+    }).join("");
+    const box = $("wheelSlots"), write = $("wheelWrite");
+    if (!p) { box.innerHTML = ""; write.hidden = true; return; }
+    const e = entries[padFor], cells = cellsOf(e), brk = breaks(e);
+    box.innerHTML = cells.map((k, i) => {
+      const fixed = letter(k);
+      const ch = fixed || p.slots[i];
+      return `<button type="button" data-slot="${i}" class="${fixed ? "fixed" : p.slots[i] ? "mine" : ""}${brk[i] ? " brk-" + brk[i] : ""}"${fixed ? " disabled" : ""}>${esc(ch)}</button>`;
+    }).join("");
+    write.hidden = false;
+    write.disabled = S.phase !== "solving" || !p.slots.some((ch, i) => ch && !letter(cells[i]) && !locked(cells[i]));
+  }
+  $("wheelIn").addEventListener("input", () => {
+    const p = pad();
+    const pool = $("wheelIn").value.toUpperCase().replace(/[^A-Z]/g, "");
+    if (p) {
+      p.pool = pool;
+      const have = count(pool);                       // a letter taken out of the box comes out of its square too
+      p.slots = p.slots.map(ch => ch && have[ch] ? (have[ch]--, ch) : "");
+    }
+    ring();
+  });
+  $("wheelRing").addEventListener("click", ev => {
+    const b = ev.target.closest("[data-ch]"), p = pad();
+    if (!b || !p) return;
+    const cells = cellsOf(entries[padFor]);
+    const i = p.slots.findIndex((ch, n) => !ch && !letter(cells[n]));
+    if (i < 0) return;
+    p.slots[i] = b.dataset.ch;
+    ring();
+  });
+  $("wheelSlots").addEventListener("click", ev => {
+    const b = ev.target.closest("[data-slot]"), p = pad();
+    if (!b || !p || b.disabled) return;
+    p.slots[+b.dataset.slot] = "";
+    ring();
+  });
+  $("wheelMix").addEventListener("click", () => {
+    const p = pad();
+    const letters = [...(p ? p.pool : $("wheelIn").value.toUpperCase().replace(/[^A-Z]/g, ""))];
+    for (let i = letters.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [letters[i], letters[j]] = [letters[j], letters[i]]; }
+    if (p) p.pool = letters.join("");
+    $("wheelIn").value = letters.join("");
+    ring();
+  });
+  $("wheelClear").addEventListener("click", () => { const p = pad(); if (p) p.slots = p.slots.map(() => ""); ring(); });
+  $("wheelWrite").addEventListener("click", () => {
+    const p = pad();
+    if (!p || S.phase !== "solving") return;
+    const cells = cellsOf(entries[padFor]);
+    const out = [];
+    p.slots.forEach((ch, i) => {
+      const k = cells[i];
+      if (ch && !letter(k) && !locked(k)) { out.push([k, ch, "p"]); pending[k] = { ch, t: Date.now(), p: true }; }
+    });
+    if (out.length) api.send("fill", { cells: out });
+    p.slots = p.slots.map(() => "");
+    $("wheel").hidden = true;
+    draw();
+  });
   $("wheelClose").addEventListener("click", () => { $("wheel").hidden = true; });
   $("wheel").addEventListener("click", ev => { if (ev.target === $("wheel")) $("wheel").hidden = true; });
+  $("wheel").addEventListener("keydown", ev => { if (ev.key === "Escape") $("wheel").hidden = true; });
 
   // ---- The shelf: pick a puzzle (before a game, and after one) --------------------------
   function drawShelf(s) {
@@ -450,15 +627,20 @@
     const sig = s.no + s.result;
     if (doneShownFor === sig && box.dataset.closed) return;
     if (doneShownFor !== sig) { doneShownFor = sig; delete box.dataset.closed; }
+    // Dec 29: letters each person wrote in the finished grid (revealed squares don't count)
     const counts = {};
-    entries.forEach(e => { if (e.by) counts[e.by] = (counts[e.by] || 0) + 1; });
+    for (const [k, pid] of Object.entries(s.by || {})) {
+      if (!pid || (s.revealed || []).includes(k)) continue;
+      const n = nameOf(pid);
+      counts[n] = (counts[n] || 0) + 1;
+    }
     const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
     const top = ranked.length ? ranked[0][1] : 1;
     box.innerHTML = `<div class="cx-done-card">
       <h2>${s.finalSecs != null ? "Solved!" : "Puzzle over"}</h2>
       <p class="big">${s.finalSecs != null ? clock(s.finalSecs) : ""}</p>
       <p>${esc(s.result)}</p>
-      ${ranked.length ? `<ul class="cx-who">${ranked.map(([n, c]) => `<li><span>${esc(n)}</span><i style="width:${Math.round(c / top * 100)}%"></i><b>${c}</b></li>`).join("")}</ul>` : ""}
+      ${ranked.length ? `<p class="muted small">Letters each of you wrote</p><ul class="cx-who">${ranked.map(([n, c]) => `<li><span>${esc(n)}</span><i style="width:${Math.round(c / top * 100)}%"></i><b>${c}</b></li>`).join("")}</ul>` : ""}
       ${s.finalSecs != null ? `<p class="muted small">Every clue now shows how it works in the lists.</p>` : ""}
       <div class="row">
         <button type="button" class="btn" data-act="look">Look at the grid</button>
@@ -506,6 +688,7 @@
       return;
     }
     entries = s.entries;
+    pencilSet = new Set(s.pencil || []);
     const key = s.no + "|" + s.cells.join(";");
     if (key !== builtKey) { builtKey = key; build(s); }
     else {
@@ -540,7 +723,9 @@
       <li>Tap a square (tap again to switch between across and down), or tap a clue. Type to fill in. Arrow keys move, Tab jumps to the next clue, Space switches direction.</li>
       <li>Every clue has two parts: a straight <b>definition</b> at the start or the end, and <b>wordplay</b> that builds the same answer: anagrams (words "broken", "upset" or "wild"), hidden words, words reversed, one word inside another, or bits joined up. Some clues are two definitions side by side, and a few with a question mark are cryptic definitions.</li>
       <li>Common crossword shorthand: <i>a</i>, <i>one</i> = A or I; <i>ring</i>, <i>love</i>, <i>nothing</i> = O; <i>quiet</i> = P or SH; <i>loud</i> = F; <i>sailor</i> = AB or TAR; <i>about</i> = C, CA or RE; <i>the Queen</i> = ER; <i>the French</i> = LE; <i>doctor</i> = DR or MO; <i>street</i> or <i>saint</i> = ST.</li>
-      <li>No help by default: you find out when the whole grid is right. The <b>letter wheel</b> mixes up letters to help with anagrams (only you see it). Progress is saved: stop any time and pick the same puzzle later to carry on.</li>
+      <li><b>Pencil</b> (the ✎ button, or the full stop key) writes letters in grey as a guess, for everyone to see. Type over them in pen when you're sure.</li>
+      <li><b>+ Note</b> under the clue leaves a short note on it for everyone ("anagram of TEACHERS?"). Notes are saved with the puzzle.</li>
+      <li>No help by default: you find out when the whole grid is right. The <b>scratch pad</b> mixes up letters for anagrams and lets you try them in the answer's squares before pencilling them in (only you see it). Progress is saved: stop any time and pick the same puzzle later to carry on.</li>
     </ol>`,
     render,
   });

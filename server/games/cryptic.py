@@ -9,6 +9,10 @@ ticks: a right answer gets a tick (and locks) straight away, with who solved it 
 works. check: Check word / Check grid (marks wrong letters). reveal: Reveal letter / Reveal word.
 hint: underlines the clue's definition. Rooms pick up a change within a few seconds.
 
+Not help (so always on, Dec 29): pencil letters (a guess, drawn grey for everyone until someone
+writes it in pen) and a short shared note on any clue ("anagram of TEACHERS?"), for groups that
+solve across a few evenings or aren't all in voice.
+
 Puzzles come from cryptic/puzzles.json, built from the clue bank by cryptic/tools/build_puzzles.py.
 Progress on each puzzle is saved to server/saved/cryptic.json, so a puzzle half done can be picked
 up again later (or after a restart), and finished puzzles are remembered with their time.
@@ -168,6 +172,10 @@ class Cryptic(SeatedGame):
             "by": {k: v for k, v in prog.get("by", {}).items() if k in answer},
             "names": dict(prog.get("names", {})),
             "revealed": [k for k in prog.get("revealed", []) if k in answer],
+            # Dec 29: squares whose letter is only pencilled in, and the shared notes on clues
+            "pencil": [k for k in prog.get("pencil", []) if k in answer],
+            "notes": {k: v for k, v in prog.get("notes", {}).items()
+                      if isinstance(v, dict) and str(k).isdigit() and int(k) < len(puzzle["entries"])},
             "hints": [i for i in prog.get("hints", []) if isinstance(i, int)],
             "solved": {int(k): v for k, v in prog.get("solved", {}).items()},
             "wrong": [], "checks": int(prog.get("checks", 0)), "reveals": int(prog.get("reveals", 0)),
@@ -239,6 +247,7 @@ class Cryptic(SeatedGame):
         else:
             data["progress"][no] = {"fill": s["fill"], "by": s["by"], "names": s["names"],
                                     "revealed": s["revealed"], "hints": s["hints"],
+                                    "pencil": s["pencil"], "notes": s["notes"],
                                     "solved": {str(k): v for k, v in s["solved"].items()},
                                     "checks": s["checks"], "reveals": s["reveals"],
                                     "secs": round(self._elapsed(s)), "when": int(time.time())}
@@ -260,9 +269,11 @@ class Cryptic(SeatedGame):
         s["secs"] = s["final_secs"]
         s["phase"] = "done"
         s["finished"] = True
+        # Dec 29: credit is counted in letters in the finished grid, not whole answers. Without
+        # ticks an "answer" went to whoever typed its last letter, which said more about luck.
         counts = {}
-        for i, who in s["solved"].items():
-            if who:
+        for key, who in s["by"].items():
+            if who and key not in s["revealed"]:
                 counts[who] = counts.get(who, 0) + 1
         best = max(counts.values()) if counts else 0
         stars = [s["names"].get(p, "Someone") for p, n in counts.items() if n == best and best]
@@ -272,7 +283,7 @@ class Cryptic(SeatedGame):
         if s["reveals"]:
             extra.append(f"{s['reveals']} reveal{'s' if s['reveals'] != 1 else ''}")
         how = f" with {' and '.join(extra)}" if extra else " with no help"
-        star = f" Most answers: {' and '.join(stars)} ({best})." if stars else ""
+        star = f" Most letters: {' and '.join(stars)} ({best})." if stars else ""
         self.finish(s, None, f"Cryptic No. {s['no']} solved in {clock(s['final_secs'])}{how}!{star}", "win")
         self._save(s, now=True)
 
@@ -290,19 +301,28 @@ class Cryptic(SeatedGame):
                 return "Nothing to fill."
             changed = False
             for item in changes:
-                if not isinstance(item, (list, tuple)) or len(item) != 2:
+                # [key, letter] writes in pen; [key, letter, "p"] pencils it in (a guess). "" clears.
+                if not isinstance(item, (list, tuple)) or len(item) not in (2, 3):
                     continue
                 key, ch = str(item[0]), str(item[1] or "").upper()[:1]
-                if key not in s["answer"] or (ch and not ch.isalpha()) or self._locked(s, key):
+                pencil = len(item) == 3 and item[2] == "p"
+                if key not in s["answer"] or (ch and not (ch.isascii() and ch.isalpha())) or self._locked(s, key):
                     continue
                 if ch:
-                    if s["fill"].get(key) != ch:
+                    was_pencil = key in s["pencil"]
+                    if s["fill"].get(key) != ch or was_pencil != pencil:
                         s["fill"][key] = ch
                         s["by"][key] = pid
+                        if pencil and not was_pencil:
+                            s["pencil"].append(key)
+                        elif not pencil and was_pencil:
+                            s["pencil"].remove(key)
                         changed = True
                 elif key in s["fill"]:
                     s["fill"].pop(key)
                     s["by"].pop(key, None)
+                    if key in s["pencil"]:
+                        s["pencil"].remove(key)
                     changed = True
                 if key in s["wrong"]:
                     s["wrong"].remove(key)
@@ -360,6 +380,8 @@ class Cryptic(SeatedGame):
             for k in keys:
                 s["fill"][k] = s["answer"][k]
                 s["by"][k] = pid
+                if k in s["pencil"]:
+                    s["pencil"].remove(k)
                 if k not in s["revealed"]:
                     s["revealed"].append(k)
                 if k in s["wrong"]:
@@ -381,6 +403,21 @@ class Cryptic(SeatedGame):
                 e = s["entries"][i]
                 self._log(s, f"{name} asked for a hint on {e['num']} {'across' if e['dir'] == 'a' else 'down'}.", "admin")
                 self._save(s)
+            return None
+
+        if action == "note":
+            # A short note on a clue that everyone sees (and that's saved with the puzzle).
+            i = self._index(s, data)
+            if i is None:
+                return "Pick a clue to write a note on."
+            text = " ".join(str(data.get("text") or "").split())[:90]
+            if text:
+                s["notes"][str(i)] = {"text": text, "by": pid}
+            elif str(i) in s["notes"]:
+                s["notes"].pop(str(i))
+            else:
+                return None
+            self._save(s)
             return None
 
         if action == "clear_wrong":
@@ -432,7 +469,9 @@ class Cryptic(SeatedGame):
                 if s["fill"].get(k) != v:
                     s["fill"][k] = v
                     s["by"][k] = pid
-                    s["revealed"].append(k)
+                    if k not in s["revealed"]:               # Dec 29: never list a square twice
+                        s["revealed"].append(k)
+            s["pencil"] = []
             s["reveals"] += 1
             self._tick_solved(room, s, None)
             self._log(s, f"[Admin] {room.players[pid]['name']} revealed the whole grid.", "admin")
@@ -500,6 +539,7 @@ class Cryptic(SeatedGame):
         out = {
             "phase": s["phase"], "no": s["no"], "size": s["size"], "cells": cells, "entries": entries,
             "fill": s["fill"], "by": s["by"], "revealed": s["revealed"], "wrong": s["wrong"],
+            "pencil": s.get("pencil", []), "notes": s.get("notes", {}),
             "names": s["names"], "checks": s["checks"], "reveals": s["reveals"],
             "elapsed": round(self._elapsed(s), 1), "running": self.in_game(s),
             "ticks": ticks, "allow": {k: allowed[k] for k in ("check", "reveal", "hint")}, "shelf": shelf, "left": left,

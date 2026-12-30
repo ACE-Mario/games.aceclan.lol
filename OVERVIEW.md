@@ -327,7 +327,11 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `snakes/`: Snakes & Ladders; optional 3D (`../table3d/snakes.js`). `snakes.py`
 - `crown/`: ACE Crown Quest, roll-and-move trivia board (`questions.js`); optional 3D (`../table3d/crown.js`). `crown.py`
 - `dice/`: ACE Dice, Yacht-style scorecard; optional 3D (`../table3d/dice.js`). `dice.py`
-- `cryptic/`: ACE Cryptic, co-op cryptic crosswords (`puzzles.json`, `clues/`, `tools/` grid builder + checker). `cryptic.py`
+- `cryptic/`: ACE Cryptic, co-op cryptic crosswords (`puzzles.json`, `clues/`, `tools/` grid builder + checker). `cryptic.py`.
+  Help (ticks/check/reveal/hint) is off unless Jerry turns it on. Always on: pencil letters (shared, grey), a shared note
+  per clue, word-break bars for (5,4)/(3-4) answers, a private scratch pad (letter wheel + try-in-the-squares, writes in
+  pencil). Add puzzles ONLY with `tools/build_puzzles.py --add N` (never a full rebuild), then edit the new clues in
+  `clues/` and copy them into the new puzzles. Browser test: `server/playtest/cryptic_browsers.js`.
 - `landlord/`: ACE Landlord, Monopoly-style property trading on ACE's own 40-space board (own names, prices, rents,
   Loot Box / Patch Notes cards): houses + hotels (bank supply 32/12), Jail, auctions, trades any time, mortgages,
   bots that buy/build/trade; build/sell/mortgage any time (`can_manage`), 10% interest on mortgaged places taken over,

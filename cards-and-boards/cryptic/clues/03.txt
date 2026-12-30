@@ -12,7 +12,7 @@ NIGHTCAP | Evening limit? A [last drink] | NIGHT{evening} + CAP{limit}
 WARDROBE | Charge gown to the [closet] | WARD{charge} + ROBE{gown}
 PANCAKE | Criticise bun? It's a [flipped treat] | PAN{criticise} + CAKE{bun}
 CUTLASS | Edit girl's [sword] | CUT{edit} + LASS{girl}
-MUSKET | Scent of an alien [gun] | MUSK{scent} + ET{alien}
+MUSKET | [Firearm] hidden in musk etchings | hid
 BALLET | Dance with alien? [Swan Lake], perhaps | BALL{dance} + ET{alien}
 HEADSTRONG | Boss powerful and [obstinate] | HEAD{boss} + STRONG{powerful}
 BOOMERANG | Roar, age, no good: [it comes back to you] | BOOM{roar} + ERA{age} + NG{no good}
@@ -27,8 +27,8 @@ DIPLOMAT | Swim, look, rug: [ambassador] | DIP{swim} + LO{look} + MAT{rug}
 DONKEY | Lecturer's vital [beast of burden] | DON{lecturer} + KEY{vital}
 PARKING | Average monarch looks for [car space] | PAR{average} + KING{monarch}
 OUTCAST | Abroad actors? A [pariah] | OUT{abroad} + CAST{actors}
-INCOME | Home to arrive with [earnings] | IN{home} + COME{arrive}
-OVERCOME | Finished, arrive, [defeat] | OVER{finished} + COME{arrive}
+INCOME | [Pay] in, come what may | hid
+OVERCOME | [Defeat] when finished, then arrive | OVER{finished} + COME{arrive}
 NOTICE | [Announcement] isn't diamonds | NOT + ICE{diamonds}
 CAPITAL | Hat with sex appeal for Al in [London, say] | CAP{hat} + IT{sex appeal} + AL
 CARBON | Motor good in Paris? [Element] | CAR{motor} + BON{good, in French}
@@ -97,7 +97,7 @@ GARDENER | [One who has plenty of plots?] | cd
 PAPER | Father for each? A [newspaper] | PA{father} + PER{each}
 METAL | Encountered Al? [Iron, say] | MET{encountered} + AL
 COWBOY | Intimidate lad, a [rancher] | COW{intimidate} + BOY{lad}
-BILLION | Account particle? [A thousand million] | BILL{account} + ION{particle}
+BILLION | Beak with a charged particle? [A thousand million] | BILL{beak} + ION{charged particle}
 SHALLOW | Show includes everyone? It's [superficial] | ins(ALL{everyone}, SHOW)
 BARELY | Graduate to depend, [only just] | BA{graduate} + RELY{depend}
 PANIC | Photo holding an [alarm] | ins(AN, PIC{photo})
@@ -111,7 +111,7 @@ OUTLOOK | Away look? [Prospect] | OUT{away} + LOOK
 RESEARCH | About hunt? [Study] | RE{about} + SEARCH{hunt}
 BACKPACK | Support group's [rucksack] | BACK{support} + PACK{group}
 PORTABLE | Fortified wine fit and [easy to carry] | PORT{fortified wine} + ABLE{fit}
-SHINE | She's in, to [polish] | ins(IN, SHE)
+SHINE | She wraps in a [glow] | ins(IN, SHE)
 RALLY | Right friend to [gather] | R{right} + ALLY{friend}
 SCREW | Small team to [twist] | S{small} + CREW{team}
 DRIED | Passed away, holding right, [dehydrated] | ins(R{right}, DIED{passed away})
@@ -120,7 +120,7 @@ NETWORK | Catch job in the [system] | NET{catch} + WORK{job}
 HIRING | Hello call for [employing] | HI{hello} + RING{call}
 ENFORCE | Measure strength to [impose] | EN{measure} + FORCE{strength}
 MASSAGE | Service era? A [rub-down] | MASS{service} + AGE{era}
-BILLBOARD | Account committee's [advertising sign] | BILL{account} + BOARD{committee}
+BILLBOARD | [Hoarding] put up with beak and plank | BILL{beak} + BOARD{plank}
 TRADEMARK | Business sign? [Logo] | TRADE{business} + MARK{sign}
 AIRLINE | Melody line for a [carrier] | AIR{melody} + LINE
 ACTION | Law particle? [Deed] | ACT{law} + ION{particle}

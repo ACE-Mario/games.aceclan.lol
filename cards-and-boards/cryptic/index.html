@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/stage.css?v=20261224p">
 <link rel="stylesheet" href="../tablekit/tablekit.css?v=20261227u">
-<link rel="stylesheet" href="style.css?v=20261227u">
+<link rel="stylesheet" href="style.css?v=20261229a">
 </head>
 <body class="cx-page tk-study">
 <header class="sitebar">
@@ -42,13 +42,15 @@
       <div id="keys" class="cx-keys" hidden></div>
       <div class="cx-side">
         <div id="current" class="cx-current" aria-live="polite"></div>
+        <div id="noteRow" class="cx-note-row" hidden></div>
         <div class="cx-tools" id="tools">
           <button class="cx-tool" type="button" data-do="check-word">Check word</button>
           <button class="cx-tool" type="button" data-do="check-all">Check grid</button>
           <button class="cx-tool" type="button" data-do="reveal-letter">Reveal letter</button>
           <button class="cx-tool" type="button" data-do="reveal-word">Reveal word</button>
           <button class="cx-tool" type="button" data-do="hint">Hint</button>
-          <button class="cx-tool wheel-btn" type="button" data-do="wheel" title="Letter wheel: jumble letters to help with anagrams">Letter wheel</button>
+          <button class="cx-tool pencil-btn" type="button" data-do="pencil" aria-pressed="false" title="Pencil: write letters in grey as a guess (full stop key)">✎ Pencil</button>
+          <button class="cx-tool wheel-btn" type="button" data-do="wheel" title="Scratch pad: jumble letters for anagrams and try them in the squares">Scratch pad</button>
         </div>
         <div class="cx-lists" id="lists">
           <section><h3>Across</h3><ol id="across" class="cx-list"></ol></section>
@@ -57,12 +59,13 @@
       </div>
     </div>
     <div id="wheel" class="cx-wheel" hidden>
-      <div class="cx-wheel-card">
-        <h3>Letter wheel</h3>
-        <p class="muted small">Type the letters you think are being mixed up. Only you can see this.</p>
-        <input id="wheelIn" maxlength="15" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. SILENT">
+      <div class="cx-wheel-card" role="dialog" aria-label="Scratch pad">
+        <h3>Scratch pad</h3>
+        <p id="wheelFor" class="muted small"></p>
+        <input id="wheelIn" maxlength="15" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Letters to mix, e.g. SILENT">
         <div id="wheelRing" class="cx-ring"></div>
-        <div class="row"><button id="wheelMix" class="btn" type="button">Shuffle</button><button id="wheelClose" class="btn primary" type="button">Close</button></div>
+        <div id="wheelSlots" class="cx-slots" aria-label="Try the letters in the answer"></div>
+        <div class="row"><button id="wheelMix" class="btn" type="button">Shuffle</button><button id="wheelClear" class="btn" type="button">Clear</button><button id="wheelWrite" class="btn" type="button">Write in pencil</button><button id="wheelClose" class="btn primary" type="button">Close</button></div>
       </div>
     </div>
   </section>
@@ -80,6 +83,6 @@
 <script src="../../shared/room.js?v=20261228video"></script>
 <script src="../voice.js?v=20261227u"></script>
 <script>AceTableVoice.init({ who: "Setter" });   // recorded lines in voice/, silent until recorded</script>
-<script src="cryptic.js?v=20261227u"></script>
+<script src="cryptic.js?v=20261229a"></script>
 </body>
 </html>

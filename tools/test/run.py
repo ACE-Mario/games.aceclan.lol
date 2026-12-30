@@ -148,6 +148,8 @@ TESTS = [
          "Leader tools: dropped-out card, give seat, kick, move, spectator into a seat", needs="server", timeout=600),
     Test("watch-cheer", {"pr"}, node("server/playtest/watch_cheer_browsers.js"),
          "a Watch-link spectator can Cheer in Ink Brawl (moves open to watchers)", needs="server"),
+    Test("cryptic-browsers", {"pr"}, node("server/playtest/cryptic_browsers.js"),
+         "two solvers on one Cryptic grid: word breaks, pencil, shared notes, scratch pad, finish card", needs="server"),
     Test("bomb-browsers", {"pr"}, node("server/playtest/bomb_browsers.js"),
          "4 browsers: Bomb Squad split manual, Experts' notepad, Gear Train + Cipher Wheel in 2D/3D, debrief", needs="server", timeout=300),
     Test("agents-leader", {"pr"}, node("server/playtest/agents_leader_browsers.js"),
