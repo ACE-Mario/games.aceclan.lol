@@ -299,7 +299,8 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   "Walk in 3D" button opens the campaign in the Hangout Walk-in Dungeon (`hangout/?room=dungeon`), `icons.js`
   (game-icons.net, see `CREDITS.md`), `look.css`. Server: `tabletop.py` (players only get what they may see;
   campaigns in `server/saved/dnd/`), `treasure.py`, `srd_items.json`. Bot playtests: `server/playtest/*_bots.py`
-  (Forgotten Realms chapters, run on the PC). It's a visual aid for D&D, not a video game: no rule enforcement.
+  (Forgotten Realms chapters, run on the PC), `tabletop_dec29_fixes.py` (what players may do and see: fog-safe new tokens,
+  cutscenes, handed-over tokens, own initiative, private DM ruler, sheet notes; in the PR test set). Map keys: H finds your token. It's a visual aid for D&D, not a video game: no rule enforcement.
 
 Most room games (everything with seats: poker, trivia, the game shows, party games...) build on `server/games/base.py`
 (`SeatedGame`: lobby, seats, Leader tools, bots via `bot_move`) and `shared/room.js` on the page. Games with

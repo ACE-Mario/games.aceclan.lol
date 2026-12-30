@@ -1705,7 +1705,7 @@ export default {
       const show = () => window.ACE_KEYS.toggle("3d", !!(st.S && st.S.dm));
       if (window.ACE_KEYS) return show();
       const s = document.createElement("script");
-      s.src = "../together/dnd/keys.js?v=20261208k";
+      s.src = "../together/dnd/keys.js?v=20261229";
       s.onload = show;
       document.head.appendChild(s);
     }

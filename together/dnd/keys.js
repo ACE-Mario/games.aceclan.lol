@@ -14,6 +14,7 @@
       ["U", "Ruler: measure a distance", "2d"],
       ["D", "Draw a spell area or a note on the map", "2d"],
       ["X", "Rub out drawings", "2d"],
+      ["H", "Find your token (again: the next one)", "2d"],
       ["Arrows", "Move the token you picked one square", "2d"],
       ["Space + drag", "Move the map", "2d"],
       ["Esc", "Close what's open, or go back", "both"],

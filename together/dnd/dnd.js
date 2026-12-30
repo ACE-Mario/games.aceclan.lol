@@ -708,6 +708,27 @@
     }
     redraw();
   }
+  // Dec 29: "Find my token" (H, or the button under Show the whole map). Players jump to their own token at a
+  // comfortable zoom; pressing again goes to the next one they control. The DM steps through the party's tokens.
+  // It also picks the token, so the arrow keys move it straight away.
+  let findIx = -1;
+  function findMine() {
+    const sc = scene();
+    if (!sc) return;
+    const ownerOf = t => t.owner || (charById(t.char) || {}).owner;
+    const list = sc.tokens.filter(t => !t.hidden && (isDm() ? !!(t.char || (t.owner && !(S.dms || []).includes(t.owner))) : (ownerOf(t) === me)));
+    if (!list.length) {
+      note(isDm() ? "No player tokens on this scene yet." : "You don't have a token on this scene. The DM can give you one, or add yours from your character sheet.");
+      return;
+    }
+    findIx = (findIx + 1) % list.length;
+    const t = list[findIx];
+    if (cam.z < 34) cam.z = Math.min(40, ZMAX);
+    centreOn(t.x + (t.size || 1) / 2, t.y + (t.size || 1) / 2);
+    pings.push({ x: t.x + (t.size || 1) / 2, y: t.y + (t.size || 1) / 2, t: Date.now(), c: t.c || colourOf(me), sc: sc.id });   // a ring only you see
+    if (controls(t)) selectToken(t.id);
+    redraw();
+  }
   function zoomAt(z, sx = viewport.clientWidth / 2, sy = viewport.clientHeight / 2) {
     z = Math.max(ZMIN, Math.min(ZMAX, z));
     const wx = cam.x + sx / cam.z, wy = cam.y + sy / cam.z;
@@ -957,8 +978,35 @@
       }
       ctx.globalAlpha = 1;
     }
+    paintPingArrows(sc, now);
     if (pings.length || slides.size) redraw();
     if (voiceOn) placeVoice();
+  }
+
+  // Dec 29: a ping somewhere you can't see (off the edge of your screen, or under the panel) shows as a pulsing
+  // arrow at the edge, in the pinger's colour, pointing at it. Pings used to happen unseen when you were zoomed in.
+  function paintPingArrows(sc, now) {
+    const W = viewport.clientWidth - panelW(), H = viewport.clientHeight;
+    const pad = 46;                                      // keep clear of the tool bar and the top bar
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const p of pings) {
+      if (p.sc !== sc.id) continue;
+      const age = (now - p.t) / 1000;
+      const sx = (p.x - cam.x) * cam.z, sy = (p.y - cam.y) * cam.z;
+      if (sx >= 0 && sy >= 0 && sx <= W && sy <= H) continue;     // on screen: the rings are enough
+      const cx = W / 2, cy = H / 2, dx = sx - cx, dy = sy - cy;
+      const k = Math.min((W / 2 - pad) / Math.abs(dx || 1e-6), (H / 2 - pad) / Math.abs(dy || 1e-6));
+      const ax = cx + dx * k, ay = cy + dy * k, ang = Math.atan2(dy, dx);
+      ctx.globalAlpha = Math.max(0, Math.min(1, (2.2 - age) / 0.6)) * (0.75 + 0.25 * Math.sin(age * 12));
+      ctx.translate(ax, ay); ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.moveTo(16, 0); ctx.lineTo(-10, -12); ctx.lineTo(-4, 0); ctx.lineTo(-10, 12); ctx.closePath();
+      ctx.fillStyle = p.c; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = "rgba(0, 0, 0, .7)"; ctx.stroke();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    ctx.restore();
   }
 
   function paintWalls(sc, px) {
@@ -1785,8 +1833,42 @@
     ctx.globalAlpha = 1;
     if (cam.z * Math.max(1, t.size) >= 30) {
       const look = t.look && t.look !== "fine" ? ` · ${t.look}` : "";
-      tag(t.name + look, cx, pos.y + t.size + px(10), t.look === "bloodied" ? "#ff8787" : "#fff", px, 12);
+      nameTag(t.name + look, cx, cy, r, px, t.look === "bloodied" ? "#ff8787" : "#fff");
     }
+  }
+  // A token's name, kept next to its own token (Dec 29). It used to slide up to six rows down or up to dodge other
+  // words, and in a crowded room it ended up under the next token, reading as that one's name. Now it tries under,
+  // over, right and left of its token, then a row further, and if it still had to move it gets a thin line home.
+  function nameTag(text, cx, cy, r, px, c) {
+    const size = 12;
+    ctx.font = `600 ${px(size)}px system-ui, sans-serif`;
+    const w = ctx.measureText(text).width + px(10), h = px(size + 6), gap = px(10);
+    const spots = [
+      [cx, cy + r + gap], [cx, cy - r - gap], [cx + r + w / 2 + px(4), cy], [cx - r - w / 2 - px(4), cy],
+      [cx, cy + r + gap + h + px(3)], [cx, cy - r - gap - h - px(3)],
+    ];
+    let at = null;
+    for (const [x, y] of spots) {
+      const b = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
+      if (!hits(b, px(1))) { taken.push(b); at = { x, y }; break; }
+    }
+    if (!at) { at = fit(cx, cy + r + gap, w, h, px); }   // nowhere free next to it: the old search, as far as it must go
+    if (Math.abs(at.y - (cy + r + gap)) > 1e-6 && Math.abs(at.y - (cy - r - gap)) > 1e-6 && Math.abs(at.y - cy) > 1e-6) {
+      ctx.strokeStyle = "rgba(10, 11, 15, 0.7)";        // a thin leader line back to its token
+      ctx.lineWidth = px(1.5);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + (at.y > cy ? r : -r));
+      ctx.lineTo(at.x, at.y + (at.y > cy ? -h / 2 : h / 2));
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(10, 11, 15, 0.85)";
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(at.x - w / 2, at.y - h / 2, w, h, px(4)) : ctx.rect(at.x - w / 2, at.y - h / 2, w, h);
+    ctx.fill();
+    ctx.fillStyle = c || "#fff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, at.x, at.y + px(0.5));
   }
   const initials = n => (String(n).trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2) || "?").toUpperCase();
   function covered(sc, pos, size) {
@@ -2498,7 +2580,10 @@
     wallPts = null;
     redraw();
   }
-  const sendRuler = throttle(p => live({ k: "ruler", sc: viewSc, p }), 70);
+  // Dec 29: a DM's ruler is theirs alone unless they tick "Players see my ruler" (remembered on this browser):
+  // measuring to a monster in the fog used to show the players where it was. Players' rulers are always shared.
+  let rulerShare = localStorage.getItem("ace-tt-ruler-share") === "1";
+  const sendRuler = throttle(p => live({ k: "ruler", sc: viewSc, p, share: rulerShare }), 70);
   function boxCells(a, b) {
     const sc = scene();
     const c1 = cellAt(a), c2 = cellAt(b);
@@ -2801,9 +2886,30 @@
     const t = tokenAt(worldPt(e));
     if (t && t.char && FEAT.sheets) openSheet(t.char);
   });
+  // Dec 29: laptop trackpads. Two fingers sliding now moves the map (it used to zoom, so the map shot in and out
+  // whenever you tried to look around) and pinching zooms (the browser sends a pinch as a wheel with Ctrl held).
+  // A mouse wheel still zooms. A trackpad gives itself away by scrolling sideways or by small fractional steps;
+  // once it has, every slide on this page pans.
+  let trackpad = false;
   viewport.addEventListener("wheel", e => {
     e.preventDefault();
     const { sx, sy } = screenPt(e);
+    if (!e.ctrlKey && e.deltaMode === 0 && (e.deltaX !== 0 || (Math.abs(e.deltaY) < 40 && !Number.isInteger(e.deltaY)))) trackpad = true;
+    if (e.ctrlKey) {                                     // a pinch (or Ctrl+wheel): zoom, a bit quicker
+      zoomAt(cam.z * Math.pow(1.01, -e.deltaY), sx, sy);
+      return;
+    }
+    if (trackpad && e.deltaMode === 0) {                 // a two-finger slide: move the map
+      cam.x += e.deltaX / cam.z;
+      cam.y += e.deltaY / cam.z;
+      redraw();
+      return;
+    }
+    if (e.shiftKey) {                                    // Shift+wheel slides sideways on any mouse
+      cam.x += (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 30 : 1) / cam.z;
+      redraw();
+      return;
+    }
     zoomAt(cam.z * Math.pow(1.0015, -e.deltaY * (e.deltaMode === 1 ? 30 : 1)), sx, sy);
   }, { passive: false });
   addEventListener("resize", resize);
@@ -2908,6 +3014,7 @@
       else action("init_next");                           // the server only lets a player end their own turn
       return true;
     }
+    if (k === "h") { findMine(); return true; }            // Dec 29: jump to your token (again: the next one)
     if (k === "v" && IN_DUNGEON) { try { parent.postMessage({ type: "ace-dg-3d" }, location.origin); } catch { /* not framed */ } return true; }
     return false;
   }
@@ -3004,7 +3111,21 @@
     } else if (tool === "build") renderBuildOpts(box, p);
     else if (tool === "lib") renderLib(box, p);
     else if (tool === "script") renderTrigs(box, p);
-    else if (tool === "ruler") box.append(p(`${matchMedia("(pointer: coarse)").matches ? "Drag a finger" : "Drag"} to measure. Everyone sees your ruler. Each square is ${per()} ${esc(unit())}.`));
+    else if (tool === "ruler") {
+      const drag = matchMedia("(pointer: coarse)").matches ? "Drag a finger" : "Drag";
+      if (!isDm()) box.append(p(`${drag} to measure. Everyone here sees your ruler. Each square is ${per()} ${esc(unit())}.`));
+      else {
+        box.append(p(`${drag} to measure. Each square is ${per()} ${esc(unit())}.`));
+        const lab = document.createElement("label");
+        lab.className = "check small";
+        lab.innerHTML = `<input type="checkbox"${rulerShare ? " checked" : ""}> Players see my ruler (off: only DMs do, so it can't give away what's in the fog)`;
+        lab.querySelector("input").addEventListener("change", e => {
+          rulerShare = e.target.checked;
+          localStorage.setItem("ace-tt-ruler-share", rulerShare ? "1" : "0");
+        });
+        box.append(lab);
+      }
+    }
     else if (tool === "erase") box.append(p(isDm() ? "Drag over drawings to rub them out." : "Drag over your drawings to rub them out."));
     else if (tool === "ping") box.append(p(matchMedia("(pointer: coarse)").matches ? "Tap the map to make everyone look at a spot." : "Click to make everyone look at a spot. Alt+click pings with any tool."));
   }
@@ -5397,6 +5518,7 @@
     $("zoomIn").addEventListener("click", () => zoomAt(cam.z * 1.25));
     $("zoomOut").addEventListener("click", () => zoomAt(cam.z / 1.25));
     $("fitBtn").addEventListener("click", fitView);
+    $("findBtn").addEventListener("click", findMine);
     document.querySelectorAll(".tt-tabs button").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
     $("panelBtn").addEventListener("click", () => setPanel($("panel").classList.contains("closed")));
     initCard();

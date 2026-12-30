@@ -141,6 +141,9 @@ TESTS = [
          "3 browsers + a bot play a short Out of Context game: room prompt, reveal, laughs, vote, awards", needs="server", timeout=600),
     Test("tabletop-fog", {"pr"}, py("server/playtest/tabletop_drag_leak.py"),
          "Tabletop drags never reveal hidden or fogged monsters", needs="server", timeout=120),
+    Test("tabletop-rules", {"pr"}, py("server/playtest/tabletop_dec29_fixes.py"),
+         "Tabletop: fog-safe new tokens, cutscenes end, handed-over tokens, own initiative, private DM ruler, sheet notes",
+         needs="server", timeout=120),
     *[Test(f"monkey-{g}", {"pr"}, node("server/playtest/party_monkey.js", g, path, "30"),
            f"3 browsers click randomly around {g} for 30 s: no page errors", needs="server", timeout=300)
       for g, path in MONKEY_PR],

@@ -524,18 +524,28 @@ window.AceSheet = (() => {
     return ac != null && (ch.build && ch.build.autoAC !== false) ? { ...s, ac } : s;
   }
   function shortRest(el) {
-    const ch = el._ch, io = el._io, b = ch.build || {};
+    const ch = el._ch, io = el._io;
     const total = classes(ch).reduce((n, c) => n + c.lv, 0) || lvlOf(ch);
     const left = Math.max(0, total - (ch.hdu || 0));
-    const die = (classes(ch)[0] && D.cls[classes(ch)[0].n].hd) || Number(((ch.hd || "").match(/d(\d+)/) || [0, 8])[1]);
+    // Dec 29: one box per hit die size. A Fighter 3 / Wizard 2 has 3d10 and 2d6; it used to spend only d10s.
+    const sizes = {};
+    for (const c of classes(ch)) { const d = D.cls[c.n].hd; if (d) sizes[d] = (sizes[d] || 0) + c.lv; }
+    if (!Object.keys(sizes).length) sizes[Number(((ch.hd || "").match(/d(\d+)/) || [0, 8])[1])] = total;
+    const dice = Object.keys(sizes).map(Number).sort((a, b) => b - a);
     const c = mod(ch.abil.con);
-    modal(el, `<h3>Short rest</h3><p>Spend hit dice to heal. ${esc(ch.name)} has <b>${left}</b> of ${total} left (d${die}${c ? " " + sign(c) + " each" : ""}).</p>
-      <label class="cs-field">Hit dice to spend<input type="number" name="n" value="${left ? 1 : 0}" min="0" max="${left}"></label>
+    const boxes = dice.map((d, i) => `<label class="cs-field">d${d} hit dice to spend${dice.length > 1 ? ` (up to ${sizes[d]})` : ""}
+      <input type="number" name="d${d}" value="${left && !i ? 1 : 0}" min="0" max="${Math.min(left, sizes[d])}"></label>`).join("");
+    modal(el, `<h3>Short rest</h3><p>Spend hit dice to heal. ${esc(ch.name)} has <b>${left}</b> of ${total} left (${dice.map(d => "d" + d).join(", ")}${c ? " " + sign(c) + " each" : ""}).</p>
+      ${boxes}
       <div class="row between"><button type="button" class="cs-btn" data-x>Cancel</button><button type="button" class="cs-btn gold" data-ok>Rest</button></div>`, box => {
-      const n = Math.max(0, Math.min(left, Number(box.querySelector("[name=n]").value) || 0));
-      const expr = n ? `${n}d${die}${c ? sign(c * n) : ""}` : "";
+      let room = left, n = 0;
+      const parts = [];
+      for (const d of dice) {
+        const k = Math.max(0, Math.min(room, sizes[d], Number(box.querySelector(`[name=d${d}]`).value) || 0));
+        if (k) { parts.push(`${k}d${d}`); room -= k; n += k; }
+      }
+      const expr = n ? parts.join("+") + (c ? sign(c * n) : "") : "";
       io.send("char_rest", { id: ch.id, expr, dice: n });
-      void b;
     });
   }
   function castSpell(el, sp) {
