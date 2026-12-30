@@ -76,7 +76,11 @@
       <div class="seg2" id="altmode" role="radiogroup" aria-label="Which alternate recipes">
         <button data-v="all" class="on">Every alternate</button><button data-v="mine">Only ones I've unlocked</button>
       </div>
+      <button id="readSave" class="addrow alt" title="Ticks exactly the alternates your save has unlocked. The file is read on this computer and never uploaded.">Read my unlocked alternates from a save file</button>
       <label class="switch"><input type="checkbox" id="swaps"><span class="sw"></span><span>Converter ore swaps <small>e.g. limestone into iron ore</small></span></label>
+      <!-- Somersloops: the planner puts them where they help "best" most (planner.js sloops) -->
+      <label class="slpick"><span>Somersloops I can spare <small>it fills the machines where they save the most</small></span>
+        <input type="number" id="sloops" min="0" max="999" step="1" placeholder="0" inputmode="numeric"></label>
     </section>
 
     <section class="step">
@@ -141,6 +145,7 @@
 
 <script src="https://games.aceclan.lol/satisfactory/recipe/lp.js"></script>
 <script src="https://games.aceclan.lol/satisfactory/recipe/planner.js"></script>
+<script src="https://games.aceclan.lol/satisfactory/recipe/savealts.js"></script>
 <script src="https://games.aceclan.lol/satisfactory/recipe/graph.js"></script>
 <script src="https://games.aceclan.lol/satisfactory/recipe/icons.js"></script>
 <script src="https://games.aceclan.lol/satisfactory/recipe/modelcalc.js"></script>

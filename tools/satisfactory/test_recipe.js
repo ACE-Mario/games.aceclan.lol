@@ -46,6 +46,16 @@ const pw = P.plan({ targets: [{ item: "Motor", rate: 10 }], goal: "power" });
 const rs = P.plan({ targets: [{ item: "Motor", rate: 10 }] });
 assert(pw.power <= rs.power + 1e-6, "power goal should use the least power");
 
+// Somersloops: 8 spare ones cut the HMF plan's raw resources, are never over-spent, and each machine that gets
+// them holds a full set (whole machines only), with every item still balancing
+const sl8 = P.plan({ targets: [{ item: "ModularFrameHeavy", rate: 10 }], off: alts, sloops: 8 });
+const sl0 = P.plan({ targets: [{ item: "ModularFrameHeavy", rate: 10 }], off: alts });
+assert(sl8.score < sl0.score * 0.9, "8 Somersloops should save at least 10% on HMF");
+assert(sl8.sloops > 0 && sl8.sloops <= 8, "Somersloops used: " + sl8.sloops);
+for (const q of sl8.recipes) if (q.sloops) { near(q.machines, Math.round(q.machines), q.id + " whole machines"); assert.strictEqual(q.sloops, P.SLOOPS[data.recipes[q.id].b]); }
+for (const [it, f] of Object.entries(sl8.flow)) assert(f.made + f.mined + f.fed - f.used - f.out > -1e-2, `${it} doesn't balance with Somersloops`);
+assert.strictEqual(P.plan({ targets: [{ item: "ModularFrameHeavy", rate: 10 }], off: alts, sloops: 0 }).sloops, 0);
+
 // research: every wire recipe comes back, ranked; the forced recipe is the one used
 const list = P.research("Wire", { rate: 60 });
 assert.strictEqual(list.length, P.made.Wire.length);
@@ -102,3 +112,26 @@ res = MC.calc({ nodes: [{ id: 1, type: "miner", item: "IronIngot", limit: "60" }
   edges: [{ id: "a", from: 1, fp: 0, to: 2, tp: 0 }, { id: "b", from: 2, fp: 0, to: 3, tp: 0 }, { id: "c", from: 2, fp: 1, to: 4, tp: 0 }] }, data, "full");
 assert.deepStrictEqual([res.flows.b, res.flows.c], [40, 20], "priority output first");
 console.log("factory board calculator ok");
+
+// reading unlocked alternates out of a save file (savealts.js): a made-up save with the real layout, a short header
+// and two zlib chunks (one with the 1.0 chunk header, one with the older one), with a recipe name split across them
+(async () => {
+  const zlib = require("zlib"), SA = require(path.join(ROOT, "satisfactory/recipe/savealts.js"));
+  const world = Buffer.from("....../Game/FactoryGame/Recipes/Constructor/Alternate/Recipe_Alternate_Screw.Recipe_Alternate_Screw_C...."
+    + "/Game/x/Recipe_IronPlate.Recipe_IronPlate_C..../Game/x/Recipe_Alternate_Concrete.Recipe_Alternate_Concrete_C.."
+    + "/Game/x/Recipe_PureAluminumIngot.Recipe_PureAluminumIngot_C....Recipe_Alternate_NotInTheData_C..", "latin1");
+  const cut = world.indexOf("Recipe_Alternate_Concrete_C") + 9;           // split inside a name
+  const chunk = (raw, v2) => {
+    const z = zlib.deflateSync(raw), h = Buffer.alloc(v2 ? 49 : 48), u64 = (o, v) => { h.writeUInt32LE(v, o); h.writeUInt32LE(0, o + 4); };
+    h.writeUInt32LE(0x9e2a83c1, 0); h.writeUInt32LE(v2 ? 0x22222222 : 0, 4); u64(8, 131072);
+    const at = v2 ? 17 : 16; if (v2) h.writeUInt8(3, 16);
+    u64(at, z.length); u64(at + 8, raw.length); u64(at + 16, z.length); u64(at + 24, raw.length);
+    return Buffer.concat([h, z]);
+  };
+  const file = Buffer.concat([Buffer.from("header: save name, map, play time....", "latin1"), chunk(world.subarray(0, cut), true), chunk(world.subarray(cut), false)]);
+  const res = await SA.read(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), data);
+  assert.deepStrictEqual(res.ids, ["Alternate_Concrete", "Alternate_Screw", "PureAluminumIngot"]);
+  assert.strictEqual(res.chunks, 2);
+  await assert.rejects(SA.read(new ArrayBuffer(100), data), /doesn't look like/);
+  console.log("save file alternates ok");
+})().catch((e) => { console.error(e); process.exit(1); });

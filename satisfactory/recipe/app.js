@@ -35,7 +35,7 @@
   let byName = {};                                  // "Iron Plate" -> "IronPlate" (lower case keys)
 
   const blank = () => ({ name: "New plan", targets: [{ item: "ModularFrameHeavy", rate: 10 }], mode: "rate", goal: "resources",
-    have: [], limits: {}, water: false, selfPower: false, force: {}, pos: {} });
+    have: [], limits: {}, water: false, selfPower: false, force: {}, pos: {}, sloops: 0 });
 
   // ---------------- what the planner may use ----------------
   function offSet() {
@@ -56,7 +56,7 @@
     return out;
   }
   const planOpts = (extra) => Object.assign({ targets: plan.targets, mode: plan.mode, goal: plan.goal, have: plan.have, limits: limitsFor(),
-    water: plan.water, selfPower: plan.selfPower, force: plan.force, off: offSet(),
+    water: plan.water, selfPower: plan.selfPower, force: plan.force, off: offSet(), sloops: plan.sloops || 0,
     mining: settings.mineMk === "off" ? null : { mk: +settings.mineMk || 2, purity: settings.minePur || "normal" } }, extra || {});
 
   // ---------------- solve + draw ----------------
@@ -93,6 +93,8 @@
     if (plan.mode === "max") parts.push(`<span class="kpi gold">${Object.entries(r.out).map(([k, v]) => amountOf(k, v)).join(" + ")} a minute at most</span>`);
     parts.push(`<span class="kpi" title="What the machines in this plan use${r.digPower ? `, ${fmt(r.digPower)} MW of it mining` : ""}"><b>${fmt(r.power)}</b> MW${r.made ? " used" : ""}</span>`, `<span class="kpi"><b>${fmt(r.buildings)}</b> machines</span>`);
     if (r.made) parts.push(`<span class="kpi good" title="What the power plants in this plan make"><b>${fmt(r.made)}</b> MW made</span>`);
+    // where the Somersloops went (the Buildings tab and the chart say which machines)
+    if (plan.sloops > 0) parts.push(`<span class="kpi sl" title="${r.sloops ? `Somersloops placed in ${r.recipes.filter((q) => q.sloops).map((q) => D.recipes[q.id].n).join(", ")}` : "None of these machines gain from a Somersloop for this goal"}">${AceIcons.sloop()}<b>${r.sloops}</b> of ${plan.sloops} Somersloops</span>`);
     parts.push(...raw.map(([k, v]) => `<span class="chip2 res">${AceIcons.item(k)}${esc(nameOf(k))} <b>${fmt(v)}${unit(k)}</b>/min</span>`));
     const spare = Object.entries(r.spare).filter(([, v]) => v >= 0.005);   // hide rounding dust
     if (spare.length) parts.push(`<span class="sumbreak"></span><span class="chip2 spare" title="Made but not used">Leftover: ${spare.map(([k, v]) => `${esc(nameOf(k))} ${fmt(v)}${unit(k)}`).join(", ")}</span>`);
@@ -191,10 +193,12 @@
       const makes = list.reduce((s, r) => s + r.machines * (D.recipes[r.id].gen || 0), 0);
       h += `<tr class="grp"><td colspan="5">${AceIcons.building(b)}${esc(bd[0])} <span class="muted">· ${whole} to build · ${makes ? `makes ${fmt(makes)} MW` : fmt(list.reduce((s, r) => s + r.power, 0)) + " MW"}</span></td></tr>`;
       for (const r of list) {
-        const rec = D.recipes[r.id], f = (60 / rec.t) * r.machines;
-        const io = (l) => l.map(([it, n]) => `<span class="iorow">${AceIcons.item(it)}${it === "Power" ? fmt(n * f) + " MW" : fmt(n * f) + unit(it) + " " + esc(nameOf(it))}</span>`).join("");
-        h += `<tr><td><span class="iorow">${AceIcons.item(rec.p[0][0])}<span>${esc(rec.n)}${rec.alt ? ' <span class="tag alt">ALT</span>' : ""}</span></span></td><td>${esc(AceGraph.machinesText(r.machines, bd[0]))}<div class="muted">${fmt(r.machines)} at 100%</div></td>
-          <td class="n">${rec.gen ? `<span class="good">+${fmt(r.machines * rec.gen)} MW</span>` : fmt(r.power) + " MW"}${rec.peak ? `<div class="muted" title="This machine's power swings; the grid must cover the peak">up to ${fmt(Math.ceil(r.machines - 1e-6) * rec.peak)} MW</div>` : ""}</td><td>${io(rec.i)}</td><td>${io(rec.p)}</td></tr>`;
+        // a Somersloop row: every machine holds a full set, so it makes twice the output from the same inputs
+        const rec = D.recipes[r.id], f = (60 / rec.t) * r.machines, boost = r.sloops ? 2 : 1;
+        const io = (l, k) => l.map(([it, n]) => `<span class="iorow">${AceIcons.item(it)}${it === "Power" ? fmt(n * f * k) + " MW" : fmt(n * f * k) + unit(it) + " " + esc(nameOf(it))}</span>`).join("");
+        const slTxt = r.sloops ? `<div class="slrow">${AceIcons.sloop()} ${r.sloops} Somersloop${r.sloops > 1 ? "s" : ""} in each (${Math.ceil(r.machines - 1e-6) * r.sloops} in all)</div>` : "";
+        h += `<tr${r.sloops ? ' class="slooped"' : ""}><td><span class="iorow">${AceIcons.item(rec.p[0][0])}<span>${esc(rec.n)}${rec.alt ? ' <span class="tag alt">ALT</span>' : ""}</span></span></td><td>${esc(AceGraph.machinesText(r.machines, bd[0]))}<div class="muted">${fmt(r.machines)} at 100%</div>${slTxt}</td>
+          <td class="n">${rec.gen ? `<span class="good">+${fmt(r.machines * rec.gen)} MW</span>` : fmt(r.power) + " MW"}${rec.peak ? `<div class="muted" title="This machine's power swings; the grid must cover the peak">up to ${fmt(Math.ceil(r.machines - 1e-6) * rec.peak)} MW</div>` : ""}</td><td>${io(rec.i, 1)}</td><td>${io(rec.p, boost)}</td></tr>`;
       }
     }
     // the miners and extractors that dig up the raw resources (their MW is in the plan's power)
@@ -295,9 +299,11 @@
     const q = recQ.toLowerCase();
     let h = `<div class="rtop"><input id="recq" class="q" type="search" placeholder="Search recipes or items" value="${esc(recQ)}" aria-label="Search recipes">
       <span class="muted">${mine.size} of ${alts.length} alternates ticked</span>
+      <button class="btn sm gold" data-act="readsave" title="Ticks exactly the alternates your save has unlocked. The file is read on this computer and never uploaded.">Read my save file</button>
       <button class="btn sm" data-act="allmine">Tick all</button><button class="btn sm ghost" data-act="nomine">Untick all</button>
       ${banned.size ? `<button class="btn sm ghost" data-act="unban">Allow every recipe again (${banned.size})</button>` : ""}</div>
-      <p class="note">Tick the alternates you've unlocked, then pick <b>Only ones I've unlocked</b> on the left. "Never" keeps a recipe out of every plan (handy for converter or nuclear recipes you don't want).</p><div class="rgroups">`;
+      ${saveNote ? `<p class="note good">${saveNote}${undoMine ? ` <button class="linkbtn" data-act="undomine">Put my old ticks back</button>` : ""}</p>` : ""}
+      <p class="note">Tick the alternates you've unlocked (or <b>Read my save file</b> to tick them for you), then pick <b>Only ones I've unlocked</b> on the left. Saves are in <code>%LOCALAPPDATA%\FactoryGame\Saved\SaveGames</code>. "Never" keeps a recipe out of every plan (handy for converter or nuclear recipes you don't want).</p><div class="rgroups">`;
     for (const it of Object.keys(groups).sort((a, b) => nameOf(a).localeCompare(nameOf(b)))) {
       const ids = groups[it].filter((id) => !q || D.recipes[id].n.toLowerCase().includes(q) || nameOf(it).toLowerCase().includes(q));
       if (!ids.length) continue;
@@ -324,8 +330,29 @@
     if (b.dataset.act === "allmine") settings.mine = Object.keys(D.recipes).filter((id) => D.recipes[id].alt);
     else if (b.dataset.act === "nomine") settings.mine = [];
     else if (b.dataset.act === "unban") settings.banned = [];
+    else if (b.dataset.act === "readsave") { saveFile.click(); return; }
+    else if (b.dataset.act === "undomine") { settings.mine = undoMine; undoMine = null; saveNote = "Your old ticks are back."; }
     saveSettings(); worth = null; solve();
   });
+
+  // ---------------- read the unlocked alternates out of a save file (savealts.js; nothing is uploaded) ----------------
+  let saveNote = "", undoMine = null;
+  const saveFile = Object.assign(document.createElement("input"), { type: "file", accept: ".sav", hidden: true });
+  document.body.appendChild(saveFile);
+  saveFile.onchange = async () => {
+    const f = saveFile.files[0]; saveFile.value = ""; if (!f) return;
+    toast("Reading " + f.name + "…");
+    try {
+      const res = await AceSaveAlts.read(f, D, (done, total) => toast(`Reading ${f.name}… ${Math.round(done / total * 100)}%`));
+      undoMine = settings.mine.slice();
+      settings.mine = res.ids; settings.alts = "mine";   // plan with exactly what the save has
+      saveNote = `${f.name}: ${res.ids.length} of ${Object.values(D.recipes).filter((r) => r.alt).length} alternates unlocked. They're ticked below, and plans now use only those.`;
+      saveSettings(); worth = null; drawSide(); solve();
+      toast(`Ticked the ${res.ids.length} alternates your save has unlocked`);
+    } catch (e) { toast(e.message || "Couldn't read that save file"); }
+  };
+  // the side panel's "Only ones I've unlocked" also offers the save file
+  $("readSave").onclick = () => saveFile.click();
   function setMine(id, on) { settings.mine = settings.mine.filter((x) => x !== id); if (on) settings.mine.push(id); saveSettings(); }
   function saveSettings() { put("ace-recipe-settings", settings); }
 
@@ -400,6 +427,7 @@
     document.querySelectorAll("#goals button").forEach((b) => b.classList.toggle("on", isRes ? b.dataset.g === "res" : b.dataset.g === plan.goal));
     g.hidden = !isRes; if (isRes) g.value = plan.goal;
     $("swaps").checked = !!settings.swaps;
+    $("sloops").value = plan.sloops > 0 ? plan.sloops : "";
     $("water").checked = !!plan.water;
     $("selfPower").checked = !!plan.selfPower;
     // which fuel to burn: every power plant recipe, or let the planner pick (same as pinning a recipe for "Power")
@@ -485,6 +513,7 @@
   $("goals").onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return;
     plan.goal = b.dataset.g === "res" ? (plan.goal.startsWith("res:") ? plan.goal : "res:OreIron") : b.dataset.g; worth = null; drawSide(); solve(); };
   $("swaps").onchange = () => { settings.swaps = $("swaps").checked; saveSettings(); worth = null; solve(); };
+  $("sloops").onchange = () => { plan.sloops = Math.max(0, Math.min(999, Math.floor(+$("sloops").value || 0))); worth = null; solve(); };
   // which miners and nodes the plan's mining power assumes (a setting for every plan, like the alternates)
   $("mineMk").onchange = $("minePur").onchange = () => { settings.mineMk = $("mineMk").value; settings.minePur = $("minePur").value;
     $("minePur").hidden = settings.mineMk === "off"; saveSettings(); worth = null; solve(); };
@@ -539,6 +568,7 @@
     p.pos = obj(p.pos);
     if (!["rate", "max"].includes(p.mode)) p.mode = "rate";
     if (typeof p.goal !== "string") p.goal = "resources";
+    p.sloops = num(p.sloops) != null ? Math.min(999, Math.floor(p.sloops)) : 0;
     return p;
   }
   function fromHash() {

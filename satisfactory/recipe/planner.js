@@ -14,9 +14,12 @@
 //   limits   { resourceId: most per minute }   (missing = the whole map's amount)
 //   have     [{ item, rate }]    items you already make somewhere else and can feed in for free
 //   water    true = count water as a (cheap) resource; false = water is free
+//   sloops   Somersloops you can spare (0 = none). The planner puts them where they help the goal most: a machine
+//            with every slot filled makes twice the output from the same inputs and draws four times the power
 //
 // Variables in the linear program: one per usable recipe (machines at 100 % clock), one per raw resource
-// (amount mined a minute), one per "have" item (amount fed in), plus a scale for "max" mode.
+// (amount mined a minute), one per "have" item (amount fed in), plus a scale for "max" mode. With Somersloops, each
+// recipe that can take them gets a second column: the same recipe in machines with every slot filled.
 (function (root) {
   "use strict";
   const LP = root.AceLP || (typeof require !== "undefined" ? require("./lp.js") : null);
@@ -59,6 +62,19 @@
       return { name, count: rate / each };
     }
     const mw = (id) => { const r = recipes[id]; return r.mw != null ? r.mw : (buildings[r.b] ? buildings[r.b][1] : 0); };
+    // Somersloop slots per building (same table as SLOOPS in modelcalc.js). Power plants can't take them.
+    const SLOOPS = { SmelterMk1: 1, ConstructorMk1: 1, AssemblerMk1: 2, FoundryMk1: 2, OilRefinery: 2, Converter: 2,
+      ManufacturerMk1: 4, Blender: 4, HadronCollider: 4, QuantumEncoder: 4 };
+    const slotsOf = (id) => (recipes[id].gen ? 0 : SLOOPS[recipes[id].b] || 0);
+    // perSl[recipe] = net per minute for one machine with every Somersloop slot filled: products doubled, inputs the same
+    const perSl = {};
+    for (const id in recipes) {
+      if (!slotsOf(id)) continue;
+      const r = recipes[id], f = 60 / r.t, net = {};
+      for (const [it, n] of r.i) net[it] = (net[it] || 0) - n * f;
+      for (const [it, n] of r.p) net[it] = (net[it] || 0) + 2 * n * f;
+      perSl[id] = net;
+    }
 
     function plan(o) {
       const targets = (o.targets || []).filter((t) => items[t.item] && t.rate > 0);
@@ -88,7 +104,14 @@
           for (const k in per[rid]) if (!itemSet.has(k)) todo.push(k);
         }
       }
-      const recList = [...recSet], resList = [...itemSet].filter((k) => resources[k] != null);
+      // recList[j] = recipe id of column j; sl[j] = Somersloops in each machine of that column (0 = plain machines)
+      const recList = [...recSet], sl = recList.map(() => 0);
+      const nSloops = Math.max(0, Math.floor(+o.sloops || 0));
+      if (nSloops) for (const id of [...recSet]) if (slotsOf(id)) { recList.push(id); sl.push(slotsOf(id)); }
+      const net = (j) => (sl[j] ? perSl[recList[j]] : per[recList[j]]);
+      // a full set of Somersloops doubles output, and power grows with the square of that: 4 x
+      const colMW = (j) => mw(recList[j]) * (sl[j] ? 4 : 1);
+      const resList = [...itemSet].filter((k) => resources[k] != null);
       const haveList = (o.have || []).filter((h) => items[h.item] && h.rate > 0);
       const nR = recList.length, nE = resList.length, nH = haveList.length;
       const max = o.mode === "max";
@@ -97,9 +120,8 @@
       const goal = o.goal || "resources";
       const resCost = (k) => (k === "Water" ? (o.water ? 0.02 : 0) : weight[k]);
       for (let j = 0; j < nR; j++) {
-        const id = recList[j];
         // the goal, plus tiny tie-breakers so equal plans prefer fewer machines and less power
-        cost[j] = goal === "power" ? mw(id) + TINY : goal === "machines" ? 1 : TINY * (1 + mw(id) / 100);
+        cost[j] = goal === "power" ? colMW(j) + TINY : goal === "machines" ? 1 : TINY * (1 + colMW(j) / 100);
       }
       for (let j = 0; j < nE; j++) {
         const k = resList[j];
@@ -123,7 +145,7 @@
         const a = {};
         recList.forEach((id, j) => {
           // the Power row: plants add their MW, and with selfPower every machine takes away what it uses
-          const v = (per[id][it] || 0) - (selfPower && it === "Power" ? mw(id) : 0);
+          const v = (net(j)[it] || 0) - (selfPower && it === "Power" ? colMW(j) : 0);
           if (v) a[j] = v;
         });
         const e = resList.indexOf(it); if (e >= 0) a[nR + e] = 1;
@@ -141,10 +163,23 @@
         if (lim < 9e15) rows.push({ a: { [nR + j]: 1 }, op: "<=", b: Math.max(0, lim) });
       });
       haveList.forEach((h, j) => rows.push({ a: { [nR + nE + j]: 1 }, op: "<=", b: h.rate }));
+      // Somersloops: every machine in a Somersloop column holds a full set, and there are only so many
+      if (nSloops) { const a = {}; sl.forEach((s, j) => { if (s) a[j] = s; }); rows.push({ a, op: "<=", b: nSloops }); }
 
-      const sol = LP.solve({ n, cost, rows });
+      let sol = LP.solve({ n, cost, rows });
       if (sol.status !== "optimal") return { status: sol.status, targets };
-      const ctx = { recList, resList, haveList, nR, nE, max, S, targets, want, mining: o.mining || null };
+      // 1.5 machines with Somersloops really means 2 machines that each need a full set, so the count above would
+      // run short. Cap each such column at the whole machines it got and solve again (the spare Somersloops can
+      // move elsewhere); a few rounds settle it, then any column still in fractions is rounded down
+      for (let round = 0; nSloops && round < 5; round++) {
+        const frac = sl.map((s, j) => s && sol.x[j] > 1e-6 && Math.abs(sol.x[j] - Math.round(sol.x[j])) > 1e-6 ? j : -1).filter((j) => j >= 0);
+        if (!frac.length) break;
+        for (const j of frac) rows.push({ a: { [j]: 1 }, op: "<=", b: Math.floor(sol.x[j] + 1e-9) });
+        const again = LP.solve({ n, cost, rows });
+        if (again.status !== "optimal") break;
+        sol = again;
+      }
+      const ctx = { recList, sl, net, colMW, resList, haveList, nR, nE, max, S, targets, want, mining: o.mining || null };
       const first = summarise(sol.x, ctx);
       if (max) return first;
       // the solver works to a small tolerance, so a wanted 60 can come back as 59.98: scale the whole answer up by
@@ -153,7 +188,8 @@
       for (const it in want) { const fl = first.flow[it]; if (!fl) continue;
         const net = fl.made + fl.mined + fl.fed - fl.used;
         if (net > 0 && net < want[it]) f = Math.max(f, want[it] / net); }
-      return f > 1 && f < 1.01 ? summarise(sol.x.map((v) => v * f), ctx) : first;
+      // (Somersloop columns stay whole machines: each one holds a full set, so they aren't scaled)
+      return f > 1 && f < 1.01 ? summarise(sol.x.map((v, j) => (j < sl.length && sl[j] ? v : v * f)), ctx) : first;
     }
 
     // turn the solver's numbers into something the page can draw
@@ -161,18 +197,18 @@
       const scale = c.max ? x[c.S] : 1;
       const used = [], flow = {};
       const add = (it, k, v) => { const f = (flow[it] = flow[it] || { made: 0, used: 0, mined: 0, fed: 0, out: 0 }); f[k] += v; };
-      let power = 0, made = 0, machines = 0, buildingsTotal = 0;   // made = MW from power plants in the plan
+      let power = 0, made = 0, machines = 0, buildingsTotal = 0, sloopsUsed = 0;   // made = MW from power plants in the plan
       c.recList.forEach((id, j) => {
         const m = x[j];
         if (m < 1e-5) return;                          // dust left by the solver's tiny nudges
-        const r = recipes[id];
+        const r = recipes[id], s = c.sl[j], nt = c.net(j);
         // MW as you'd build it: whole machines sharing the work at one clock speed ("2 at 75 %"), and power follows the
         // game's clock curve (clock^1.321929), so that's a bit less than the straight m × MW
-        const whole = Math.ceil(m - 1e-6), pw = whole * mw(id) * Math.pow(m / whole, 1.321929);
-        used.push({ id, machines: m, power: pw });
-        power += pw; made += m * (r.gen || 0); machines += m; buildingsTotal += Math.ceil(m - 1e-6);
-        for (const it in per[id]) per[id][it] > 0 ? add(it, "made", per[id][it] * m) : add(it, "used", -per[id][it] * m);
-        void r;
+        const whole = Math.ceil(m - 1e-6), pw = whole * c.colMW(j) * Math.pow(m / whole, 1.321929);
+        // sloops: Somersloops in EACH of these machines (only set on the Somersloop column of a recipe)
+        used.push(s ? { id, machines: m, power: pw, sloops: s } : { id, machines: m, power: pw });
+        power += pw; made += m * (r.gen || 0); machines += m; buildingsTotal += whole; sloopsUsed += whole * s;
+        for (const it in nt) nt[it] > 0 ? add(it, "made", nt[it] * m) : add(it, "used", -nt[it] * m);
       });
       const raw = {};
       let score = 0;
@@ -196,7 +232,7 @@
         if (extra > 1e-4 && it !== "Power") spare[it] = extra;   // spare MW isn't a thing to carry away
       }
       used.sort((a, b) => b.machines - a.machines);
-      return { status: "optimal", scale, recipes: used, raw, fed, out, spare, flow, power, digPower, mining, miningSet: c.mining, made, machines, buildings: buildingsTotal, score };
+      return { status: "optimal", scale, recipes: used, raw, fed, out, spare, flow, power, digPower, mining, miningSet: c.mining, made, machines, buildings: buildingsTotal, score, sloops: sloopsUsed };
     }
 
     // every recipe that makes `item`, each tried as the only way to make it (everything else may use any allowed recipe)
@@ -243,7 +279,7 @@
       step();
     }
 
-    return { plan, research, alternatesWorth, weight, made, per, mw };
+    return { plan, research, alternatesWorth, weight, made, per, mw, SLOOPS };
   }
 
   const api = { create };

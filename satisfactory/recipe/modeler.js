@@ -769,7 +769,7 @@
         let spec;
         if (g.kind === "recipe" && !(g.machines > 1e-4)) continue;   // recipes the plan doesn't really use
         if (g.kind !== "recipe" && (g.outs[0] || g.ins[0] || {}).rate < 5e-3) continue;   // and the solver's rounding dust
-        if (g.kind === "recipe") spec = { type: "recipe", recipe: g.id };
+        if (g.kind === "recipe") spec = { type: "recipe", recipe: g.id, sloops: g.sloops || 0 };   // Somersloops the plan placed
         else if (g.kind === "res" || g.kind === "have") spec = { type: "miner", item: g.key.slice(2), have: g.kind === "have" || undefined, mk: plan.miningSet ? plan.miningSet.mk : undefined, purity: plan.miningSet ? plan.miningSet.purity : undefined, limit: String(Math.ceil(g.outs[0].rate * 100 - 1e-6) / 100) };   // 2 decimals, rounded up so nothing runs short
         // wanted items and leftovers end in an Output tile. (They can't just be loose outputs: when the same machine
         // also feeds another machine, a belt has to take the rest away or that machine backs up and stops.)
