@@ -311,7 +311,13 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `spin/`: ACE Spin & Solve, wheel phrase puzzle with toss-ups, a speed-up when a round runs long (option `speedup`) and the bonus round (`puzzles.txt`). `spin.py`
 - `bigboard/`: ACE Big Board, Jeopardy-style buzzer board (`clues.txt`). `bigboard.py`
 - `hunted/`: ACE Hunted, cash builder then outrun the Hunter (`questions.js` + Crown's bank). `hunted.py`
-- `trivia/`: Clan Trivia, multiple choice (`questions.js`, `numbers.txt`). `trivia.py`
+- `trivia/`: Clan Trivia, multiple choice (`questions.js` packs incl. League & VALORANT, Minecraft, Australia, Science, Film/TV/music;
+  `numbers.txt` closest-number questions). Two packs always listed: **ACE Clan (live stats)** = questions written on the
+  spot from the clan stats API (`server/games/trivia_clan.py`: records, who's best/worst, mains, ranks, bans, milestones;
+  refreshed every 10 min; `ACE_TRIVIA_CLAN_FILES=<dir with members.json + stats.json>` for tests, e.g. copies from the
+  site's `stats-data` branch) and **ACE Custom** = the leader's own questions typed in the lobby (`server/saved/trivia/custom.json`).
+  Ticked packs share the questions evenly. Reveal shows the fastest right answer and ACE's past record on that question
+  (`server/saved/shows/trivia-questions.json`, people only); end screen has awards + a recap of every question; keys 1-4 / A-D answer. `trivia.py`
 - `punchline/`: ACE Punchline, write funny answers and vote (`prompts.txt`: packs + hidden `[_three]`/`[_letters]` packs for the
   Last Laugh styles; ACE Custom pack saved on PC). Last Laugh option: one answer / Three of a kind / Initials / mix, voted
   gold-silver-bronze (300/200/100). One prompt swap per player per game. End screen: awards + Every matchup.
