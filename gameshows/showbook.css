@@ -52,3 +52,5 @@
 .sb-laughs q { display: block; margin: 4px 0; font-weight: 800; font-size: 16px; quotes: "“" "”"; }
 .sb-laughs span { font-size: 11px; color: #8a7ca6; }
 .sb-tally { grid-template-columns: repeat(3, minmax(0, 1fr)); } @media (max-width: 600px) { .sb-tally { grid-template-columns: 1fr; } }
+/* All-time feats (Kaboom): two columns of one-holder records */
+.sb-feats { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (max-width: 600px) { .sb-feats { grid-template-columns: 1fr; } }

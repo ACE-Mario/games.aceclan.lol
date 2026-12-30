@@ -84,6 +84,8 @@ TESTS = [
     Test("spin-puzzles", {"quick"}, py("gameshows/spin/tools/check.py"), "Spin & Solve phrases fit the board"),
     Test("longshot-questions", {"quick"}, py("gameshows/longshot/tools/check.py"), "Long Shot answers parse, no near-duplicates"),
     Test("case-files", {"quick"}, py("party/case/tools/check_cases.py"), "Case Files: answers are choices, steps point at real cards"),
+    Test("kaboom-rules", {"quick"}, py("server/playtest/kaboom_rules.py"),
+         "Kaboom: word checks, stuck letters, close shaves, bot skill, whole games + record book"),
     Test("sketch-rules", {"quick"}, py("server/playtest/sketch_rules.py"),
          "Sketch & Guess: word picker tiers, hints cap, idle drawer, word memory, awards"),
     Test("court-cases", {"quick"}, py("party/court/tools/check_cases.py"), "Kangaroo Court cases.json shape + house rules"),

@@ -291,3 +291,33 @@ body.kb-page { --stage-bg:
 body.set-on-cellar .kb-word,
 body.set-on-cellar .kb-results,
 body.set-on-cellar .kb-view-toggle { background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); box-shadow: var(--s-slab); }
+
+/* ---- Dec 29: close shaves, stuck letters, "How it went", records ------------------------------------------ */
+/* under the KABOOM card: who got rid of it just in time (only told after the blast) */
+.kb-blast .boom-shave { grid-area: 1 / 1; align-self: end; translate: 0 300%; white-space: nowrap; font: 700 .95rem/1.3 var(--display);
+  letter-spacing: 1px; color: #bff5d2; text-shadow: 0 2px 6px #000; background: rgba(8,24,14,.75); padding: 5px 14px; border-radius: 999px; }
+/* the letters stayed on: a hotter note than "Bomb 3" */
+.kb-center-note.stuck { color: #ff6a4a; font-size: 1.9rem; }
+/* records this game broke */
+.kb-feats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 12px; padding: 8px 12px; border-radius: 10px;
+  background: linear-gradient(90deg, rgba(255,209,102,.18), rgba(255,209,102,.04)); box-shadow: inset 0 0 0 1px rgba(255,209,102,.4); }
+.kb-feats b { font: 700 .72rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; color: #ffd166; }
+.kb-feats span { font-size: .85rem; } .kb-feats i { font-style: normal; font-weight: 700; }
+/* bomb-by-bomb story, folded away so the standings stay the first thing you see */
+.kb-story { margin-top: 12px; }
+.kb-story summary { cursor: pointer; font: 700 .75rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; color: #ffb36b; padding: 6px 0; }
+.kb-story ol { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.kb-story li { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: start; }
+.kb-story li small { padding-top: 3px; }
+.kb-story .chain { display: flex; flex-wrap: wrap; gap: 4px; }
+.kb-story .w { padding: 2px 8px; border-radius: 999px; font: 700 .78rem/1.4 var(--display); letter-spacing: .5px;
+  background: rgba(255,255,255,.05); box-shadow: inset 3px 0 0 var(--av); }
+.kb-story .bang { padding: 2px 8px; border-radius: 999px; font: 700 .78rem/1.4 var(--display); color: #fff; background: rgba(255,59,31,.28);
+  box-shadow: inset 3px 0 0 var(--av); }
+@media (max-width: 560px) { .kb-story li { grid-template-columns: 1fr; gap: 2px; } }
+/* the Hall of Fame card (gameshows/showbook.js) in the cellar's colours */
+body.kb-page .sb-card { background: var(--surface-1, #17100c); border-color: rgba(255,122,31,.45); }
+body.kb-page .sb-card h2 { color: #ffb36b; font-family: var(--comic, inherit); letter-spacing: 2px; text-shadow: none; }
+body.kb-page .sb-kicker { color: #ff7a1f; }
+body.kb-page .sb-list li { background: rgba(255,255,255,.04); }
+body.kb-page .sb-card h3 { color: var(--muted, #b39a86); }

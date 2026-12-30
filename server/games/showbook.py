@@ -15,6 +15,10 @@ Records
     lowest score wins (Long Shot). records_view("summit") is what the lobby shows: the top scores, the most
     wins and the last few winners.
 
+Feats
+    set_feat("kaboom", "longest", "Longest word", "Mario", 14, "EXTRAORDINARILY") keeps one all-time best per
+    feat (low=True where smaller is better). The Hall of Fame card lists them under "All-time feats".
+
 Saved in server/saved/shows/ (not in git), written atomically. Tests can point ACE_SHOWBOOK_DIR somewhere else.
 """
 import json
@@ -218,6 +222,23 @@ def bests(game):
         return dict((_load(RECORDS_FILE).get(game) or {}).get("bests", {}))
 
 
+# ---- Feats (Kaboom: longest word ever, quickest throw ...) --------------------------------------
+def set_feat(game, key, title, name, score, detail="", low=False, unit="", show=None):
+    """Keep the all-time best for one feat. `show` is what the card prints (else the score and unit).
+    True only when an earlier record was beaten (the very first one just sets it, nobody broke anything)."""
+    with _lock:
+        data = _load(RECORDS_FILE)
+        book = data.setdefault(game, {"top": [], "players": {}, "winners": [], "shows": 0})
+        feats = book.setdefault("feats", {})
+        cur = feats.get(str(key))
+        if cur and not (score < cur["score"] if low else score > cur["score"]):
+            return False
+        feats[str(key)] = {"title": title, "name": name, "score": score, "detail": str(detail)[:60], "low": bool(low),
+                           "unit": unit, "show": show, "at": int(time.time()), "order": len(feats) if not cur else cur.get("order", 0)}
+        _save(RECORDS_FILE)
+        return cur is not None
+
+
 # ---- Best lines (Punchline's Hall of Laughs) -----------------------------------------------------
 def _laugh_key(e):
     return (e["votes"] / max(1, e["total"]), e["votes"], e["at"])
@@ -255,6 +276,7 @@ def records_view(game):
                if "jackpot" in book else {}),
             **({"laughs": book["laughs"][:8]} if book.get("laughs") else {}),
             **({"tally": book["tally"]} if book.get("tally") else {}),
+            **({"feats": sorted(book["feats"].values(), key=lambda f: f.get("order", 0))} if book.get("feats") else {}),
         }
 
 
