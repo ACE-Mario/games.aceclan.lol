@@ -38,6 +38,9 @@ namespace AceBlueprints.Core
             return pl;
         }
 
+        /// <summary>A copy for undo: own name and blueprint list, same layout source (never changed in place).</summary>
+        public BpSubCategory Copy() => new BpSubCategory { Name = Name, MenuPriority = MenuPriority, IsUndefined = IsUndefined, Blueprints = new List<string>(Blueprints), Source = Source };
+
         internal static string Str(Prop p) => p?.Value switch { string s => s, TextValue t => t.Display, _ => null };
         internal static bool Flag(Prop p) => p?.Value switch { bool b => b, byte[] r when r.Length > 0 => r[r.Length - 1] != 0, int i => i != 0, _ => false };
         internal static void SetStr(Prop p, string v)
@@ -99,6 +102,12 @@ namespace AceBlueprints.Core
             }
             return pl;
         }
+
+        /// <summary>A copy for undo (sub-categories copied too; the save's layout source is shared, it is only read).</summary>
+        public BpCategory Copy() => new BpCategory { Name = Name, IconID = IconID, MenuPriority = MenuPriority, IsUndefined = IsUndefined, Subs = Subs.Select(x => x.Copy()).ToList(), Source = Source };
+
+        /// <summary>A copy of a whole menu.</summary>
+        public static List<BpCategory> CopyMenu(IEnumerable<BpCategory> menu) => menu.Select(c => c.Copy()).ToList();
 
         /// <summary>True when two menus have the same names, flags and blueprint order.</summary>
         public static bool SameMenu(List<BpCategory> a, List<BpCategory> b)

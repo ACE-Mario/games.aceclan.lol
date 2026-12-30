@@ -17,6 +17,15 @@ namespace AceBlueprints.App
             Application.ThreadException += (s, e) => Crash(e.Exception);
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Crash(e.ExceptionObject as Exception);
             try { MainForm.AppIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            // game numbers for search words, power and the cost check (both files are built into the exe)
+            try
+            {
+                var asm = typeof(Program).Assembly;
+                using var g = asm.GetManifestResourceStream("viewer/satisfactory/blueprints/game.json");
+                using var c = asm.GetManifestResourceStream("data/buildcosts.json");
+                if (g != null) Core.GameData.Current = Core.GameData.Load(g, c);
+            }
+            catch { }   // without it those features just stay quiet
             Application.Run(new MainForm());
         }
 

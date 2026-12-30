@@ -204,6 +204,58 @@ namespace AceBlueprints.Core
             R = r.F32(); G = r.F32(); B = r.F32(); A = r.F32();
         }
 
+        /// <summary>
+        /// Write a new description and colour into the .sbpcfg (the same things the game's Blueprint Designer edits).
+        /// Layout: config version, description, icon id, colour RGBA (4 floats), then the icon library path and
+        /// "last edited by" (newer versions). Only the first four are rewritten; every byte after the colour is copied
+        /// as it was, so the icon and the editor history survive. No .sbpcfg yet: a version 0 file is made
+        /// (description, icon, colour only), which the game reads too.
+        /// </summary>
+        public static byte[] EditCfg(byte[] file, string description, float r, float g, float b, float a, int? iconId = null)
+        {
+            int version = 0, icon = -1; byte[] rest = Array.Empty<byte>();
+            if (file != null && file.Length >= 4)
+            {
+                var rd = new BinReader(file);
+                version = rd.I32();
+                string oldDesc = rd.Str();         // old description
+                icon = rd.I32();
+                float r0 = rd.F32(), g0 = rd.F32(), b0 = rd.F32(), a0 = rd.F32();   // old colour
+                rest = rd.Bytes(file.Length - rd.Pos);
+                // nothing changed: hand back the file exactly as it was (some old files end their text oddly)
+                if (oldDesc == (description ?? "") && r0 == r && g0 == g && b0 == b && a0 == a && (iconId == null || iconId == icon)) return file;
+            }
+            var w = new BinWriter();
+            w.I32(version);
+            w.Str(description ?? "");
+            w.I32(iconId ?? icon);
+            w.F32(r); w.F32(g); w.F32(b); w.F32(a);
+            w.Bytes(rest);
+            return w.ToArray();
+        }
+
+        /// <summary>Save a new description and colour for this blueprint (writes the .sbpcfg next to the .sbp).</summary>
+        public void SaveCfg(string description, float r, float g, float b, float a)
+        {
+            byte[] old = File.Exists(CfgPath) ? File.ReadAllBytes(CfgPath) : null;
+            var bytes = EditCfg(old, description, r, g, b, a);
+            // write beside it first, then swap, so a half-written file never replaces a good one
+            string tmp = CfgPath + ".tmp";
+            File.WriteAllBytes(tmp, bytes);
+            File.Move(tmp, CfgPath, true);
+            Description = description ?? ""; R = r; G = g; B = b; A = a;
+        }
+
+        /// <summary>Which Blueprint Designer the blueprint opens in: Mk.1 is 4x4x4 foundations, Mk.2 5x5x5, Mk.3 6x6x6.</summary>
+        public int DesignerMk
+        {
+            get
+            {
+                int m = Math.Max(SizeX, Math.Max(SizeY, SizeZ));
+                return m <= 4 ? 1 : m == 5 ? 2 : 3;
+            }
+        }
+
         public static string ShortClass(string path)
         {
             if (string.IsNullOrEmpty(path)) return "";
