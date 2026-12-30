@@ -162,7 +162,7 @@ b { font-weight: 700; }
 .vent-t small { color: var(--text-2); font-size: 12px; }
 .readout { display: grid; gap: 4px; padding: 10px 12px; background: var(--steel-1); border: 1px solid var(--line); border-radius: 10px; }
 .readout div { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-2); }
-.readout b { color: var(--text); font-variant-numeric: tabular-nums; }
+.readout b { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .floaters { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .fl {
@@ -171,7 +171,7 @@ b { font-weight: 700; }
 }
 .fl.e { color: var(--amber); top: 16%; }
 .fl.clean { color: var(--paper-dark); background: var(--green); padding: 1px 8px; border-radius: 3px; text-shadow: none; top: 4%; left: 30%; transform: rotate(-6deg); }
-.fl.bad { color: var(--red); left: 30%; top: 40%; }
+.fl.bad { color: var(--paper); background: var(--red); padding: 1px 8px; border-radius: 3px; text-shadow: none; left: 30%; top: 40%; }
 @keyframes rise { 0% { opacity: 0; translate: 0 10px; } 15% { opacity: 1; } 100% { opacity: 0; translate: 0 -46px; } }
 
 /* ---- The desk (right) ------------------------------------------------------------------------------------- */
@@ -300,3 +300,49 @@ b { font-weight: 700; }
 }
 @keyframes banner { 0% { opacity: 0; scale: .9; } 12% { opacity: 1; scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition: none !important; } }
+
+/* ---- Dec 29 deep pass additions ---------------------------------------------------------------------------- */
+/* Steam Shop header row: note + x1/Max toggle */
+.pane-row { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
+.pane-row .pane-note { margin: 0; }
+/* "ready in 40 s" hint on things you can't afford yet */
+.eta { font: 600 11px/1 var(--body); color: var(--muted); align-self: center; }
+.t-buy .eta { display: block; margin-top: 3px; color: inherit; opacity: .75; }
+/* Lab lines/valve that are built but switched off */
+.card.off { opacity: .8; border-style: dashed; }
+.card.toggle { cursor: pointer; opacity: 1; }
+.card-lvl .sw { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 3px; font: 700 10px/1.4 var(--display); letter-spacing: .1em; text-transform: uppercase; background: var(--green); color: var(--paper-dark); }
+.card.off .card-lvl .sw { background: var(--steel-3); color: var(--muted); }
+/* rhythm read-out goes amber once a streak is going */
+#rhythmRead.going { color: var(--amber); }
+/* past Meltdowns table */
+.history { display: grid; gap: 4px; }
+.h-row { display: grid; grid-template-columns: 70px 1fr 1fr 1fr 1fr; gap: 8px; padding: 7px 12px; background: var(--steel-1); border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums; font-size: 13px; }
+.h-row.h-head { background: none; border: 0; font: 700 11px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.h-row .faster { color: var(--green); }
+kbd { font: 700 11px/1 var(--display); padding: 2px 5px; border-radius: 3px; background: var(--steel-3); border: 1px solid var(--line); border-bottom-width: 2px; color: var(--text); }
+.howto.keys { list-style: none; padding-left: 0; }
+/* phone dock (only ever shown on narrow screens) */
+.dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 12; display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: var(--steel-1); border-top: 2px solid var(--edge);
+  box-shadow: 0 -10px 24px -12px rgba(0,0,0,.8);
+}
+.dock[hidden] { display: none; }
+.dock-gauge { position: relative; flex: 1; height: 18px; border-radius: 9px; background: #141311; border: 2px solid var(--edge); overflow: hidden; }
+.dock-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--teal); }
+.dock-band { position: absolute; top: 0; bottom: 0; background: rgba(127,166,106,.45); border-left: 2px solid var(--green); border-right: 2px solid var(--green); z-index: 1; }
+.dock-read { display: grid; line-height: 1.05; min-width: 46px; text-align: right; }
+.dock-read b { font: 700 18px/1 var(--display); font-variant-numeric: tabular-nums; }
+.dock-read small { font-size: 10px; color: var(--amber); }
+.dock-vent { min-width: 96px; background: var(--red); color: var(--paper); }
+.dock-vent.ready { background: var(--green); color: var(--paper-dark); }
+@media (max-width: 920px) { body.docked .wrap { padding-bottom: 90px; } }
+@media (max-width: 640px) {
+  /* locked tiers only need one short line on a phone */
+  .tier.locked { padding-top: 8px; padding-bottom: 8px; }
+  .tier.locked .t-own, .tier.locked .t-buy { display: none; }
+  .tier.locked .t-make { align-self: center; }
+  .h-row { grid-template-columns: 44px 1fr 1fr 1fr; }
+  .h-row > :nth-child(5) { display: none; }
+}

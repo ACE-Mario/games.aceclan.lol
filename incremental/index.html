@@ -6,7 +6,7 @@
 <title>Critical Mass</title>
 <meta name="description" content="Critical Mass: run a reactor, ride the heat, vent it by hand and push it to Meltdown.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=20261229a">
+<link rel="stylesheet" href="style.css?v=20261229b">
 </head>
 <body>
 <!-- Critical Mass. Rules: core.js. Page: ui.js draws everything into the ids below. -->
@@ -150,6 +150,8 @@
       <div class="readout">
         <div><span>Heat bonus</span><b id="hotMult">x1.00</b></div>
         <div><span>Next vent</span><b id="ventPreview">0 Steam</b></div>
+        <div><span>Vent burst</span><b id="burstPreview">0 Energy</b></div>
+        <div title="Clean vents in a row add +5% Steam each, up to +50%. A vent outside the green band or a SCRAM breaks it."><span>Rhythm</span><b id="rhythmRead">0 in a row</b></div>
         <div><span>Criticality</span><b id="critMult">x1</b></div>
       </div>
     </div>
@@ -193,12 +195,15 @@
     </div>
 
     <div class="pane" id="pane-shop">
-      <p class="pane-note">Paid in Energy <i>and</i> Steam. Kept when you go critical, lost at Meltdown.</p>
+      <div class="pane-row">
+        <p class="pane-note">Paid in Energy <i>and</i> Steam. Kept when you go critical, lost at Meltdown. Shift-click buys max.</p>
+        <span class="buymode" id="shopMode"><button data-smode="1" class="on">x1</button><button data-smode="max">Max</button></span>
+      </div>
       <div class="cards" id="shopList"></div>
     </div>
 
     <div class="pane" id="pane-lab">
-      <p class="pane-note">Isotopes breed while the gauge is above 75%. Run hot, but don't let it SCRAM.</p>
+      <p class="pane-note">Isotopes breed while the gauge is above 75%. Run hot, but don't let it SCRAM. Click a built line or valve to switch it on or off.</p>
       <div class="cards" id="labList"></div>
     </div>
 
@@ -209,6 +214,13 @@
 
     <div class="pane" id="pane-log">
       <div class="stats" id="statList"></div>
+      <h3 class="sub">Past Meltdowns</h3>
+      <div class="history" id="historyList"><p class="pane-note">Your first Meltdown will show up here.</p></div>
+      <h3 class="sub">Options</h3>
+      <div class="saverow">
+        <button class="btn ghost" id="notationBtn">Numbers: letters</button>
+        <button class="btn ghost" id="chimeBtn">Green band chime: on</button>
+      </div>
       <h3 class="sub">Save</h3>
       <div class="saverow">
         <button class="btn ghost" id="exportBtn">Copy save</button>
@@ -224,11 +236,26 @@
         <li>The core heats up. Hotter = more of everything, and above 75% it breeds <b>Isotopes</b>. At 100% it <b>SCRAMs</b> and stops for a few seconds.</li>
         <li><b>Vent</b> (Space) turns heat into <b>Steam</b> and a burst of Energy. Vent inside the green band for a clean vent: double Steam.</li>
         <li><b>Go Critical</b> with enough of your top tier: a reset that doubles everything and opens the next tier.</li>
+        <li>Clean vents in a row build <b>Rhythm</b>: +5% Steam each, up to +50%. Miss the band or SCRAM and it starts again.</li>
         <li>Reach <b>1e80</b> Energy to <b>Meltdown</b> for Fallout, which buys upgrades that last forever.</li>
+      </ol>
+      <h3 class="sub">Keys</h3>
+      <ol class="howto keys">
+        <li><kbd>Space</kbd> or <kbd>V</kbd> vent · <kbd>M</kbd> max all tiers · <kbd>C</kbd> go critical</li>
+        <li><kbd>1</kbd>-<kbd>6</kbd> buy a tier · <kbd>Q</kbd> / <kbd>W</kbd> / <kbd>E</kbd> buy mode x1 / to 10 / max</li>
+        <li>Hold any Buy button to keep buying · <kbd>Shift</kbd>-click a Steam Shop card to buy max</li>
       </ol>
     </div>
   </section>
 </main>
+
+<!-- Phone dock: a small heat bar + Vent button pinned to the bottom while the big Vent button is scrolled away,
+     so you can keep venting while you shop. ui.js shows it with an IntersectionObserver. -->
+<div class="dock" id="dock" hidden>
+  <div class="dock-gauge"><div class="dock-band" id="dBand"></div><div class="dock-fill" id="dFill"></div></div>
+  <span class="dock-read"><b id="dPct">0%</b><small id="dRhythm"></small></span>
+  <button class="btn dock-vent" id="dVent">Vent</button>
+</div>
 
 <div class="modal" id="welcome" hidden>
   <div class="modal-card">
@@ -238,7 +265,7 @@
   </div>
 </div>
 
-<script src="core.js?v=20261229a"></script>
-<script src="ui.js?v=20261229a"></script>
+<script src="core.js?v=20261229b"></script>
+<script src="ui.js?v=20261229b"></script>
 </body>
 </html>
