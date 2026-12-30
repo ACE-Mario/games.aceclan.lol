@@ -80,7 +80,9 @@ const why = e => { const l = String(e.message || e).split("\n"); return [l[0], .
       console.log(`case ${s.ci + 1} ${s.phase} step ${s.step} floor ${s.floor}`);
       // checks: everyone in the court has a character, the HUD shows the phase
       for (const p of pages) {
-        const c = await p.evaluate(() => ({ people: window.__court.people.size, phase: document.querySelector(".kc-ph-main b")?.textContent || "", seats: window.__court.st.seats.length }));
+        const c = await p.evaluate(() => ({ people: window.__court.people.size, phase: document.querySelector(".kc-ph-main b")?.textContent || "", seats: window.__court.st.seats.length, court: !!document.querySelector(".kc-canvas") }));
+        // after the last case's ruling the courtroom closes for the Game over screen (no HUD then): nothing to check
+        if (!c.court) continue;
         if (c.people < c.seats + 3) fail(`${p.name}: only ${c.people} characters for ${c.seats} seats`);
         if (!c.phase) fail(`${p.name}: no phase shown in ${key}`);
       }
@@ -94,22 +96,55 @@ const why = e => { const l = String(e.message || e).split("\n"); return [l[0], .
       const k = `${m.ci}/${m.phase}/${m.step}`;
       const r = m.myRole, mine = m.mySeat;
       const once = async (what, fn) => { const id = p.name + k + what; if (did.has(id)) return; did.add(id); await fn(); };
-      const power = (what, fn) => once(what + m.ci, async () => { try { await fn(); used.add(what); } catch (e) { fail(`${p.name}: ${what}: ${why(e)}`); await p.keyboard.press("Escape").catch(() => {}); } });
+      // a click that failed: a problem only if the court is still at the same moment (same case, phase, step)
+      const failIfStill = async (what, e) => {
+        await p.keyboard.press("Escape").catch(() => {});
+        const n = await st(p);
+        if (n && n.ci === m.ci && n.phase === m.phase && n.step === m.step) fail(`${p.name}: ${what}: ${why(e)}`);
+        else console.log(`  ${p.name}: ${what}: the court moved on (${m.phase} -> ${n && n.phase}) before the click, trying again later (${why(e).slice(0, 120)})`);
+      };
+      // A power that fails is only a problem if the court is still where it was when we decided to use it. On a slow
+      // machine `m` can be seconds old by the time of the click (screenshots of the 3D court are slow in software GL), and
+      // on quick pace the phase may have moved on, taking the button with it: then try again at the next chance.
+      const power = (what, fn) => once(what + m.ci, async () => {
+        try { await fn(); used.add(what); }
+        catch (e) { await failIfStill(what, e); }
+      });
       if ((r === "prosecution" || r === "defence") && m.floor === mine && ["opening", "turn", "closing"].includes(m.phase) && m.prompts) await power("tips", async () => {
         const now2 = await st(p);           // still on the floor? (they may have rested a moment ago: try the next time)
         if (now2.floor !== mine || !["opening", "turn", "closing"].includes(now2.phase) || !now2.prompts) { did.delete(p.name + k + "tips" + m.ci); return; }
-        if (!(await p.$(".kc-tips:not([hidden])"))) fail(`${p.name}: no "Stuck?" card on the floor (${m.phase})`);
+        // the floor can still end while we look (they rested, the timer ran out): only fault the card if the same turn
+        // is still going after the check
+        const same = async () => { const n = await st(p); return n && n.ci === now2.ci && n.phase === now2.phase && n.step === now2.step && n.floor === mine && n.prompts; };
+        if (!(await p.$(".kc-tips:not([hidden])")) && await same()) fail(`${p.name}: no "Stuck?" card on the floor (${m.phase})`);
         const q1 = await p.textContent(".kc-tips q").catch(() => "");
         await p.keyboard.press("t"); await sleep(300);
         const q2 = await p.textContent(".kc-tips q").catch(() => "");
-        if (q1 && q1 === q2 && m.prompts.lines.length > 1) fail(`${p.name}: T didn't flick to another line`);
+        if (q1 && q1 === q2 && m.prompts.lines.length > 1 && await same()) fail(`${p.name}: T didn't flick to another line`);
         await shot(p, `c${m.ci + 1}-tips-${p.name}`);
       });
       if ((r === "prosecution" || r === "defence") && m.floor === mine) {
         if (m.phase === "turn" && m.presented == null && (m.hand || []).length) await once("present", async () => {
-          await p.click(".kc-hand button[data-card]"); await sleep(400);
-          await shot(p, `c${m.ci + 1}-card-${p.name}`);
-          await p.click("[data-present]"); await sleep(1300); await shot(p, `c${m.ci + 1}-exhibit-${p.name}`);
+          // `m` can be seconds old by now (the "Stuck?" check and its screenshots run first, and a screenshot of the 3D
+          // court is slow in software GL), and on quick pace the turn may already be over. So: look again right before
+          // each click. If the moment passed it isn't a fault; try again next time round. Only a Present button that
+          // stays off while it really is my evidence turn is a problem.
+          const stillMine = async () => { const n = await st(p); return n && n.phase === "turn" && n.floor === mine && n.presented == null; };
+          const retry = async () => { await p.keyboard.press("Escape").catch(() => {}); did.delete(p.name + k + "present"); };
+          try {
+            if (!(await stillMine())) return retry();
+            await p.click(".kc-hand button[data-card]", { timeout: 8000 });
+            await p.waitForSelector(".kc-modal [data-present]", { timeout: 8000 });
+            await shot(p, `c${m.ci + 1}-card-${p.name}`);
+            if (!(await stillMine())) return retry();
+            await p.click(".kc-modal [data-present]", { timeout: 8000 });
+            await sleep(1300); await shot(p, `c${m.ci + 1}-exhibit-${p.name}`);
+            used.add("present");
+          } catch (e) {
+            if (await stillMine()) fail(`${p.name}: present: ${why(e)}`);
+            else console.log(`  ${p.name}: the evidence turn ended before Present (${why(e).slice(0, 80)}), trying again later`);
+            await retry();
+          }
         });
         if (m.phase === "opening") await once("rest", async () => { await sleep(2500); await p.click("[data-act=rest]").catch(() => {}); });
         if (m.phase === "closing") await once("rest", async () => { await sleep(1500); await p.click("[data-act=rest]").catch(() => {}); });
@@ -130,7 +165,7 @@ const why = e => { const l = String(e.message || e).split("\n"); return [l[0], .
           await p.click(".kc-reasons button"); await sleep(900); await shot(p, `c${m.ci + 1}-objection-${p.name}`);
         });
       }
-      if (r === "judge" && m.phase === "objection") await once("rule", async () => { await sleep(1200); await p.click("[data-act=sustain]", { timeout: 8000, force: true }).catch(e => fail(`${p.name}: sustain: ${why(e)}`)); await sleep(700); await shot(p, `c${m.ci + 1}-sustained-${p.name}`); });
+      if (r === "judge" && m.phase === "objection") await once("rule", async () => { await sleep(1200); await p.click("[data-act=sustain]", { timeout: 8000, force: true }).catch(e => failIfStill("sustain", e)); await sleep(700); await shot(p, `c${m.ci + 1}-sustained-${p.name}`); });
       if (r === "judge" && ["opening", "turn"].includes(m.phase) && m.floor != null && !m.nodded) await once("nod", async () => { await sleep(2500); await p.click("[data-act=nod]").catch(() => {}); });
       if (r === "judge" && (m.phase === "verdict" || (m.phase === "deliberate" && m.jury && m.jury.guilty + m.jury.not >= m.jury.of))) await once("verdict", async () => {
         try {
@@ -141,11 +176,17 @@ const why = e => { const l = String(e.message || e).split("\n"); return [l[0], .
             if (ph === "verdict" || ph === "deliberate") fail(`${p.name}: the judge's verdict panel never showed (phase ${ph})`);
             return;
           }
+          console.log(`  ${p.name}: verdict panel up (${(await st(p)).remaining | 0} s left)`);
           await p.click("[data-v=guilty]", o); await sleep(200); await p.click("[data-sent]", o); await sleep(200);
           await p.selectOption(".kc-star select", { index: 1 }, o); await sleep(200);
           await shot(p, `c${m.ci + 1}-verdictpanel-${p.name}`);
           await p.click("[data-act=deliver]", o); await sleep(3200); await shot(p, `c${m.ci + 1}-verdict-${p.name}`);
-        } catch (e) { fail(`${p.name}: verdict panel: ${why(e)} (phase ${(await st(p)).phase})`); }
+        } catch (e) {
+          // the panel stays up from deliberate into verdict, so only a move to the ruling (the timer ran out) excuses it
+          const n = await st(p);
+          if (n && n.ci === m.ci && (n.phase === "verdict" || n.phase === "deliberate")) fail(`${p.name}: verdict panel: ${why(e)} (phase ${n.phase})`);
+          else console.log(`  ${p.name}: verdict panel: the court moved on (${n && n.phase}) before the verdict was delivered (${why(e).slice(0, 160)})`);
+        }
       });
       // courtroom powers, each tried once a case through the page's own buttons
       const draw = async sel => {
@@ -156,6 +197,9 @@ const why = e => { const l = String(e.message || e).split("\n"); return [l[0], .
         await p.mouse.up();
       };
       const pick = async (sel, hold = 0) => {
+        // a popup left open (a card, a sign pad) sits over the power buttons: a force click would land on its backdrop and
+        // just close it, so the target list never comes. Close it first.
+        if (await p.$(".kc-modal:not([hidden])")) { await p.keyboard.press("Escape"); await sleep(200); }
         await p.click(sel, { timeout: 8000, force: true }); await p.waitForSelector(".kc-target", { timeout: 8000 });
         if (!hold) { await p.click(".kc-target", { timeout: 8000, force: true }); return; }
         const t = await (await p.$(".kc-target")).boundingBox();
@@ -166,7 +210,9 @@ const why = e => { const l = String(e.message || e).split("\n"); return [l[0], .
         if (!(await st(p)).case.charge.includes("microwave")) fail(`${p.name}: own charge didn't stick`);
         await shot(p, `c${m.ci + 1}-owncharge-${p.name}`);
       });
-      if (["opening", "turn", "closing"].includes(m.phase) && m.balls > 0 && !dids.has(p.name + "ball" + m.ci)) { dids.add(p.name + "ball" + m.ci); await power("ball", async () => { await pick("[data-pow=throw]"); await sleep(900); await shot(p, `c${m.ci + 1}-ball-${p.name}`); }); }
+      if (["opening", "turn", "closing"].includes(m.phase) && m.balls > 0 && !dids.has(p.name + "ball" + m.ci)) await power("ball", async () => {
+        await pick("[data-pow=throw]"); await sleep(900); await shot(p, `c${m.ci + 1}-ball-${p.name}`); dids.add(p.name + "ball" + m.ci);
+      });
       if (r === "judge" && m.phase === "turn") await power("bonk", async () => { await sleep(1000); await pick("[data-pow=bonk]", 1200); await sleep(700); await shot(p, `c${m.ci + 1}-bonk-${p.name}`); });
       if (r === "judge" && m.phase === "closing") await power("order", async () => { await p.click("[data-act=order]", { force: true, timeout: 8000 }); await sleep(600); });
       // whoever is stunned (or hushed by Order!) must have their mic track off

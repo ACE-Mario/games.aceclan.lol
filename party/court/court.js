@@ -91,7 +91,7 @@ function render(s, api) {
     if (game) { game.update(s); return; }
     if (!loading) {
       $("play").innerHTML = `<div class="kc-loading"><b>Kangaroo Court</b><span>Setting up the courtroom…</span></div>`;
-      loading = import("./game.js?v=20261229a").then(m => {
+      loading = import("./game.js?v=20261230a").then(m => {
         game = m.mount({ root: $("play"), api });
         game.update(api.state || s);
       }).catch(e => {
