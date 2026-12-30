@@ -411,3 +411,64 @@ body.set-on-town .tw-book,
 body.set-on-town .tw-end,
 body.set-on-town #twSetup,
 body.set-on-town .tw-trial { background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); box-shadow: var(--s-slab); }
+
+/* ---- Dec 29 deep pass: lobby deal preview, dawn news, whispers, player marks, trials, role reference ---- */
+/* Lobby: "This deal" card with the balance meter (wolves on the left, town on the right). */
+.tw-preview { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--r-lg, 14px); background: var(--surface-1, #17151f);
+  border: 1px solid var(--line); text-align: center; }
+.tw-preview > b { font: 700 .9rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; color: var(--gold); }
+.tw-preview p { margin: 0; font-size: .92rem; }
+.tw-meter { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; font-size: .75rem;
+  text-transform: uppercase; letter-spacing: 1.5px; }
+.tw-meter .w { color: var(--wolf); } .tw-meter .t { color: var(--townc); }
+.tw-meter i { position: relative; height: 8px; border-radius: 99px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--wolf) 70%, #000), #3a3640 45% 55%, color-mix(in srgb, var(--townc) 70%, #000)); }
+.tw-meter em { position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%; translate: -50% -50%;
+  background: var(--text, #fff); box-shadow: 0 0 0 3px rgba(0,0,0,.5); transition: left .3s ease; }
+/* Dawn: the morning news card in the middle of the square. */
+.tw-news { width: min(420px, 92%); padding: 12px 14px; border-radius: var(--r-lg, 14px); background: #f1e6c8; color: #2a2016;
+  box-shadow: 0 14px 30px rgba(0,0,0,.5); border: 1px solid #b9a77f; animation: deal .5s cubic-bezier(.2,1.2,.4,1); text-align: left; }
+.tw-news h3 { margin: 0 0 8px; font: 700 1rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; color: #6b1d22; }
+.tw-news p { margin: 0; }
+.tw-news-row { display: flex; gap: 10px; align-items: flex-start; padding-top: 8px; border-top: 1px dashed rgba(90,60,30,.35); }
+.tw-news-row + .tw-news-row { margin-top: 8px; }
+.tw-news-row > div { display: flex; flex-direction: column; min-width: 0; }
+.tw-news-row b { font-size: 1rem; }
+.tw-news-row small { color: #6b5a3a; }
+.tw-news-row blockquote { margin: 6px 0 0; padding: 6px 9px; border-left: 3px solid #b9a77f; background: rgba(255,255,255,.4);
+  font-style: italic; font-size: .85rem; overflow-wrap: anywhere; max-height: 110px; overflow: auto; }
+.town.ph-dawn .tw-fire { display: none; }
+/* Card buttons row: the action, a whisper and your mark. */
+.tw-cardrow { display: flex; gap: 4px; justify-content: center; align-items: center; pointer-events: auto; flex-wrap: wrap; }
+.tw-whisper { padding: 4px 7px; font-size: .78rem; }
+.tw-mark { appearance: none; -webkit-appearance: none; max-width: 30px; padding: 4px 6px; font-size: .78rem; border-radius: 999px;
+  border: 1px solid var(--line); background: rgba(18,17,24,.94); color: var(--muted); cursor: pointer; text-align: center; }
+.tw-mark:focus-visible, .tw-mark:hover { max-width: 150px; color: var(--text); }
+.tw-plate .tw-markchip { font-weight: 700; color: var(--text-2, #d8c9ff); }
+.tw-plate .tw-markchip.m-sus { color: #ff8a94; }
+.tw-plate .tw-markchip.m-trust { color: var(--townc); }
+.tw-plate .tw-markchip.m-claim { color: var(--gold); }
+/* Whispers in the chat + the "whispering to" chip above the box. */
+.tw-log li.m-whisper { background: rgba(150,120,255,.12); color: #cbbcff; }
+.tw-log li.m-medium { background: rgba(120,200,255,.1); color: #bfe3ff; }
+.tw-whisperto { display: flex; align-items: center; gap: 6px; font-size: .82rem; padding: 4px 10px; border-radius: 99px;
+  background: rgba(150,120,255,.16); color: #d8ceff; align-self: flex-start; }
+.tw-whisperto[hidden] { display: none; }
+.tw-x { background: none; border: 0; color: inherit; cursor: pointer; padding: 0 2px; font-size: .9rem; }
+/* Trials pane. */
+.tw-trials { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 360px; overflow-y: auto; font-size: .86rem; }
+.tw-trials li { display: grid; gap: 2px; padding: 7px 10px; border-radius: 8px; background: var(--surface-2, rgba(255,255,255,.04));
+  border-left: 4px solid var(--townc); }
+.tw-trials li.dead { border-left-color: var(--red); }
+.tw-trials li small { color: var(--muted); }
+.tw-trials li.muted { border: 0; background: none; color: var(--muted); }
+/* "In this town": each role and what it does. */
+.tw-roleref { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.tw-roleref li { display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; align-items: start; padding: 8px 10px; border-radius: 10px;
+  background: var(--surface-2, rgba(255,255,255,.04)); border-left: 4px solid var(--line); font-size: .85rem; }
+.tw-roleref li.team-town { border-left-color: var(--townc); } .tw-roleref li.team-wolves { border-left-color: var(--wolf); }
+.tw-roleref li.team-neutral { border-left-color: var(--neutral); }
+.tw-ref-ic { grid-row: span 2; width: 28px; height: 28px; }
+.tw-ref-ic svg { width: 100%; height: 100%; }
+.tw-roleref li > span:last-child { color: var(--muted); line-height: 1.35; }
+@media (prefers-reduced-motion: reduce) { .tw-news, .tw-meter em { animation: none; transition: none; } }

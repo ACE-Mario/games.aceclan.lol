@@ -39,6 +39,8 @@ const PHASES = {
   done: ["Game over", ""],
 };
 const ING = { Check: "Check", Protect: "Protect", Watch: "Watch", Stun: "Stun", Kill: "Kill" };
+// "-ing" words for the HUD line ("Framing Bo"); verbs not listed just get "ing" added.
+const DOING = { Frame: "Framing" };
 
 // The avatar module main.js already loaded (same URL, so the character models are shared, not loaded twice).
 const avatarUrl = (performance.getEntriesByType("resource").map(e => e.name).find(n => /\/hangout\/avatar\.js(\?|$)/.test(n)))
@@ -469,7 +471,7 @@ export default {
               const acc = v.accused != null ? (v.people[v.accused] || {}).name : "";
               if (seat == null) sub = "You're watching. " + (ph === "defence" || ph === "judgement" ? `${acc} is on trial.` : blurb);
               else if (!v.alive) sub = ph === "hunter" && v.hunter === seat ? "Take your last shot: walk up to a house." : "You're dead. Your house is dark, but you can still watch (and chat with the dead in the full game).";
-              else if (ph === "night") sub = v.canAct ? (v.myTarget != null ? `${ING[v.role.verb] || v.role.verb}ing ${(v.people[v.myTarget] || {}).name}. Walk to another house to change.` : `Walk up to a house to ${v.role.verb.toLowerCase()} whoever lives there.`) : "Stay home and sleep. The night is for powers.";
+              else if (ph === "night") sub = v.canAct ? (v.myTarget != null ? `${DOING[v.role.verb] || v.role.verb + "ing"} ${(v.people[v.myTarget] || {}).name}. Walk to another house to change.` : `Walk up to a house to ${v.role.verb.toLowerCase()} whoever lives there.`) : "Stay home and sleep. The night is for powers.";
               else if (ph === "day") sub = `${v.need} votes put someone on trial. Walk up to a house to vote.${v.myVote === "skip" ? " You voted to skip." : v.myVote != null ? ` You voted for ${(v.people[v.myVote] || {}).name}.` : ""}`;
               else if (ph === "defence") sub = v.accused === seat ? "You're on the gallows. Defend yourself!" : `${acc} is on the gallows. Hear them out.`;
               else if (ph === "judgement") sub = v.accused === seat ? "The town is judging you." : v.myJudge ? `You said ${v.myJudge}. ${v.judged} have judged.` : `Is ${acc} guilty or innocent?`;
