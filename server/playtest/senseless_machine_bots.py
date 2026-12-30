@@ -141,6 +141,39 @@ class Team:
                     self.act("blind", m["id"], "buzz")
                 for _ in range(int(S.RATTLE_SUBMIT / 0.25) + 2):
                     self.tick()
+            elif t == "gauges":
+                ans = S.solve_gauges(seen["zones"], seen["nums"])
+                say(f"gauges {seen['zones']} {seen['nums']} -> vent {ans + 1}")
+                self.act("blind", m["id"], "vent", ans)
+            elif t == "levers":
+                order = S.solve_levers(seen["nums"])
+                say(f"levers {seen['nums']} -> {order}")
+                for i in order:
+                    self.act("blind", m["id"], "pull", i)
+            elif t == "plugs":
+                table = dict(manual["plugs"]["pages"][0]["table"])
+                say(f"plugs {seen['sockets']} cables {seen['cables']}")
+                for j, sym in enumerate(seen["sockets"]):
+                    i = seen["cables"].index(table[sym])
+                    check(self.game.handle(self.room, self.pids["blind"], "act", {"m": m["id"], "a": "plug", "i": i, "j": j}) is None,
+                          "a plug goes in")
+            elif t == "whistle":
+                check(heard and heard.get("hum"), "the mute hears the whistle's hum")
+                hum = next(x for x in self.view("blind")["modules"] if x["id"] == m["id"])["hum"]
+                say(f"whistle hum {hum}")
+                for _ in range(hum):
+                    self.act("blind", m["id"], "turn", 1)
+                self.act("blind", m["id"], "set")
+            elif t == "keypad":
+                code = S.solve_keypad(seen["serial"])
+                say(f"keypad serial {seen['serial']} -> {code} on {seen['keys']}")
+                for d in code:
+                    self.act("blind", m["id"], "press", seen["keys"].index(d))
+            elif t == "telegraph":
+                check(heard and heard.get("morse"), "the mute hears the telegraph")
+                row = next(r for r in manual["telegraph"]["pages"][0]["table"] if r[1] == heard["morse"])
+                say(f"telegraph {heard['morse']} = {row[0]} -> button {row[2]}")
+                self.act("blind", m["id"], "press", row[2] - 1)
             if self.s["phase"] != "play":
                 break
         return self.s["phase"]
@@ -150,11 +183,11 @@ def senses(team):
     """What each role may never be sent."""
     deaf, mute, blind = team.view("deaf"), team.view("mute"), team.view("blind")
     for m in blind.get("modules") or []:
-        for k in ("cols", "colour", "number", "keys", "seq"):
+        for k in ("cols", "colour", "number", "keys", "seq", "zones", "nums", "sockets", "cables", "serial"):
             check(k not in m, f"blind never gets {m['type']}.{k}")
     check("manual" not in blind, "blind never gets the manual")
     for m in deaf.get("modules") or []:
-        for k in ("notes", "pattern"):
+        for k in ("notes", "pattern", "hum", "morse"):
             check(k not in m, f"deaf never gets {m['type']}.{k}")
     check("manual" not in deaf, "deaf never gets the manual")
     check("sounds" not in deaf, "deaf never gets machine sounds")
@@ -176,7 +209,9 @@ def test_shift():
         senses(t)
         types = [m["type"] for m in t.s["modules"]]
         say(f"round {r}: {types}")
-        check(len(types) == min(5, r + 1), f"round {r} has {min(5, r + 1)} modules")
+        check(len(types) == min(S.MAX_MODULES, r + 1), f"round {r} has {min(S.MAX_MODULES, r + 1)} modules")
+        for typ in S.EAR_ONLY:
+            check(types.count(typ) <= 1, f"round {r}: at most one {typ}")
         for typ, first in S.FIRST_ROUND.items():
             if first == r:
                 check(typ in types, f"round {r} shows the new {typ} module")
@@ -236,7 +271,7 @@ def test_hazards():
             check(d.get("dark") is True, "the deaf page is told it's dark")
         if t.s["steam_until"]:
             seen.add("steam")
-            check(all("notes" not in m and "pattern" not in m for m in t.view("blind")["modules"]),
+            check(all("notes" not in m and "pattern" not in m and "hum" not in m and "morse" not in m for m in t.view("blind")["modules"]),
                   "in steam the blind lose the tunes")
     check("dark" in seen or "steam" in seen, "a hazard happens within a few minutes on round 4")
 
@@ -274,14 +309,17 @@ def main():
     VERBOSE = ap.parse_args().v
     for test in (test_shift, test_mistakes, test_hazards, test_practice, test_relay):
         test()
-    for _ in range(20):                                  # many random machines: every chain is solvable
+    seen_types = set()
+    for _ in range(25):                                  # many random machines: every chain is solvable
         t = Team({"length": "endless"})
-        for _ in range(6):
+        for _ in range(7):
+            seen_types |= {m["type"] for m in t.s["modules"]}
             t.wait_phase("play")
             if t.solve_round() not in ("clear",):
                 check(False, f"random machine round {t.s['round']} wasn't solved ({[m['type'] for m in t.s['modules']]})")
                 break
             t.wait_phase("brief", 10)
+    check(seen_types == set(S.FIRST_ROUND), f"every module type turned up (missing {set(S.FIRST_ROUND) - seen_types})")
     print("PASS" if not FAILS else f"{len(FAILS)} checks failed")
     sys.exit(1 if FAILS else 0)
 

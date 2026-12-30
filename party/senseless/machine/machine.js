@@ -10,16 +10,17 @@
 // mount({ root, api }) -> { update(state), unmount() }, used by ../senseless.js while a shift is on.
 import { Voice } from "../voice.js?v=20261224a";
 import { roleBadge, ROLES } from "../ui/icons.js?v=20261223m";
-import { makeAudio } from "./audio.js?v=20261229m";
+import { makeAudio } from "./audio.js?v=20261230b";
 
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const COL = { red: "#e0453a", blue: "#3b7be0", yellow: "#f2c232", white: "#eeece6", black: "#1d1d20", green: "#3fae5a", purple: "#9b6be0" };
+// Dec 30 (person): no yellow next to green, so pink replaced yellow everywhere.
+const COL = { red: "#e0453a", blue: "#3b7be0", pink: "#f07ac0", white: "#eeece6", black: "#1d1d20", green: "#3fae5a" };
 const GREY = "#6d7077";
 // Colourblind help: every colour the deaf player sees also carries a letter, and fuses a pattern too, so red/green
-// (and blue/purple) never have to be told apart by colour alone.
-const LETTER = { red: "R", blue: "B", yellow: "Y", white: "W", black: "K", green: "G", purple: "P" };
-const INK = { yellow: "#2a2410", white: "#2a2a2a" };            // dark letters on the light colours, white elsewhere
-const PATTERN = { blue: "mxpStripe", yellow: "mxpDots", green: "mxpDiag", white: "mxpCheck" };
+// never have to be told apart by colour alone.
+const LETTER = { red: "R", blue: "B", pink: "P", white: "W", black: "K", green: "G" };
+const INK = { pink: "#3a0f28", white: "#2a2a2a" };            // dark letters on the light colours, white elsewhere
+const PATTERN = { blue: "mxpStripe", pink: "mxpDots", green: "mxpDiag", white: "mxpCheck" };
 const PATTERN_DEFS = `<defs>
   <pattern id="mxpStripe" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="3" fill="rgba(0,0,0,.35)"/></pattern>
   <pattern id="mxpDots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.8" fill="rgba(0,0,0,.35)"/></pattern>
@@ -214,7 +215,81 @@ export function mount({ root, api }) {
         <g class="mx-big" data-a="buzz"><circle cx="200" cy="104" r="50" class="mx-bigring"/><circle cx="200" cy="100" r="40" class="mx-bigtop${blind ? " blind" : ""}"/></g>
         <g class="mx-presses">${Array.from({ length: Math.min(9, m.presses || 0) }, (_, i) => `<circle cx="${64 + i * 12}" cy="150" r="4"/>`).join("")}</g>`;
     }
+    else body += moreModuleSvg(m, blind);
     return `<svg viewBox="0 0 320 214" class="mx-svg">${blind ? "" : PATTERN_DEFS}${body}${led}${solvedStamp}</svg>`;
+  }
+  /** The Dec 30 modules: gauges, lever bank, plug board, steam whistle, code panel, telegraph. */
+  function moreModuleSvg(m, blind) {
+    let body = "";
+    if (m.type === "gauges") {
+      for (let i = 0; i < 3; i++) {
+        const cx = 58 + i * 102, z = !blind && m.zones ? m.zones[i] : null, n = !blind && m.nums ? m.nums[i] : null;
+        const vented = (m.vented || []).includes(i);
+        // the zone is an arc across the top of the dial; the needle points into it
+        const zc = z ? COL[z] : "#45484f";
+        body += `<circle cx="${cx}" cy="82" r="42" class="mx-bezel"/><circle cx="${cx}" cy="82" r="35" class="mx-face${blind ? " blank" : ""}"/>
+          <path d="M${cx - 27} 68 A 30 30 0 0 1 ${cx + 27} 68" fill="none" stroke="${zc}" stroke-width="9"/>${!blind && z === "blue" ? `<path d="M${cx - 27} 68 A 30 30 0 0 1 ${cx + 27} 68" fill="none" stroke="url(#mxpStripe)" stroke-width="9"/>` : ""}
+          ${z ? `<line x1="${cx}" y1="82" x2="${cx + (z === "green" ? -16 : z === "red" ? 16 : 0)}" y2="${z === "blue" ? 52 : 56}" stroke="#222" stroke-width="3" stroke-linecap="round"/>` : ""}
+          <circle cx="${cx}" cy="82" r="4" fill="#222"/>${z ? `<text class="mx-cb" x="${cx}" y="108" style="fill:#2b2214;font-size:14px">${LETTER[z]}</text>` : ""}
+          ${n ? `<rect x="${cx - 13}" y="132" width="26" height="22" rx="4" class="mx-lcd"/><text x="${cx}" y="149" class="mx-lcdt" style="font-size:17px">${n}</text>` : ""}
+          <g class="mx-btn${vented ? " done" : ""}" data-a="vent" data-i="${i}"><rect x="${cx - 32}" y="166" width="64" height="32" rx="8"/><text x="${cx}" y="188" style="font-size:13px">VENT</text></g>`;
+      }
+    } else if (m.type === "levers") {
+      for (let i = 0; i < 4; i++) {
+        const x = 52 + i * 72, down = (m.pulled || []).includes(i), n = !blind && m.nums ? m.nums[i] : null;
+        body += `<g class="mx-lever${down ? " down" : ""}" data-a="pull" data-i="${i}"><rect class="mx-hit" x="${x - 30}" y="20" width="60" height="186"/>
+          <rect x="${x - 14}" y="40" width="28" height="140" rx="10" class="mx-plate"/>
+          <rect x="${x - 4}" y="${down ? 108 : 52}" width="8" height="62" rx="4" class="mx-arm"/><circle cx="${x}" cy="${down ? 170 : 50}" r="14" class="mx-ball"/>
+          ${n ? `<rect x="${x - 15}" y="186" width="30" height="22" rx="4" class="mx-tagplate"/><text x="${x}" y="203" class="mx-tagnum">${n}</text>` : ""}</g>`;
+      }
+    } else if (m.type === "plugs") {
+      const plugged = m.plugged || {};
+      for (let j = 0; j < 3; j++) {
+        const x = 60 + j * 100, sym = !blind && m.sockets ? m.sockets[j] : null;
+        const full = Object.values(plugged).includes(j);
+        const sel = felt && felt.m === m.id && felt.kind === "plug";
+        body += `<g class="mx-socket${sel ? " ready" : ""}" data-a="plug" data-j="${j}"><circle cx="${x}" cy="56" r="30" class="mx-sockring"/><circle cx="${x}" cy="56" r="14" class="mx-hole${full ? " full" : ""}"/>
+          ${sym ? shapeSvg(sym, 24, "#f2efe9", x - 12, 92) : ""}</g>`;
+      }
+      for (let i = 0; i < 3; i++) {
+        const x = 60 + i * 100, col = !blind && m.cables ? m.cables[i] : null, at = plugged[i];
+        const c = col ? COL[col] : GREY, hand = felt && felt.m === m.id && felt.i === i;
+        if (at !== undefined) {
+          const tx = 60 + at * 100;
+          body += `<path d="M${x} 205 C ${x} 150, ${tx} 120, ${tx} 70" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" class="mx-cable"/>`;
+        } else {
+          body += `<g class="mx-plug${hand ? " felt" : ""}" data-a="cable" data-i="${i}"><rect class="mx-hit" x="${x - 26}" y="124" width="52" height="88"/>
+            <path d="M${x} 210 C ${x - 10} 190, ${x + 10} 170, ${x} 150" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" class="mx-cable"/>
+            <rect x="${x - 10}" y="130" width="20" height="24" rx="4" fill="${c}" class="mx-plughead"/>${col ? tag(col, x, 147, 12) : ""}</g>`;
+        }
+      }
+    } else if (m.type === "whistle") {
+      const ang = (m.pos || 0) * 40 - 140;
+      body += `<rect x="40" y="26" width="46" height="120" rx="20" class="mx-brass"/><rect x="50" y="20" width="26" height="22" rx="4" class="mx-brass"/>
+        ${Array.from({ length: 4 }, (_, i) => `<rect x="${44}" y="${60 + i * 18}" width="38" height="4" rx="2" fill="#7a5a22"/>`).join("")}
+        <circle cx="200" cy="96" r="58" class="mx-bezel"/><circle cx="200" cy="96" r="48" class="mx-face blank"/>
+        ${Array.from({ length: 8 }, (_, i) => { const a = (i * 40 - 140 - 90) * Math.PI / 180; return `<circle cx="${(200 + Math.cos(a) * 40).toFixed(1)}" cy="${(96 + Math.sin(a) * 40).toFixed(1)}" r="3" class="mx-tickmark${i === 0 ? " zero" : ""}"/>`; }).join("")}
+        <g style="transform:rotate(${ang}deg);transform-origin:200px 96px" class="mx-wheel"><rect x="194" y="60" width="12" height="44" rx="5" class="mx-knob2"/><circle cx="200" cy="96" r="18" class="mx-hub"/></g>
+        <g class="mx-btn" data-a="turn" data-i="-1"><rect x="120" y="164" width="56" height="34" rx="8"/><text x="148" y="187">◀</text></g>
+        <g class="mx-btn" data-a="turn" data-i="1"><rect x="226" y="164" width="56" height="34" rx="8"/><text x="254" y="187">▶</text></g>
+        <g class="mx-btn send" data-a="set"><rect x="30" y="164" width="72" height="34" rx="8"/><text x="66" y="187" style="font-size:15px">SET</text></g>`;
+    } else if (m.type === "keypad") {
+      if (!blind && m.serial) body += `<rect x="196" y="22" width="110" height="40" rx="6" class="mx-brassplate"/><text x="251" y="50" class="mx-serial">${m.serial.join("")}</text>`;
+      else body += `<rect x="196" y="22" width="110" height="40" rx="6" class="mx-brassplate"/>`;
+      for (let i = 0; i < 3; i++) body += `<circle class="mx-pin${i < (m.progress || 0) ? " on" : ""}" cx="${220 + i * 30}" cy="86" r="7"/>`;
+      for (let i = 0; i < 9; i++) {
+        const x = 26 + (i % 3) * 56, y = 18 + Math.floor(i / 3) * 62, d = !blind && m.keys ? m.keys[i] : "";
+        body += `<g class="mx-pad9" data-a="press" data-i="${i}" data-k="${i}"><rect x="${x}" y="${y}" width="48" height="54" rx="8"/><text x="${x + 24}" y="${y + 36}">${d}</text></g>`;
+      }
+    } else if (m.type === "telegraph") {
+      body += `<rect x="30" y="30" width="120" height="70" rx="10" class="mx-wood"/><rect x="60" y="52" width="70" height="12" rx="6" class="mx-brass"/><circle cx="128" cy="58" r="10" class="mx-ball"/>
+        <rect x="170" y="34" width="120" height="58" rx="8" class="mx-grillebox"/>${Array.from({ length: 4 }, (_, i) => `<rect x="182" y="${44 + i * 11}" width="96" height="5" rx="2" fill="#0e0f12"/>`).join("")}`;
+      for (let i = 0; i < 4; i++) {
+        const x = 42 + i * 66;
+        body += `<g class="mx-btn" data-a="press" data-i="${i}" data-k="${i}"><rect x="${x}" y="128" width="54" height="60" rx="10"/><text x="${x + 27}" y="166" style="font-size:22px">${i + 1}</text></g>`;
+      }
+    }
+    return body;
   }
   let machineSig = "";
   function drawMachine() {
@@ -244,6 +319,18 @@ export function mount({ root, api }) {
     const g = e.currentTarget, bay = g.closest(".mx-bay");
     if (!bay || bay.classList.contains("solved")) return;
     const m = bay.dataset.m, a = g.dataset.a, i = +(g.dataset.i || 0);
+    if (a === "cable") {                     // plug board: pick a cable up, then click the socket it goes in
+      felt = { m, i, kind: "plug" };
+      if (audio) audio.play("click", { pan: 0 });
+      machineSig = ""; drawMachine(); return;
+    }
+    if (a === "plug") {
+      if (!felt || felt.m !== m || felt.kind !== "plug") return;
+      const j = +g.dataset.j, ci = felt.i;
+      felt = null;
+      api.send("act", { m, a: "plug", i: ci, j });
+      return;
+    }
     if (a === "cut") {                       // a hand on the fuse first; the second click pulls it
       if (!felt || felt.m !== m || felt.i !== i) { felt = { m, i }; if (audio) audio.play("click", { pan: 0 }); machineSig = ""; drawMachine(); return; }
       felt = null;
@@ -265,6 +352,12 @@ export function mount({ root, api }) {
           ${pg.notes.map((n, i) => `<circle cx="${16 + i * 28}" cy="${y[n]}" r="6"/>`).join("")}</svg>
           <button type="button" class="btn mx-listen" data-tune="${esc(pg.notes.join(","))}">Listen</button></div>`;
         inner += `<p class="mx-press">${pg.symbols.map(sy => `<span>${shapeSvg(sy, 26)}<small>${sy}</small></span>`).join("<i>then</i>")}</p>`;
+      } else if (pg.kind === "plugs") {
+        inner += `<table class="mx-table"><tr><th>Socket shape</th><th>Cable</th></tr>${pg.table.map(([sym, col]) =>
+          `<tr><td>${shapeSvg(sym, 22)} <small>${esc(sym)}</small></td><td><i class="mx-swatch" style="background:${COL[col]};color:${INK[col] || "#fff"}">${LETTER[col]}</i> ${esc(col)}</td></tr>`).join("")}</table>`;
+      } else if (pg.kind === "morse") {
+        inner += `<table class="mx-table"><tr><th>Letter</th><th>Beeps</th><th>Press</th><th></th></tr>${pg.table.map(([l, mo, b]) =>
+          `<tr><td><b>${esc(l)}</b></td><td>${[...mo].map(c => `<i class="mx-bz ${c === "-" ? "l" : "s"}"></i>`).join("")}</td><td><b>${b}</b></td><td><button type="button" class="btn mx-listen" data-morse="${esc(mo)}">Listen</button></td></tr>`).join("")}</table>`;
       } else if (pg.table) {
         inner += `<table class="mx-table"><tr><th>Buzzes</th><th>Press</th><th></th></tr>${pg.table.map(([txt, n, pat]) =>
           `<tr><td>${[...pat].map(c => `<i class="mx-bz ${c}"></i>`).join("")} <small>${esc(txt)}</small></td><td><b>${n}</b></td><td><button type="button" class="btn mx-listen" data-rattle="${pat}">Listen</button></td></tr>`).join("")}</table>`;
@@ -280,6 +373,7 @@ export function mount({ root, api }) {
     box.querySelectorAll(".mx-tab").forEach(b => b.addEventListener("click", () => { manualTab = b.dataset.tab; drawStage(true); }));
     box.querySelectorAll("[data-tune]").forEach(b => b.addEventListener("click", () => audio && audio.tune(b.dataset.tune.split(","))));
     box.querySelectorAll("[data-rattle]").forEach(b => b.addEventListener("click", () => audio && audio.rattle(b.dataset.rattle)));
+    box.querySelectorAll("[data-morse]").forEach(b => b.addEventListener("click", () => audio && audio.morse(b.dataset.morse)));
   }
 
   // ---- Side panel: the mute's signal pad, the deaf's signal feed --------------------------------------------------
@@ -293,7 +387,7 @@ export function mount({ root, api }) {
         <div class="mx-padrow">${btn("yes", "Yes", "w")}${btn("no", "No", "w")}${btn("wait", "Wait", "w")}${btn("again", "Again", "w")}${btn("done", "Done", "w")}</div>
         <div class="mx-padrow">${btn("first", "First", "w")}${btn("middle", "Middle", "w")}${btn("last", "Last", "w")}${btn("up", "↑")}${btn("down", "↓")}${btn("left", "←")}${btn("right", "→")}</div>
         <div class="mx-padrow">${SHAPE_NAMES.map(s => btn("sym:" + s, shapeSvg(s, 24))).join("")}</div>
-        <div class="mx-padrow">${["red", "blue", "yellow", "white", "black", "green"].map(c => btn("col:" + c, `<i style="background:${COL[c]};color:${INK[c] || "#fff"}">${LETTER[c]}</i>`, "c")).join("")}</div>
+        <div class="mx-padrow">${["red", "blue", "pink", "white", "black", "green"].map(c => btn("col:" + c, `<i style="background:${COL[c]};color:${INK[c] || "#fff"}">${LETTER[c]}</i>`, "c")).join("")}</div>
         <h4>Knock for the blind player</h4>
         <button type="button" class="btn primary mx-knock">Knock (Space)</button>
         <p class="mx-padtip">Keys 1-9 sign numbers, Y yes, N no. Knock a number: three knocks = 3.</p></div>`;
@@ -315,7 +409,11 @@ export function mount({ root, api }) {
         <li><b>Valve:</b> ◀ ▶ turn it one click at a time. Count the clicks, then LOCK.</li>
         <li><b>Chime keys:</b> press them in the order you're told.</li>
         <li><b>Switches:</b> click to flip, then SEND.</li>
-        <li><b>Rattle box:</b> press the big button the number of times you're told, then wait.</li></ul>
+        <li><b>Rattle box:</b> press the big button the number of times you're told, then wait.</li>
+        <li><b>Gauges:</b> VENT the one you're told. <b>Levers:</b> pull them in the order you're told.</li>
+        <li><b>Plug board:</b> click a cable, then the socket it goes in.</li>
+        <li><b>Steam whistle:</b> turn it until it sounds like the hum, then SET. You can do this one by ear.</li>
+        <li><b>Code panel:</b> the keys are jumbled; press the ones you're told. <b>Telegraph:</b> press the button you're told.</li></ul>
         <p>Knocks come from the mute. Say out loud what you hear: tunes go up or down, buzzes are short or long.</p></div>`;
       return;
     }
@@ -409,13 +507,14 @@ export function mount({ root, api }) {
       const pan = mi < 0 ? 0 : ((mi % 3) - 1) * 0.5;
       if (audio) {
         if (e.s === "key") audio.key(e.sym, pan);
+        else if (e.s === "whistle") audio.whistle(e.pos, pan);
         else if (e.s === "steam") audio.hiss(7);
         else audio.play(e.s, { pan });
       }
       if (e.s === "strike") { flash("bad"); speak("Mistake"); }
       if (e.s === "boom") flash("boom");
       if (e.s === "solved") flash("good");
-      if (e.s === "keylit") litKey(e.m, e.i);
+      if (e.s === "keylit" || e.s === "beep") litKey(e.m, e.i);
       if (e.s === "dark" && role() === "deaf") toast("The power's out!");
       if (e.s === "steam" && hears()) toast("Steam! You can't hear the machine for a moment.");
       if (e.s === "cut" && felt && felt.m === e.m) felt = null;
@@ -445,13 +544,13 @@ export function mount({ root, api }) {
   function clues(now) {
     if (!audio || st.phase !== "play" || st.steam) return;
     if (now < clueAt) return;
-    const list = (st.modules || st.sounds || []).filter(m => !m.solved && (m.notes || m.pattern));
+    const list = (st.modules || st.sounds || []).filter(m => !m.solved && (m.notes || m.pattern || m.hum || m.morse));
     if (!list.length) { clueAt = now + 1000; return; }
     const m = list[clueI % list.length];
     clueI++;
     const mi = (st.modules || []).findIndex(x => x.id === m.id);
     const pan = mi < 0 ? 0 : ((mi % 3) - 1) * 0.5;
-    const secs = m.notes ? audio.tune(m.notes, pan) : audio.rattle(m.pattern, pan);
+    const secs = m.notes ? audio.tune(m.notes, pan) : m.pattern ? audio.rattle(m.pattern, pan) : m.hum ? audio.hum(m.hum, pan) : audio.morse(m.morse, pan);
     const bay = el.stage.querySelector(`.mx-bay[data-m="${m.id}"]`);
     if (bay && role() === "blind") { bay.classList.add("sounding"); setTimeout(() => bay.classList.remove("sounding"), secs * 1000); }
     clueAt = now + (secs + (clueI % list.length === 0 ? 3.2 : 1.6)) * 1000;

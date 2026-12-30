@@ -11,6 +11,9 @@ short timed rounds in one room, all three players around one machine (the Kettle
 So a typical module goes: deaf reads the colours aloud -> mute looks the rule up -> mute signs the answer to the deaf
 or knocks it to the blind -> the blind does it. Sound clues (chime tunes, rattles) only reach the blind and the mute.
 
+Modules (11 kinds, Dec 30): fuses, valve, chimes (ear), lamp (eye), rattle (ear), gauges, levers, plugs, whistle
+(ear, the blind tunes by ear), keypad (code panel), telegraph (ear, morse). See FIRST_ROUND for when each turns up.
+
 Each round is a few modules, a countdown and a few mistakes allowed. Blow up and the same round starts again at once
 with a new machine; clear it and the next round has one more module. Hazards from round 3: blackouts (the deaf's
 view goes dark) and steam (the hearers lose the machine's sound clues for a moment).
@@ -47,10 +50,12 @@ RATTLE_SUBMIT = 2.5        # seconds after the last press of the rattle button b
 HAZARD_SECONDS = 7         # how long a blackout or a steam burst lasts
 SIG_RATE = 8               # live messages (signals, knocks, nudges) a second, at most, per person
 
-COLOURS = ["red", "blue", "yellow", "white", "black", "green"]          # fuse colours
+# Dec 30 (person): no yellow, so it never sits next to green; pink instead. Every colour also shows a letter.
+COLOURS = ["red", "blue", "pink", "white", "black", "green"]            # fuse colours
 SHAPES = ["circle", "triangle", "square", "star", "moon", "wave"]
-VALVE_COLOURS = ["red", "blue", "yellow", "green"]
-LAMP_COLOURS = ["red", "green", "blue", "yellow"]
+VALVE_COLOURS = ["red", "blue", "pink", "green"]
+LAMP_COLOURS = ["red", "green", "blue", "pink"]
+GAUGE_ZONES = ["green", "blue", "red"]
 
 # Chime tunes: name -> three notes (low / mid / high), and the keys the manual says to press for it.
 TUNES = {
@@ -67,12 +72,24 @@ TUNE_NAMES = {"rising": "Rising", "falling": "Falling", "valley": "Valley", "hil
 # Rattle patterns (s = short buzz, l = long buzz) -> how many times to press the big button.
 RATTLES = {"sss": 1, "ssl": 4, "sls": 2, "sll": 5, "lss": 3, "lsl": 1, "lls": 4, "lll": 2}
 
-# Module types by the round they first turn up in.
-FIRST_ROUND = {"fuses": 1, "valve": 1, "chimes": 2, "lamp": 3, "rattle": 4}
-TYPE_NAMES = {"fuses": "Fuse box", "valve": "Pressure valve", "chimes": "Chime lock", "lamp": "Signal lamp",
-              "rattle": "Rattle box"}
+# Plug board: which cable colour goes in a socket with this symbol.
+PLUG_FOR = {"circle": "red", "triangle": "blue", "square": "green", "star": "pink", "moon": "white", "wave": "black"}
 
-GESTURES = ({f"num:{n}" for n in range(1, 10)} | {f"col:{c}" for c in COLOURS + ["purple"]}
+# Telegraph letters: morse (. short, - long) and the button (1-4) the manual says to press.
+TELEGRAPH = {"E": (".", 1), "T": ("-", 4), "A": (".-", 2), "N": ("-.", 3), "S": ("...", 2), "O": ("---", 1),
+             "R": (".-.", 4), "D": ("-..", 3)}
+
+# Module types by the round they first turn up in (Dec 30: six more, the person wanted lots more puzzles).
+FIRST_ROUND = {"fuses": 1, "valve": 1, "chimes": 2, "gauges": 2, "lamp": 3, "levers": 3, "rattle": 4, "plugs": 4,
+               "whistle": 4, "keypad": 5, "telegraph": 5}
+MAX_MODULES = 6
+TYPE_NAMES = {"fuses": "Fuse box", "valve": "Pressure valve", "chimes": "Chime lock", "lamp": "Signal lamp",
+              "rattle": "Rattle box", "gauges": "Gauges", "levers": "Lever bank", "plugs": "Plug board",
+              "whistle": "Steam whistle", "keypad": "Code panel", "telegraph": "Telegraph"}
+# Sound-only modules are told apart by ear, so a machine has at most one of each.
+EAR_ONLY = {"chimes", "rattle", "whistle", "telegraph"}
+
+GESTURES = ({f"num:{n}" for n in range(1, 10)} | {f"col:{c}" for c in COLOURS}
             | {f"sym:{x}" for x in SHAPES} | {"yes", "no", "up", "down", "left", "right", "wait", "again", "done",
                                                "first", "last", "middle"})
 
@@ -87,7 +104,7 @@ FUSE_RULES = {
         ("the last fuse is white", "pull the last fuse"),
         ("there's more than one blue fuse", "pull the last blue fuse"),
         (None, "pull the 1st fuse")],
-    4: [("there's exactly one yellow fuse", "pull the yellow fuse"),
+    4: [("there's exactly one pink fuse", "pull the pink fuse"),
         ("the 1st fuse is black", "pull the 2nd fuse"),
         ("there's no green fuse", "pull the last fuse"),
         (None, "pull the 3rd fuse")],
@@ -95,7 +112,7 @@ FUSE_RULES = {
         ("the last fuse is blue", "pull the 4th fuse"),
         ("there's no white fuse and no black fuse", "pull the 1st fuse"),
         (None, "pull the 2nd fuse")],
-    6: [("there's no yellow fuse", "pull the 3rd fuse"),
+    6: [("there's no pink fuse", "pull the 3rd fuse"),
         ("there's exactly one white fuse", "pull the 4th fuse"),
         ("the 1st and last fuses are the same colour", "pull the 5th fuse"),
         (None, "pull the last fuse")],
@@ -115,8 +132,8 @@ def solve_fuses(cols):
             return max(i for i, x in enumerate(cols) if x == "blue")
         return 0
     if n == 4:
-        if c("yellow") == 1:
-            return cols.index("yellow")
+        if c("pink") == 1:
+            return cols.index("pink")
         if cols[0] == "black":
             return 1
         if c("green") == 0:
@@ -130,7 +147,7 @@ def solve_fuses(cols):
         if c("white") == 0 and c("black") == 0:
             return 0
         return 1
-    if c("yellow") == 0:
+    if c("pink") == 0:
         return 2
     if c("white") == 1:
         return 3
@@ -142,7 +159,7 @@ def solve_fuses(cols):
 VALVE_RULES = {
     "red": "the number, take away 1",
     "blue": "half the number, rounded up",
-    "yellow": "9 take away the number",
+    "pink": "9 take away the number",
     "green": "the number; if that's 5 or more, take away 4",
 }
 
@@ -153,7 +170,7 @@ def solve_valve(colour, number):
         v = number - 1
     elif colour == "blue":
         v = (number + 1) // 2
-    elif colour == "yellow":
+    elif colour == "pink":
         v = 9 - number
     else:
         v = number - 4 if number >= 5 else number
@@ -171,6 +188,56 @@ LAMP_RULES = [
 def solve_lamp(seq):
     """The three switch positions (True = up) for a flash sequence."""
     return [("red" in seq), seq[0] == seq[-1], seq.count("blue") == 1]
+
+
+GAUGE_RULES = [
+    "If exactly one needle is in the RED, vent that gauge.",
+    "Otherwise, if two or more needles are in the GREEN, vent the green one with the highest number.",
+    "Otherwise, vent the gauge with the lowest number.",
+    "If two gauges tie, vent the one further left.",
+]
+
+
+def solve_gauges(zones, nums):
+    """Which gauge to vent (0-based)."""
+    reds = [i for i, z in enumerate(zones) if z == "red"]
+    if len(reds) == 1:
+        return reds[0]
+    greens = [i for i, z in enumerate(zones) if z == "green"]
+    if len(greens) >= 2:
+        return max(greens, key=lambda i: (nums[i], -i))
+    return min(range(len(nums)), key=lambda i: (nums[i], i))
+
+
+LEVER_RULES = [
+    "Add up the four numbers.",
+    "Even total: pull the levers from the smallest number to the largest.",
+    "Odd total: pull them from the largest to the smallest.",
+    "But if a lever shows 7, pull that one first, then carry on in order.",
+]
+
+
+def solve_levers(nums):
+    """The order to pull the levers in (0-based indexes)."""
+    order = sorted(range(4), key=lambda i: nums[i], reverse=sum(nums) % 2 == 1)
+    if 7 in nums:
+        i = nums.index(7)
+        order.remove(i)
+        order.insert(0, i)
+    return order
+
+
+KEYPAD_RULES = [
+    "Read the four digit serial number on the panel's brass plate.",
+    "1st digit to enter: the smallest digit in the serial.",
+    "2nd digit: the largest digit in the serial.",
+    "3rd digit: how many odd digits the serial has (if none, enter 9).",
+]
+
+
+def solve_keypad(serial):
+    odd = sum(1 for d in serial if d % 2)
+    return [min(serial), max(serial), odd or 9]
 
 
 MANUAL = {
@@ -199,6 +266,44 @@ MANUAL = {
         "look": "A lamp that flashes three colours, then pauses, over and over. Three switches and a SEND button.",
         "pages": [{"head": "Setting the switches", "rules": LAMP_RULES}],
         "tip": "Switches start down. The blind player can feel which way each one is.",
+    },
+    "gauges": {
+        "title": "Gauges",
+        "look": "Three round gauges, each with a coloured zone the needle sits in and a number. A VENT button under each.",
+        "pages": [{"head": "Which one to vent", "rules": GAUGE_RULES}],
+        "tip": "Vent only one. Count gauges from the left.",
+    },
+    "levers": {
+        "title": "Lever bank",
+        "look": "Four levers in a row, each with a number painted on it.",
+        "pages": [{"head": "Pulling order", "rules": LEVER_RULES}],
+        "tip": "A lever pulled out of order is a mistake, and all four spring back up.",
+    },
+    "plugs": {
+        "title": "Plug board",
+        "look": "Three sockets, each with a shape, and three loose coloured cables.",
+        "pages": [{"head": "Cable for each socket", "table": [[sym, col] for sym, col in PLUG_FOR.items()], "kind": "plugs"}],
+        "tip": "The blind player clicks a cable, then the socket it goes in. Sockets count from the left.",
+    },
+    "whistle": {
+        "title": "Steam whistle",
+        "look": "A whistle with a knob and a SET button. The machine hums one note every few seconds: only the blind player and you can hear it.",
+        "pages": [{"head": "Tuning", "rules": ["Turn the knob: the whistle plays its note each click.",
+                                                "Stop when the whistle sounds the same as the hum.",
+                                                "Whistle too high? Turn left. Too low? Turn right.", "Then press SET."]}],
+        "tip": "The blind player can do this by ear. Knock once for 'that's it', twice for 'not yet'.",
+    },
+    "keypad": {
+        "title": "Code panel",
+        "look": "A 3 by 3 keypad of digits (in a jumbled order) and a brass plate with a four digit serial number.",
+        "pages": [{"head": "The code", "rules": KEYPAD_RULES}],
+        "tip": "The keys are jumbled every time: the deaf player has to say where each digit is.",
+    },
+    "telegraph": {
+        "title": "Telegraph",
+        "look": "A telegraph that beeps one letter in short and long beeps every few seconds, and four buttons numbered 1 to 4. Only the blind player and you can hear it.",
+        "pages": [{"head": "Letters", "table": [[f"{l}", m, b] for l, (m, b) in TELEGRAPH.items()], "kind": "morse"}],
+        "tip": "Knock the button number to the blind player.",
     },
     "rattle": {
         "title": "Rattle box",
@@ -324,9 +429,9 @@ class Senseless(SeatedGame):
 
     # ---- Building a machine --------------------------------------------------------------------------------------
     def round_types(self, n):
-        """The module types for round n: one more module each round (2 to 5), every type that's unlocked by then
-        at least once, then a random mix."""
-        count = min(5, n + 1)
+        """The module types for round n: one more module each round (2 to MAX_MODULES). Every type that unlocks this
+        round is on it; the rest is a random mix of what's unlocked (each type at most once while there's room)."""
+        count = min(MAX_MODULES, n + 1)
         unlocked = [t for t, r in FIRST_ROUND.items() if r <= n]
         newest = [t for t, r in FIRST_ROUND.items() if r == n]
         types = list(newest)                                   # the new type always shows up the round it unlocks
@@ -336,7 +441,7 @@ class Senseless(SeatedGame):
         # One chime lock and one rattle box at most: they're told apart by ear only, so two of a kind would leave the
         # mute guessing which one a tune came from.
         while len(types) < count:
-            pool = [t for t in unlocked if t not in ("chimes", "rattle") or t not in types]
+            pool = [t for t in unlocked if t not in EAR_ONLY or t not in types]
             types.append(self.rng.choice(pool))
         types = types[:count]
         self.rng.shuffle(types)
@@ -377,6 +482,31 @@ class Senseless(SeatedGame):
             m["pattern"] = r.choice(list(RATTLES))
             m["answer"] = RATTLES[m["pattern"]]
             m["presses"], m["last_press"] = 0, 0.0
+        elif typ == "gauges":
+            m["zones"] = [r.choice(GAUGE_ZONES) for _ in range(3)]
+            m["nums"] = [r.randint(1, 9) for _ in range(3)]
+            m["answer"] = solve_gauges(m["zones"], m["nums"])
+            m["vented"] = []
+        elif typ == "levers":
+            m["nums"] = r.sample(range(1, 10), 4)
+            m["answer"] = solve_levers(m["nums"])
+            m["pulled"] = []
+        elif typ == "plugs":
+            socks = r.sample(SHAPES, 3)
+            cables = [PLUG_FOR[x] for x in socks]
+            r.shuffle(cables)
+            m.update({"sockets": socks, "cables": cables, "plugged": {}})
+        elif typ == "whistle":
+            m["target"] = r.randint(1, 7)
+            m["pos"] = 0
+        elif typ == "keypad":
+            m["serial"] = [r.randint(1, 9) for _ in range(4)]
+            m["keys"] = r.sample(range(1, 10), 9)
+            m["answer"] = solve_keypad(m["serial"])
+            m["progress"] = 0
+        elif typ == "telegraph":
+            m["letter"] = r.choice(list(TELEGRAPH))
+            m["morse"], m["answer"] = TELEGRAPH[m["letter"]]
         return m
 
     def brief(self, s, n):
@@ -509,6 +639,74 @@ class Senseless(SeatedGame):
                 self.solved(s, mod)
             else:
                 self.strike(s, mod, "wrong switches")
+        elif t == "gauges" and a == "vent":
+            if not 0 <= i < 3 or i in mod["vented"]:
+                return "That gauge is already vented."
+            mod["vented"].append(i)
+            self.event(s, "vent", "both", m=mod["id"], i=i)
+            if i == mod["answer"]:
+                self.solved(s, mod)
+            else:
+                self.strike(s, mod, "wrong gauge")
+        elif t == "levers" and a == "pull":
+            if not 0 <= i < 4 or i in mod["pulled"]:
+                return "That lever is already down."
+            want = mod["answer"][len(mod["pulled"])]
+            if i == want:
+                mod["pulled"].append(i)
+                self.event(s, "lever", "both", m=mod["id"], i=i)
+                if len(mod["pulled"]) == 4:
+                    self.solved(s, mod)
+            else:
+                mod["pulled"] = []
+                self.event(s, "spin", "both", m=mod["id"])
+                self.strike(s, mod, "wrong lever")
+        elif t == "plugs" and a == "plug":
+            j = int(_num(data.get("j"), -1, 9, -1))
+            if not 0 <= i < 3 or not 0 <= j < 3:
+                return "Pick a cable and a socket."
+            if str(i) in mod["plugged"] or j in mod["plugged"].values():
+                return "That one's already plugged in."
+            if mod["cables"][i] == PLUG_FOR[mod["sockets"][j]]:
+                mod["plugged"][str(i)] = j
+                self.event(s, "plug", "both", m=mod["id"], i=i, j=j)
+                if len(mod["plugged"]) == 3:
+                    self.solved(s, mod)
+            else:
+                self.event(s, "spark", "both", m=mod["id"])
+                self.strike(s, mod, "wrong socket")
+        elif t == "whistle" and a == "turn":
+            nxt = max(0, min(7, mod["pos"] + (1 if i >= 0 else -1)))
+            if nxt == mod["pos"]:
+                self.event(s, "clunk", "hear", m=mod["id"])
+                return None
+            mod["pos"] = nxt
+            self.event(s, "whistle", "hear", m=mod["id"], pos=nxt)
+        elif t == "whistle" and a == "set":
+            if mod["pos"] == mod["target"]:
+                self.solved(s, mod)
+            else:
+                self.strike(s, mod, "out of tune")
+        elif t == "keypad" and a == "press":
+            if not 0 <= i < 9:
+                return "There are nine keys."
+            digit = mod["keys"][i]
+            self.event(s, "beep", "both", m=mod["id"], i=i)
+            if digit == mod["answer"][mod["progress"]]:
+                mod["progress"] += 1
+                if mod["progress"] >= 3:
+                    self.solved(s, mod)
+            else:
+                mod["progress"] = 0
+                self.strike(s, mod, "wrong code")
+        elif t == "telegraph" and a == "press":
+            if not 0 <= i < 4:
+                return "There are four buttons."
+            self.event(s, "press", "both", m=mod["id"], n=i + 1)
+            if i + 1 == mod["answer"]:
+                self.solved(s, mod)
+            else:
+                self.strike(s, mod, "wrong button")
         elif t == "rattle" and a == "buzz":
             mod["presses"] += 1
             mod["last_press"] = time.time()
@@ -668,6 +866,29 @@ class Senseless(SeatedGame):
             out["presses"] = m["presses"]
             if hears:
                 out["pattern"] = m["pattern"]
+        elif t == "gauges":
+            out["vented"] = list(m["vented"])
+            if sees:
+                out["zones"], out["nums"] = list(m["zones"]), list(m["nums"])
+        elif t == "levers":
+            out["pulled"] = list(m["pulled"])
+            if sees:
+                out["nums"] = list(m["nums"])
+        elif t == "plugs":
+            out["plugged"] = dict(m["plugged"])
+            if sees:
+                out["sockets"], out["cables"] = list(m["sockets"]), list(m["cables"])
+        elif t == "whistle":
+            out["pos"] = m["pos"]
+            if hears:
+                out["hum"] = m["target"]
+        elif t == "keypad":
+            out["progress"] = m["progress"]
+            if sees:
+                out["serial"], out["keys"] = list(m["serial"]), list(m["keys"])
+        elif t == "telegraph":
+            if hears:
+                out["morse"] = m["morse"]
         return out
 
     def event_view(self, e, role):
@@ -709,9 +930,10 @@ class Senseless(SeatedGame):
         elif HEARS.get(role, True):
             # the mute can't see the machine but stands beside it: they hear its tunes and rattles
             out["sounds"] = [self.module_view(s, m, "all", now) for m in s["modules"]
-                             if m["type"] in ("chimes", "rattle") and not s["steam_until"] > now]
-            out["sounds"] = [{"id": v["id"], "type": v["type"], "solved": v["solved"],
-                              "notes": v.get("notes"), "pattern": v.get("pattern")} for v in out["sounds"]]
+                             if m["type"] in EAR_ONLY and not s["steam_until"] > now]
+            out["sounds"] = [{"id": v["id"], "type": v["type"], "solved": v["solved"], "notes": v.get("notes"),
+                              "pattern": v.get("pattern"), "hum": v.get("hum"), "morse": v.get("morse"),
+                              "pos": v.get("pos")} for v in out["sounds"]]
         if READS.get(role, True):
             out["manual"] = MANUAL
         return out

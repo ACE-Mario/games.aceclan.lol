@@ -98,6 +98,11 @@ export function makeAudio() {
     nudge: t => { noise(t, 0.12, { gain: 0.6, type: "lowpass", freq: 900 }); tone(180, t, 0.1, { gain: 0.25, to: 90 }); },
     brief: t => { tone(523, t, 0.3, { type: "triangle", gain: 0.12 }); },
     calm: () => {},
+    vent: (t, o) => noise(t, 0.9, { gain: 0.5, type: "highpass", freq: 1500, pan: o.pan, release: 0.6 }),
+    lever: (t, o) => { SFX.clunk(t, o); tone(300, t, 0.08, { type: "square", gain: 0.05, pan: o.pan }); },
+    plug: (t, o) => { SFX.click(t, o); tone(1200, t + 0.05, 0.12, { type: "sine", gain: 0.1, pan: o.pan }); },
+    spark: (t, o) => { noise(t, 0.25, { gain: 0.6, freq: 5000, q: 0.5, pan: o.pan }); },
+    beep: (t, o) => tone(1000, t, 0.08, { type: "square", gain: 0.06, pan: o.pan }),
   };
   A.play = (name, o = {}) => { if (ctx && SFX[name]) SFX[name](now() + 0.01, o); };
 
@@ -120,6 +125,36 @@ export function makeAudio() {
       tone(147, t, d, { type: "square", gain: 0.06, attack: 0.01, pan });
       noise(t, d, { gain: 0.12, freq: 220, q: 1.5, pan, release: 0.05 });
       t += d + 0.3;
+    }
+    return t - now();
+  };
+  // Steam whistle notes 1-7 (a major scale), and the hum the machine plays for the target note.
+  const WHISTLE = [0, 392, 440, 494, 523, 587, 659, 740];
+  /** the hum: the target note, soft and steady, ~1.6 s */
+  A.hum = (n, pan = 0) => {
+    if (!ctx) return 0;
+    const t = now() + 0.02, f = WHISTLE[n] || 440;
+    tone(f, t, 1.6, { type: "sine", gain: 0.2, attack: 0.25, pan });
+    tone(f * 2, t, 1.6, { type: "sine", gain: 0.05, attack: 0.25, pan });
+    return 1.8;
+  };
+  /** the whistle at knob position n (0 = off: just a puff) */
+  A.whistle = (n, pan = 0) => {
+    if (!ctx) return;
+    const t = now() + 0.01;
+    if (!n) { noise(t, 0.25, { gain: 0.2, type: "highpass", freq: 2000, pan }); return; }
+    const f = WHISTLE[n];
+    tone(f, t, 0.7, { type: "triangle", gain: 0.2, attack: 0.04, pan });
+    noise(t, 0.6, { gain: 0.06, freq: f * 2, q: 6, pan });
+  };
+  /** telegraph beeps: . short, - long */
+  A.morse = (code, pan = 0) => {
+    if (!ctx) return 0;
+    let t = now() + 0.02;
+    for (const c of code) {
+      const d = c === "-" ? 0.48 : 0.16;
+      tone(760, t, d, { type: "square", gain: 0.09, attack: 0.005, pan });
+      t += d + 0.22;
     }
     return t - now();
   };

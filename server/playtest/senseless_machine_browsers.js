@@ -21,12 +21,12 @@ const fail = m => { problems.push(m); console.log("  PROBLEM:", m); };
 function solveFuses(c) {
   const n = c.length, k = x => c.filter(y => y === x).length;
   if (n === 3) { if (!k("red")) return 1; if (c[2] === "white") return 2; if (k("blue") > 1) return c.lastIndexOf("blue"); return 0; }
-  if (n === 4) { if (k("yellow") === 1) return c.indexOf("yellow"); if (c[0] === "black") return 1; if (!k("green")) return 3; return 2; }
+  if (n === 4) { if (k("pink") === 1) return c.indexOf("pink"); if (c[0] === "black") return 1; if (!k("green")) return 3; return 2; }
   if (n === 5) { if (k("red") > 1) return c.indexOf("red"); if (c[4] === "blue") return 3; if (!k("white") && !k("black")) return 0; return 1; }
-  if (!k("yellow")) return 2; if (k("white") === 1) return 3; if (c[0] === c[5]) return 4; return 5;
+  if (!k("pink")) return 2; if (k("white") === 1) return 3; if (c[0] === c[5]) return 4; return 5;
 }
 function solveValve(col, n) {
-  const v = col === "red" ? n - 1 : col === "blue" ? Math.ceil(n / 2) : col === "yellow" ? 9 - n : n >= 5 ? n - 4 : n;
+  const v = col === "red" ? n - 1 : col === "blue" ? Math.ceil(n / 2) : col === "pink" ? 9 - n : n >= 5 ? n - 4 : n;
   return Math.max(1, Math.min(8, v));
 }
 
@@ -75,11 +75,11 @@ function solveValve(col, n) {
     await sleep(1200);
     const [b, d, m] = [await st("blind"), await st("deaf"), await st("mute")];
     console.log(`round ${round}: ${b.modules.map(x => x.type).join(", ")}`);
-    for (const x of b.modules) for (const k of ["cols", "colour", "number", "keys", "seq"]) if (k in x) fail(`blind got ${x.type}.${k}`);
+    for (const x of b.modules) for (const k of ["cols", "colour", "number", "keys", "seq", "zones", "nums", "sockets", "cables", "serial"]) if (k in x) fail(`blind got ${x.type}.${k}`);
     if (b.manual) fail("blind got the manual");
     if (d.manual) fail("deaf got the manual");
     if (m.modules) fail("mute got the machine");
-    for (const x of d.modules) if (x.notes || x.pattern) fail(`deaf got ${x.type} sound`);
+    for (const x of d.modules) if (x.notes || x.pattern || x.hum || x.morse) fail(`deaf got ${x.type} sound`);
     const fills = await pages.blind.evaluate(() => [...document.querySelectorAll(".mx-glass")].map(e => e.style.fill));
     if (fills.some(f => f && !/109, 112, 119|6d7077/.test(f))) fail("blind page shows fuse colours: " + fills.join(","));
     // colourblind letters: one per fuse on the deaf screen, none on the blind screen
@@ -122,6 +122,32 @@ function solveValve(col, n) {
         const want = [seen.seq.includes("red"), seen.seq[0] === seen.seq[2], seen.seq.filter(c => c === "blue").length === 1];
         for (let k = 0; k < 3; k++) if (want[k]) await click(bm.id, `.mx-switch[data-i="${k}"]`);
         await click(bm.id, `[data-a="send"]`);
+      } else if (bm.type === "gauges") {
+        const z = seen.zones, n = seen.nums, reds = [0, 1, 2].filter(i => z[i] === "red"), greens = [0, 1, 2].filter(i => z[i] === "green");
+        const i = reds.length === 1 ? reds[0] : greens.length >= 2 ? greens.reduce((a, b) => n[b] > n[a] ? b : a)
+          : [0, 1, 2].reduce((a, b) => n[b] < n[a] ? b : a);
+        await click(bm.id, `[data-a="vent"][data-i="${i}"]`);
+      } else if (bm.type === "levers") {
+        const n = seen.nums, odd = n.reduce((a, b) => a + b, 0) % 2 === 1;
+        let order = [0, 1, 2, 3].sort((a, b) => odd ? n[b] - n[a] : n[a] - n[b]);
+        if (n.includes(7)) { const s7 = n.indexOf(7); order = [s7, ...order.filter(x => x !== s7)]; }
+        for (const i of order) await click(bm.id, `.mx-lever[data-i="${i}"]`);
+      } else if (bm.type === "plugs") {
+        const table = Object.fromEntries(m.manual.plugs.pages[0].table);
+        for (let j = 0; j < 3; j++) {
+          const i = seen.cables.indexOf(table[seen.sockets[j]]);
+          await click(bm.id, `.mx-plug[data-i="${i}"]`);
+          await click(bm.id, `.mx-socket[data-j="${j}"]`);
+        }
+      } else if (bm.type === "whistle") {
+        for (let k = 0; k < bm.hum; k++) await click(bm.id, `[data-a="turn"][data-i="1"]`);
+        await click(bm.id, `[data-a="set"]`);
+      } else if (bm.type === "keypad") {
+        const ser = seen.serial, code = [Math.min(...ser), Math.max(...ser), ser.filter(x => x % 2).length || 9];
+        for (const dgt of code) await click(bm.id, `.mx-pad9[data-i="${seen.keys.indexOf(dgt)}"]`);
+      } else if (bm.type === "telegraph") {
+        const row = m.manual.telegraph.pages[0].table.find(t => t[1] === heard.morse);
+        await click(bm.id, `[data-a="press"][data-i="${row[2] - 1}"]`);
       } else if (bm.type === "rattle") {
         const row = m.manual.rattle.pages[0].table.find(t => t[2] === heard.pattern);
         for (let k = 0; k < row[1]; k++) await click(bm.id, `[data-a="buzz"]`);

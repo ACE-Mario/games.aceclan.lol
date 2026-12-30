@@ -111,8 +111,10 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   around one machine, the Kettle; was a walk-around 3D escape). Blind = the hands (only one who can work the
   controls, sees shapes but no colours/symbols/lamps/screens, hears), deaf = the eyes (sees everything in colour,
   hears nothing, can't touch), mute = the manual (has the rules, hears the machine, can't see it or talk: hand
-  signals to the deaf, knocks to the blind). Modules: fuses, pressure valve, chime lock (tune, hearers only), signal
-  lamp (flashes, sight only), rattle box (buzzes, hearers only); rounds add a module (2 to 5), a clock, 1/3/5
+  signals to the deaf, knocks to the blind). 11 modules: fuses, pressure valve, chime lock (tune, hearers only), signal
+  lamp (flashes, sight only), rattle box (buzzes, hearers only), gauges, lever bank, plug board, steam whistle (hum,
+  hearers only), code panel, telegraph (morse, hearers only); no yellow (pink instead) and every colour carries a
+  letter (colourblind); rounds add a module (2 to 6, FIRST_ROUND in senseless.py), a clock, 1/3/5
   mistakes; boom = same round again with a new machine; blackouts (round 3+) and steam (4+). `machine/machine.js`
   the round screens for each role (machine SVGs, manual, signal pad/feed, cards, nudges), `machine/audio.js`
   Web Audio sounds (no files), `machine/machine.css`; `senseless.js` room page + lobby role cards (`ui/guide.js` role

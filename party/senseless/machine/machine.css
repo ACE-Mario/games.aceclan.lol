@@ -233,3 +233,24 @@
 .mx-bulbtag { font-size: 34px !important; }
 .mx-sig.c i, .mx-gcol { display: inline-grid; place-items: center; font: 800 .8rem/1 var(--display); font-style: normal; }
 .mx-gcol { font-size: 1.3rem; }
+
+/* Dec 30 modules */
+.mx-btn.done rect { fill: #2a2c31; }
+.mx-arm { fill: #9aa0a8; } .mx-ball { fill: #b33a2f; stroke: #5a1510; stroke-width: 2; }
+.mx-lever.down .mx-ball { fill: #6b2a22; }
+.mx-tagplate { fill: #d9b86a; } .mx-tagnum { fill: #2a1e08; font: 800 16px var(--display); text-anchor: middle; }
+.mx-sockring { fill: #26272b; stroke: #0f1013; stroke-width: 3; }
+.mx-hole { fill: #0b0b0d; } .mx-hole.full { fill: #3a3c41; }
+.mx-socket.ready .mx-sockring { stroke: #ffe28a; }
+.mx-plug.felt .mx-plughead { stroke: #ffe28a; stroke-width: 3; }
+.mx-plughead { stroke: rgba(0, 0, 0, .5); stroke-width: 2; }
+.mx-brass { fill: #c9a55a; stroke: #6b4f1d; stroke-width: 2; }
+.mx-knob2 { fill: #2b2e34; stroke: #0f1013; }
+.mx-brassplate { fill: #c9a55a; stroke: #6b4f1d; stroke-width: 2; }
+.mx-serial { fill: #2a1e08; font: 800 24px var(--display); text-anchor: middle; letter-spacing: .2em; }
+.mx-pad9 rect { fill: #3c4049; stroke: #0f1013; stroke-width: 2; transition: fill .1s; }
+.mx-pad9 text { fill: var(--ink); font: 800 22px var(--display); text-anchor: middle; }
+.mx-pad9.lit rect { fill: #6f7684; }
+.mx-wood { fill: #5a4628; stroke: #24190a; stroke-width: 2; }
+.mx-grillebox { fill: #26272b; stroke: #0f1013; stroke-width: 2; }
+.mx-swatch { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font: 800 .7rem/1 var(--display); font-style: normal; vertical-align: middle; border: 1px solid rgba(0,0,0,.3); }
