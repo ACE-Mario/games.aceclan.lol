@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/stage.css?v=20261224p">
 <link rel="stylesheet" href="../tablekit/tablekit.css?v=20261227u">
-<link rel="stylesheet" href="style.css?v=20261227u">
+<link rel="stylesheet" href="style.css?v=20261229lp">
 </head>
 <body class="ty-page tk-den">
 <header class="sitebar">
@@ -33,7 +33,7 @@
           <div id="centre" class="ty-centre">
             <div class="ty-brand"><b>ACE</b> Landlord<small id="roundTag"></small></div>
             <div class="ty-pot" id="pot" hidden></div>
-            <div class="ty-dice" id="dice"><div class="ty-die"></div><div class="ty-die"></div></div>
+            <div class="ty-dice" id="dice"><div class="ty-die"></div><div class="ty-die"></div><div class="ty-die rush" id="rushDie" hidden></div></div>
             <div id="card" class="ty-card" hidden></div>
             <div id="action" class="ty-action"></div>
           </div>
@@ -47,6 +47,7 @@
         <ol id="players" class="ty-players" aria-label="Players"></ol>
         <button id="tradeBtn" class="btn ty-trade-btn" type="button" hidden>Offer a trade</button>
         <div id="mine" class="ty-mine" hidden></div>
+        <div id="tyTools" class="ty-tools" hidden></div>
         <div id="tyStats" class="ty-stats" hidden></div>
       </div>
     </div>
@@ -66,6 +67,6 @@
 <script src="../table3d/hook.js?v=20261224p" data-game="landlord" data-host=".ty-board-wrap"></script>
 <script src="../voice.js?v=20261227u"></script>
 <script>AceTableVoice.init({ who: "Banker" });   // recorded lines in voice/, silent until recorded</script>
-<script src="landlord.js?v=20261227u"></script>
+<script src="landlord.js?v=20261229lp"></script>
 </body>
 </html>

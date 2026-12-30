@@ -341,3 +341,55 @@ body.ty-page { --stage-bg: var(--tk-room-den); }
 .ty-cash b.up { animation: ty-cash-up .9s ease-out; } .ty-cash b.down { animation: ty-cash-down .9s ease-out; }
 @keyframes ty-cash-up { 0%, 40% { color: #7fe0a8; } }
 @keyframes ty-cash-down { 0%, 40% { color: #ff8a8a; } }
+
+/* ---- Dec 29 deep pass ------------------------------------------------------------------------------------- */
+/* The Rush die: a red third die (pips for 1-3, a word for RUSH, an arrow for Shortcut). */
+.ty-die.rush { background-color: #c8423f; background-image: var(--tk-paper); background-blend-mode: multiply; box-shadow: 0 6px 0 #7e2422, 0 10px 14px rgba(0,0,0,.45); }
+.ty-die.rush i.on { background: #fff4e6; }
+.ty-die.rush.word { display: grid; grid-template: 1fr / 1fr; padding: 4%; }
+.ty-die.rush.word b { color: #fff4e6; font: 800 calc(var(--u) * .17)/1 var(--display); letter-spacing: .5px; }
+.ty-die.rush.word b.arrow { font-size: calc(var(--u) * .42); }
+.ty-die.rush[hidden] { display: none; }
+
+/* Heat map: squares glow by how often counters landed there (--heat 0..1), with the count in the corner. */
+.ty-tile.heat {   /* keeps the paper texture under the glow (setting background-image alone would wipe it) */
+  background-image: linear-gradient(0deg, rgba(235, 80, 25, calc(var(--heat) * .8)), rgba(255, 180, 40, calc(var(--heat) * .55))), var(--tk-paper);
+}
+.ty-tile.heat::after {
+  content: attr(data-heat); position: absolute; right: 2px; top: 2px; font: 800 calc(var(--u) * .16)/1 var(--display);
+  color: #8a3510; opacity: calc(.4 + var(--heat) * .6); pointer-events: none;
+}
+
+/* Odds of the next roll: the squares you can reach light up with their chance (green = for sale, red = rent). */
+.ty-tile.odds { outline: 1px dashed rgba(241, 210, 122, .45); outline-offset: -3px; }
+.ty-tile.odds.risk { outline-color: rgba(255, 120, 120, .8); }
+.ty-tile.odds.free { outline-color: rgba(127, 224, 168, .8); }
+.ty-tile.odds::before {
+  content: attr(data-odds); position: absolute; left: 2px; top: 2px; z-index: 2; padding: 1px 3px; border-radius: 4px;
+  font: 700 calc(var(--u) * .12)/1 var(--display); background: rgba(0,0,0,.55); color: #f1d27a; pointer-events: none;
+}
+.ty-tile.odds.risk::before { color: #ff9c9c; } .ty-tile.odds.free::before { color: #9ff0c0; }
+.ty-odds { margin: 0; font-size: .82rem; line-height: 1.35; color: #c7d2c8; text-align: center; }
+.ty-odds b.risk { color: #ff9c9c; } .ty-odds b.free { color: #9ff0c0; }
+
+/* Warp (triples) and Shortcut previews. */
+.ty-tile.warpable { cursor: crosshair; animation: ty-warp 1.6s ease-in-out infinite; }
+@keyframes ty-warp { 50% { box-shadow: inset 0 0 0 2px rgba(241, 210, 122, .7); } }
+.ty-tile.peek { box-shadow: inset 0 0 0 3px #f1d27a; }
+.ty-btns.col { flex-direction: column; align-items: stretch; }
+
+/* Deed: this game's landings / rent. Trade builder summary. Dock tools. */
+.ty-sofar { margin-top: 6px; font-style: italic; }
+.ty-tsum { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.08); }
+.ty-tval { margin: 0; font-size: .88rem; }
+.ty-tval b.up { color: var(--good); } .ty-tval b.down { color: #ff8a8a; }
+.ty-tset { border-left: 4px solid var(--c); padding-left: 6px; color: #f1d27a; }
+.ty-tset.mine { color: #9ff0c0; }
+.ty-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ty-tools .btn.on { box-shadow: 0 0 0 2px #f1d27a; }
+.ty-auto { display: flex; align-items: center; gap: 5px; font-size: .82rem; color: #c7d2c8; cursor: pointer; }
+.ty-keys { width: 100%; color: var(--muted); font-size: .7rem; }
+@media (hover: none) { .ty-keys { display: none; } }
+/* Bigger dice with pips you can actually see: at laptop sizes the dice shrank to 34 px and the pips to ~3 px. */
+.ty-die { min-width: 44px; min-height: 44px; padding: 10%; }
+.ty-die i { width: 78%; min-width: 5px; }

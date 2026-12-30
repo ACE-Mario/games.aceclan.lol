@@ -30,6 +30,8 @@
   let S = null, API = null, send = null, built = false, tiles = [], tokens = [], shown = [], tokenNames = "";
   let lastRoll = null, queue = Promise.resolve(), pending = 0, deedSq = null, trader = null;
   let auctionAt = 0, auctionLeft = 0, auctionKey = "", tradeAt = 0, tradeLeft = 0, tradeKey = "", lastCardN = 0;
+  // Dec 29: heat map on/off (H), the last colour set we cheered for, and "End my turn for me" (kept per browser).
+  let heatOn = false, setSeen = null, autoEnd = localStorage.getItem("ace-landlord-autoend") === "1", autoTimer = 0;
 
   const color = i => AceFX.color(i);
   const groupOf = (sp) => (sp.kind === "prop" ? sp.group : sp.kind);
@@ -61,7 +63,11 @@
       t.appendChild(foot);
       t.appendChild(el("i", "ty-own"));
       t.title = sp.name + (sp.note ? ": " + sp.note : "");
-      t.addEventListener("click", () => openDeed(i));
+      t.addEventListener("click", () => {
+        // Triples on the Rush die: on your turn a click picks where to warp instead of opening the deed.
+        if (S && S.phase === "warp" && S.turn === S.mySeat && S.started && !S.over && i !== S.pos[S.mySeat]) send("warp", { sq: i });
+        else openDeed(i);
+      });
       board.appendChild(t);
       tiles.push(t);
     });
@@ -88,7 +94,63 @@
       }
       t.classList.toggle("landed", s.last && s.last.end === i && s.started && !s.over);
       t.classList.toggle("auction", !!(s.auction && s.auction.sq === i));
+      t.classList.toggle("warpable", s.phase === "warp" && s.turn === s.mySeat && !s.over && i !== s.pos[s.turn]);
     });
+    paintHeat(s);
+    paintOdds(s);
+  }
+
+  // ---- Heat map: where people actually land (Dec 29) --------------------------------------------------
+  // Each square glows by how often a counter has landed on it this game (s.landed, counted by the server). On by
+  // the H key or the dock button, and by itself once the game is over.
+  function paintHeat(s) {
+    const on = !!(s.landed && heatShown(s));
+    const top = on ? Math.max(1, ...s.landed) : 1;
+    tiles.forEach((t, i) => {
+      t.classList.toggle("heat", on);
+      if (on) { t.style.setProperty("--heat", (s.landed[i] / top).toFixed(3)); t.dataset.heat = s.landed[i]; }
+      else { t.style.removeProperty("--heat"); delete t.dataset.heat; }
+    });
+  }
+
+  // ---- Odds of the next roll (Dec 29) --------------------------------------------------------------------
+  // Chance of each total with two dice (and the Rush die's number faces, if it's on). Rush/Shortcut faces count as
+  // "no extra steps" here: a fair guide, not exact. Card moves and doubles chains are left out.
+  function rollOdds(s) {
+    const two = new Map();
+    for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) two.set(a + b, (two.get(a + b) || 0) + 1 / 36);
+    if ((s.options || {}).dice !== "rush") return two;
+    const out = new Map();
+    for (const [k, p] of two) for (const extra of [1, 2, 3, 0, 0, 0]) out.set(k + extra, (out.get(k + extra) || 0) + p / 6);
+    return out;
+  }
+  // What the next roll looks like for `seat`: per square ahead, the chance of landing there, and the rent risk.
+  function nextRoll(s, seat) {
+    const from = s.pos[seat], spots = [];
+    let payP = 0, avg = 0, worst = null, buyP = 0;
+    for (const [k, p] of rollOdds(s)) {
+      const q = (from + k) % N, sp = s.spaces[q], by = s.owner[q];
+      let rent = 0;
+      if (by != null && by !== seat && !s.mort[q] && !s.out[by]) {
+        rent = sp.kind === "util" ? k * (s.groups.util.every(x => s.owner[x] === by) ? 10 : 4) : s.rents[q];
+      }
+      if (q === 30) rent = 0;
+      if (rent) { payP += p; avg += p * rent; if (!worst || rent > worst.rent) worst = { q, rent }; }
+      if (sp.price && by == null) buyP += p;
+      spots.push({ q, p, rent, free: !!(sp.price && by == null) });
+    }
+    return { spots, payP, avg, worst, buyP };
+  }
+  function paintOdds(s) {
+    tiles.forEach(t => { t.classList.remove("odds", "risk", "free"); delete t.dataset.odds; });
+    const me = s.mySeat;
+    if (!s.started || s.over || me == null || s.out[me] || s.turn !== me || s.phase !== "roll" || s.jail[me]) return;
+    for (const sp of nextRoll(s, me).spots) {
+      const t = tiles[sp.q];
+      if (!t || sp.p < 0.02) continue;
+      t.classList.add("odds", sp.rent ? "risk" : sp.free ? "free" : "odds");
+      t.dataset.odds = Math.round(sp.p * 100) + "%";
+    }
   }
 
   // ---- Counters -----------------------------------------------------------------------------
@@ -122,8 +184,23 @@
 
   // ---- Dice -----------------------------------------------------------------------------------
   const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
-  function showDice(d, spin) {
-    [...$("dice").children].forEach((die, k) => {
+  let seenRoll = 0;     // the newest move number we've animated (for Rush chains)
+  // The Rush die (option "dice" = "rush"): a red third die showing 1-3 pips, RUSH or a Shortcut arrow.
+  function showRush(face, spin) {
+    const die = $("rushDie");
+    if (!die) return;
+    die.hidden = !(S && S.started && (S.options || {}).dice === "rush");
+    if (die.hidden) return;
+    die.replaceChildren();
+    die.className = "ty-die rush" + (typeof face === "string" ? " word" : "");
+    if (typeof face === "number") for (let p = 1; p <= 9; p++) die.appendChild(el("i", PIPS[face].includes(p) ? "on" : ""));
+    else die.appendChild(el("b", face === "shortcut" ? "arrow" : "", face === "shortcut" ? "↷" : face === "rush" ? "RUSH" : "?"));
+    die.title = typeof face === "number" ? `Rush die: +${face}` : face === "rush" ? "Rush: after this landing, dash on to the next place nobody owns" : face === "shortcut" ? "Shortcut: move by one die or both" : "The Rush die";
+    if (spin) { die.classList.remove("spin"); void die.offsetWidth; die.classList.add("spin"); }
+  }
+  function showDice(d, spin, face) {
+    showRush(face, spin);
+    [...$("dice").querySelectorAll(".ty-die:not(.rush)")].forEach((die, k) => {
       const v = d ? d[k] : k + 3;
       die.replaceChildren();
       for (let p = 1; p <= 9; p++) die.appendChild(el("i", PIPS[v].includes(p) ? "on" : ""));
@@ -133,9 +210,13 @@
   }
 
   async function animate(last) {
+    // A Rush move arrives with the move just before it (last.chain). If we never saw that one (no buy or auction
+    // stop in between), hop there first, then dash on.
+    if (last.chain && last.chain.n != null && last.chain.n > seenRoll) await animate(last.chain);
+    seenRoll = Math.max(seenRoll, last.n || 0);
     const fast = pending > 1;
-    showDice(last.dice, true);
-    AceFX.sound("roll");
+    if (!last.dash) { showDice(last.dice, true, last.rush); AceFX.sound("roll"); }
+    else if (tokens[last.seat]) AceFX.pulse(tokens[last.seat], "pop");
     // Dec 27: the banker calls doubles, and "Reported!" when a counter is sent to Jail (../voice.js)
     if (window.AceTableVoice && !fast) {
       if (last.end === JAIL && last.to !== JAIL) setTimeout(() => AceTableVoice.say("reported"), 700);
@@ -148,12 +229,12 @@
       layout();
     } else if (last.to !== last.from) {
       if (tok) tok.classList.add("moving");
-      for (let q = (last.from + 1) % N, guard = 0; guard < 13; q = (q + 1) % N, guard++) {
+      for (let q = (last.from + 1) % N, guard = 0; guard < N; q = (q + 1) % N, guard++) {   // up to 15 with the Rush die
         shown[last.seat] = q;
         layout();
         if (tok) AceFX.pulse(tok, "hop");
         AceFX.sound("hop");
-        await sleep(fast ? 70 : 140);
+        await sleep(fast || last.dash ? 70 : 140);
         if (q === last.to) break;
       }
       if (tok) tok.classList.remove("moving");
@@ -208,6 +289,12 @@
       body.appendChild(el("p", "ty-note", sp.note || (sp.kind === "loot" ? "Open a Loot Box: mostly good things." :
         sp.kind === "patch" ? "Read the Patch Notes: anything could happen." : "")));
     }
+    // Dec 29: how this square has done this game (from the server's counts).
+    if (s.landed && s.started) {
+      const bits = [`Landed on ${s.landed[sq]}×`];
+      if (sp.price && s.earned && s.earned[sq]) bits.push(`earned ${money(s.earned[sq])} rent`);
+      body.appendChild(el("p", "ty-note ty-sofar", bits.join(" · ")));
+    }
     box.appendChild(body);
     if (sp.price) {
       const by = s.owner ? s.owner[sq] : null;
@@ -241,6 +328,9 @@
       const sup = s.supply || [32, 12];
       const stock = lv === 4 ? sup[1] > 0 : sup[0] > 0;
       add(lv === 4 ? `Build a hotel (${money(cost)})` : `Build a house (${money(cost)})`, "level_up", all && !anyMort && lv < 5 && even && stock && spare >= cost && !owing);
+      // Dec 29: one press puts a house on each of the lowest places in the set (evens it up, or one more each).
+      const low = Math.min(...g.map(q => s.level[q])), lows = g.filter(q => s.level[q] === low).length;
+      if (all && low < 5 && lows > 1) add(`Build on the whole set (${money(cost * lows)})`, "build_set", !anyMort && stock && spare >= cost && !owing);
       if (lv > 0) add(lv === 5 ? `Sell the hotel (+${money(cost / 2)})` : `Sell a house (+${money(cost / 2)})`, "level_down", lv >= Math.max(...g.map(q => s.level[q])));
       if (all && !stock && lv < 5) out.push(el("p", "ty-note", lv === 4 ? "The bank is out of hotels." : "The bank is out of houses."));
     }
@@ -384,7 +474,7 @@
     }
 
     if (!myTurn) {
-      let text = `${who} is ` + ({ roll: s.jail[s.turn] ? "stuck in Jail" : "about to roll", buy: `deciding on ${sp.name}`, debt: "raising money", done: "finishing their turn" }[s.phase] || "playing");
+      let text = `${who} is ` + ({ roll: s.jail[s.turn] ? "stuck in Jail" : "about to roll", buy: `deciding on ${sp.name}`, debt: "raising money", done: "finishing their turn", shortcut: "picking a Shortcut", warp: "picking where to warp" }[s.phase] || "playing");
       box.appendChild(el("p", "ty-say", text + "…"));
       if (s.phase === "buy") box.appendChild(deedCard(sq, s));
       return;
@@ -402,7 +492,28 @@
       } else {
         box.appendChild(el("p", "ty-say big", s.again ? "Doubles! Roll again" : "Your roll"));
         box.appendChild(btn("Roll the dice", () => send("roll"), "primary big"));
+        box.appendChild(oddsLine(s, me));
       }
+      return;
+    }
+    if (s.phase === "shortcut" && s.shortcut) {
+      box.appendChild(el("p", "ty-say big", "Shortcut!"));
+      box.appendChild(el("p", "ty-say", "Move by one die, or both. Where would you like to land?"));
+      const row = el("div", "ty-btns col");
+      for (const k of s.shortcut) {
+        const q = (s.pos[me] + k) % N, sp2 = s.spaces[q], by = s.owner[q];
+        const what = by == null && sp2.price ? "for sale" : by != null && by !== me && !s.mort[q] ? `rent ${sp2.kind === "util" ? "×dice" : money(s.rents[q])}` : by === me ? "yours" : "";
+        const b = btn(`${k} step${k > 1 ? "s" : ""}: ${sp2.name}${what ? " (" + what + ")" : ""}`, () => send("shortcut", { steps: k }), "primary");
+        b.addEventListener("mouseenter", () => tiles[q] && tiles[q].classList.add("peek"));
+        b.addEventListener("mouseleave", () => tiles[q] && tiles[q].classList.remove("peek"));
+        row.appendChild(b);
+      }
+      box.appendChild(row);
+      return;
+    }
+    if (s.phase === "warp") {
+      box.appendChild(el("p", "ty-say big", "Triples! Warp anywhere"));
+      box.appendChild(el("p", "ty-say", "Click any square on the board to go straight there. Passing Payday still pays."));
       return;
     }
     if (s.phase === "buy") {
@@ -421,6 +532,8 @@
       box.appendChild(el("p", "ty-say", short > 0 ? `You're ${money(short)} short. Click your properties to sell houses or mortgage them, or offer a trade.` : "You can cover it now."));
       const row = el("div", "ty-btns");
       row.appendChild(btn(`Pay ${money(s.debt.amount)}`, () => send("pay"), "primary", short > 0));
+      // Dec 29: mortgages your odd places first, then sells houses, then mortgages whole sets, until it's covered.
+      if (short > 0) row.appendChild(btn("Raise it for me", () => send("raise"), "", false));
       row.appendChild(btn("Go bankrupt", () => { if (confirmBankrupt()) send("bankrupt"); }, "danger"));
       box.appendChild(row);
       return;
@@ -430,6 +543,19 @@
       box.appendChild(btn("End turn", () => send("end"), "primary big"));
     }
   }
+  // "Next roll: 28% chance you pay rent..." under the Roll button, from nextRoll().
+  function oddsLine(s, me) {
+    const r = nextRoll(s, me);
+    const p = el("p", "ty-odds");
+    const pct = x => Math.round(x * 100) + "%";
+    if (r.payP > 0) {
+      p.append(el("b", "risk", pct(r.payP)), " chance you pay rent (average " + money(Math.round(r.avg / r.payP)) + ", worst " +
+        money(r.worst.rent) + " on " + s.spaces[r.worst.q].name + ")");
+    } else p.append(el("b", "", "No rent to pay"), " anywhere you can land this roll");
+    if (r.buyP > 0) p.append(" · ", el("b", "free", pct(r.buyP)), " to land on a place for sale");
+    return p;
+  }
+
   let bankruptArmed = 0;
   function confirmBankrupt() {               // two presses, no browser dialog
     if (Date.now() - bankruptArmed < 4000) return true;
@@ -619,6 +745,11 @@
     };
     cols.append(column("You give", me, trader.give, "giveCash", "giveTok"), column(`${API.seatName(trader.to)} gives`, trader.to, trader.get, "getCash", "getTok"));
     box.appendChild(cols);
+    const sum = el("div", "ty-tsum");
+    box.appendChild(sum);
+    paintTradeSum(sum);
+    cols.addEventListener("input", () => paintTradeSum(sum));
+    cols.addEventListener("change", () => paintTradeSum(sum));
     const go = btn("Send offer", () => {
       if (!trader) return;                       // a double tap: the first one already sent it
       send("offer", {
@@ -630,6 +761,32 @@
       paintTrader();
     }, "primary");
     box.appendChild(go);
+  }
+
+  // Dec 29: the deal at a glance while you build it: list value each way, and any colour set it would finish.
+  function paintTradeSum(box) {
+    if (!trader || !S) return;
+    const s = S, me = s.mySeat, them = trader.to;
+    const val = (set, cash) => [...set].reduce((a, q) => a + (s.mort[q] ? s.spaces[q].price / 2 : s.spaces[q].price), 0) + (cash || 0);
+    const give = val(trader.give, trader.giveCash), get = val(trader.get, trader.getCash);
+    box.replaceChildren();
+    const line = el("p", "ty-tval");
+    line.append(`You give ${money(give)} · you get ${money(get)} `, el("b", get >= give ? "up" : "down", get === give ? "(even)" : `(${get > give ? "+" : "−"}${money(Math.abs(get - give))})`));
+    box.appendChild(line);
+    const owner = s.owner.slice();
+    trader.give.forEach(q => { owner[q] = them; });
+    trader.get.forEach(q => { owner[q] = me; });
+    for (const [g, sqs] of Object.entries(s.groups)) {
+      if (g === "server" || g === "util") continue;
+      for (const [who, label] of [[me, "you"], [them, API.seatName(them)]]) {
+        if (sqs.every(q => owner[q] === who) && !sqs.every(q => s.owner[q] === who)) {
+          const n = el("p", "ty-note ty-tset" + (who === me ? " mine" : ""), `This finishes the ${districtName(g)} set for ${label}.`);
+          n.style.setProperty("--c", districtColor(g));
+          box.appendChild(n);
+        }
+      }
+    }
+    box.appendChild(el("p", "ty-note", "List prices (mortgaged places at half). Bots tell you what they'd want if they say no."));
   }
 
   // ---- After the game -------------------------------------------------------------------------------
@@ -664,7 +821,24 @@
     line("Most trips to Jail", "timeouts", v => v + "×");
     line("Jackpot winnings", "jackpots", money);
     line("Paydays", "paydays", v => v + "×");
+    // Dec 29: from the per-square counts: the place that paid its owner most, and the busiest square.
+    if (s.earned && s.landed) {
+      const bestSq = s.earned.reduce((b, v, q) => (v > (b == null ? 0 : s.earned[b]) ? q : b), null);
+      if (bestSq != null) {
+        const li = el("li");
+        const by = s.owner[bestSq];
+        li.append(el("span", "", "Best buy"), el("b", "", s.spaces[bestSq].name), el("em", "", money(s.earned[bestSq]) + " rent" + (by != null ? " · " + API.seatName(by) : "")));
+        ul.appendChild(li);
+      }
+      const busy = s.landed.reduce((b, v, q) => (v > s.landed[b] ? q : b), 0);
+      if (s.landed[busy]) {
+        const li = el("li");
+        li.append(el("span", "", "Busiest square"), el("b", "", s.spaces[busy].name), el("em", "", s.landed[busy] + " landings"));
+        ul.appendChild(li);
+      }
+    }
     box.appendChild(ul);
+    box.appendChild(el("p", "ty-note", "The board shows where everyone landed: brighter squares saw more counters."));
   }
 
   // Everyone's net worth round by round: who led when, and when someone went broke.
@@ -742,9 +916,10 @@
     } else if (!pending) {
       shown = (s.pos || []).slice();
       layout();
-      showDice(last ? last.dice : null, false);
+      showDice(last ? last.dice : null, false, last ? last.rush : null);
     }
     lastRoll = last ? last.n : 0;
+    if (!pending) seenRoll = lastRoll;
 
     paintCentre(s);
     paintPlayers(s);
@@ -754,6 +929,10 @@
     paintStats(s);
     const canTrade = api.inGame && s.mySeat != null && !s.out[s.mySeat] && !s.trade && s.phase !== "auction";
     $("tradeBtn").hidden = !canTrade;
+    if (!s.started) heatOff = false;                  // a new game: the end-of-game heat map comes back next time
+    paintTools(s, api);
+    cheerSet(s);
+    armAutoEnd(s, api);
 
     const myTurn = api.inGame && s.mySeat === s.turn;
     if (window.AceTableVoice) {                       // Dec 27: the banker's lines for the big moments
@@ -761,6 +940,9 @@
       AceTableVoice.cue("myturn", myTurn && s.started && !s.over && s.phase === "roll" ? "me:" + s.round : "-", myTurn ? "your-turn" : null);
       AceTableVoice.cue("auction", s.phase === "auction" && s.auction ? "a:" + s.round + ":" + s.turn : "-", s.phase === "auction" ? "auction" : null);
       AceTableVoice.cue("trade", s.trade && s.trade.to === s.mySeat ? "t" + s.trade.n : "-", s.trade && s.trade.to === s.mySeat ? "trade-offer" : null);
+      // Dec 29: Rush die moments (silent until those lines are recorded in the Voice Booth)
+      AceTableVoice.cue("rushface", s.last && s.last.rush && !s.last.dash ? s.last.n + ":" + s.last.rush : "-",
+        s.last && s.last.rush === "rush" ? "rush" : s.phase === "shortcut" ? "shortcut" : s.phase === "warp" ? "warp" : null);
       (s.out || []).forEach((o, i) => AceTableVoice.cue("out" + i, o ? 1 : 0, o ? "bankrupt" : null));
       AceTableVoice.cue("over", s.over ? "over" : "on", s.over ? (s.winner === s.mySeat ? "you-win" : "game-over") : null);
     }
@@ -787,6 +969,91 @@
         myTurn ? "Your turn. Click any space to see its deed." : "Click any space to see its deed. You can offer a trade any time.", myTurn ? "go" : "");
     }
   }
+
+  // ---- Dock tools (Dec 29): heat map, End my turn for me, key help ------------------------------------
+  function paintTools(s, api) {
+    const box = $("tyTools");
+    box.hidden = !s.started;
+    if (box.hidden) return;
+    box.replaceChildren();
+    const heat = btn(heatShown(s) ? "Hide heat map" : "Heat map", toggleHeat, "sm" + (heatShown(s) ? " on" : ""));
+    heat.title = "Light up the squares people land on most (H)";
+    box.appendChild(heat);
+    if (api.inGame && s.mySeat != null && !s.out[s.mySeat]) {
+      const lab = el("label", "ty-auto");
+      const cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = autoEnd;
+      cb.addEventListener("change", () => { autoEnd = cb.checked; localStorage.setItem("ace-landlord-autoend", autoEnd ? "1" : "0"); armAutoEnd(S, API); });
+      lab.append(cb, " End my turn for me");
+      lab.title = "When your turn has nothing left to do, it ends by itself after a few seconds (click anything to stop it)";
+      box.appendChild(lab);
+    }
+    box.appendChild(el("small", "ty-keys", "Keys: Space roll / end · B buy · A auction · T trade · H heat"));
+  }
+  // The heat map shows when you turn it on, and by itself at the end of a game (until you turn it off).
+  let heatOff = false;
+  const heatShown = s => heatOn || (!!s.over && !heatOff);
+  function toggleHeat() {
+    if (!S) return;
+    const was = heatShown(S);
+    heatOn = !was;
+    heatOff = was;
+    paintTiles(S);
+    paintTools(S, API);
+  }
+
+  // A colour set just got finished: light its squares up and cheer (once per set, s.setLast.n).
+  function cheerSet(s) {
+    const sl = s.setLast;
+    const n = sl ? sl.n : 0;
+    if (setSeen === null || !s.started) { setSeen = n; return; }
+    if (n === setSeen) return;
+    setSeen = n;
+    if (!sl) return;
+    (s.groups[sl.group] || []).forEach((q, k) => setTimeout(() => tiles[q] && AceFX.pulse(tiles[q], "pop"), 120 * k));
+    AceFX.sound(sl.seat === s.mySeat ? "coins" : "flip");
+    if (window.AceTableVoice) AceTableVoice.say("set-complete");
+  }
+
+  // End my turn for me: in "done" with nothing open (deed, trade builder, an offer to you), end it after 4 s.
+  // Any click or key in the meantime starts the wait again.
+  function armAutoEnd(s, api) {
+    clearTimeout(autoTimer);
+    autoTimer = 0;
+    if (!autoEnd || !api.inGame || s.over || s.turn !== s.mySeat || s.phase !== "done") return;
+    if (trader || deedSq != null || (s.trade && (s.trade.to === s.mySeat || s.trade.from === s.mySeat))) return;
+    autoTimer = setTimeout(() => {
+      if (S && S.phase === "done" && S.turn === S.mySeat && !trader && deedSq == null) send("end");
+    }, 4000);
+  }
+  document.addEventListener("pointerdown", () => { if (autoTimer && S && API) armAutoEnd(S, API); }, true);
+
+  // ---- Keys (Dec 29) ------------------------------------------------------------------------------------
+  // Space / Enter press the big button (Roll, End turn, Pay), B buys, A auctions or passes, T opens a trade,
+  // H the heat map, Esc closes the deed / trade builder. Never while typing in a box.
+  document.addEventListener("keydown", e => {
+    if (!S || !S.started || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target && e.target.tagName) || "";
+    if (/INPUT|TEXTAREA|SELECT/.test(tag) || (e.target && e.target.isContentEditable)) return;
+    const k = e.key.toLowerCase();
+    if (k === "h") { toggleHeat(); return; }          // works after the game too, for the heat map
+    if (S.over) return;
+    const myTurn = S.mySeat != null && S.turn === S.mySeat && !S.out[S.mySeat];
+    if (autoTimer && API) armAutoEnd(S, API);
+    if (k === "escape") { if (trader) { trader = null; paintTrader(); } else if (deedSq != null) { deedSq = null; paintDeed(); } return; }
+    if (k === "t" && !$("tradeBtn").hidden) { e.preventDefault(); openTrader(); return; }
+    if (!myTurn) return;
+    if ((k === " " || k === "enter") && /^(roll|done|debt)$/.test(S.phase)) {
+      if (e.target && e.target.tagName === "BUTTON" && k === "enter") return;   // Enter on a focused button presses that one
+      e.preventDefault();
+      const b = $("action").querySelector(".btn.primary:not([disabled])");
+      if (b) b.click();
+      return;
+    }
+    if (k === "b" && S.phase === "buy") { e.preventDefault(); send("buy"); return; }
+    if (k === "a" && S.phase === "buy") { e.preventDefault(); send("decline"); }
+  });
 
   // Countdowns tick between server updates.
   setInterval(() => {
@@ -815,6 +1082,7 @@
     options: [
       { key: "cash", label: "Starting cash", choices: [["1500", "$1,500 each"], ["2000", "$2,000 each (longer)"], ["1000", "$1,000 each (cut-throat)"]] },
       { key: "length", label: "Game length", choices: [["last", "Last one standing"], ["30", "30 rounds, richest wins"], ["15", "15 rounds, richest wins"]] },
+      { key: "dice", label: "Dice", choices: [["classic", "Two dice (classic)"], ["rush", "Two dice + the Rush die (shorter games)"]] },
       { key: "auction", label: "Unbought places", choices: [["on", "Auction what nobody buys"], ["off", "No auctions"]] },
       { key: "jackpot", label: "Chill Zone", choices: [["off", "Classic: Chill Zone is a free rest"], ["on", "House rule: taxes and fees fill a Jackpot on Chill Zone"]] },
       { key: "away", label: "Someone away", choices: [["120", "The house plays their go after 2 min"], ["60", "After 1 minute"], ["300", "After 5 minutes"], ["off", "Always wait for everyone"]] },
@@ -829,6 +1097,7 @@
       <li><b>Loot Box</b> and <b>Patch Notes</b> spaces draw a card. Taxes are paid to the bank (or, with the house rule on, into a Jackpot you win by landing on Chill Zone).</li>
       <li>Land on <b>Reported!</b>, draw the card that says so, or roll three doubles in a row and you go to <b>Jail</b>. Get out by rolling doubles, paying $50, or using a Respawn Token. After three misses you pay and move.</li>
       <li>Doubles roll again. Any time, on your turn or someone else's, you can build, sell houses (half price back) and mortgage (half the price; 10% extra to pay it off), so you can raise money for an auction or a deal. Anyone can <b>offer a trade</b> at any time: properties, cash and Respawn Tokens. Whoever takes over a mortgaged place pays the bank 10% interest on it.</li>
+      <li><b>Rush die</b> (if the leader turns it on): a third die. 1, 2 or 3 adds to your move. <b>RUSH</b>: once your landing is sorted out, dash on to the next place nobody owns (or, when everything's owned, the next place you'd pay rent on). <b>Shortcut</b> (↷): move by one die or both. Roll triples (both dice and the Rush die the same) and warp to any square. Never used when rolling in Jail.</li>
       <li>Can't pay? Sell houses, mortgage or trade. If you still can't, you're bankrupt and whoever you owed gets everything (owe the bank, and the bank auctions your places off). Last landlord standing wins (a very long game ends at round 150, richest wins).</li>
     </ol>`,
     render,

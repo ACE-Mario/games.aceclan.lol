@@ -19,6 +19,11 @@ State notes:
   can raise money for a bid or a deal; a top auction bid stays covered (spare()).
 - Auctions run on a clock in tick(); every seat (not just the one who landed) can bid. A player who goes
   broke to the bank has their places auctioned one by one (s["sale"], _bank_sale) before the next turn.
+- Optional Rush die (option "dice" = "rush", Dec 29), a third die that shortens games: 1, 2 or 3 adds to the move;
+  "Rush" (two faces) moves you on to the next place nobody owns once your landing is sorted (s["rush_due"], see
+  _turn_tail / _rush); "Shortcut" lets you move by one die or both (phase "shortcut"); triples (both dice and a
+  number face all the same) let you warp to any square (phase "warp"). Never used for a roll in Jail.
+- s["landed"] / s["earned"] count landings and rent earned per square, for the heat map and the "best buy" award.
 """
 import math
 import random
@@ -34,6 +39,9 @@ AUCTION_OPEN = 12        # seconds an auction runs before the first bid
 AUCTION_BID = 7          # every bid leaves at least this long for someone to beat it
 TRADE_SECONDS = 120      # an unanswered trade offer lapses after this
 LAST_STANDING_CAP = 150  # "Last one standing" still ends here (richest wins), so a game can't run for ever
+# The Rush die's six faces (option "dice" = "rush"): numbers add to the move, "rush" moves on to the next place
+# nobody owns after the landing is sorted, "shortcut" lets you pick one die or both.
+RUSH_FACES = [1, 2, 3, "rush", "rush", "shortcut"]
 
 # Colour sets: name, colour, house cost. Cheapest first.
 DISTRICTS = {
@@ -186,6 +194,7 @@ class Landlord(SeatedGame):
     options = {
         "cash": [("1500", "$1,500 each"), ("2000", "$2,000 each (longer)"), ("1000", "$1,000 each (cut-throat)")],
         "length": [("last", "Last one standing"), ("30", "30 rounds, richest wins"), ("15", "15 rounds, richest wins")],
+        "dice": [("classic", "Two dice (classic)"), ("rush", "Two dice + the Rush die (shorter games)")],
         "auction": [("on", "Auction what nobody buys"), ("off", "No auctions")],
         "jackpot": [("off", "Classic: Chill Zone is a free rest"), ("on", "House rule: taxes and fees fill a Jackpot on Chill Zone")],
     }
@@ -205,6 +214,9 @@ class Landlord(SeatedGame):
             "stats": [{"rent_paid": 0, "rent_got": 0, "paydays": 0, "timeouts": 0, "bought": 0, "trades": 0,
                        "biggest_rent": 0, "jackpots": 0} for _ in range(n)],
             "history": [],
+            # Dec 29: landings and rent earned per square (heat map + "best buy"), a pending Rush move, the
+            # Shortcut choices, and the last colour set someone finished (for the page's cheer).
+            "landed": [0] * N, "earned": [0] * N, "rush_due": False, "shortcut": None, "set_last": None, "set_n": 0,
         })
         self._note_worth(s)
         self._log(s, f"ACE Landlord is on! Everyone starts with ${cash}. {self.seat_name(room, s, 0)} rolls first.", "go")
@@ -260,6 +272,7 @@ class Landlord(SeatedGame):
         s["jail"][seat] = 1
         s["again"] = False
         s["doubles"] = 0
+        s["rush_due"] = False          # a Rush move never takes you out of Jail
         s["stats"][seat]["timeouts"] += 1
         self._log(s, f"{self.seat_name(room, s, seat)} {why} and goes to Jail.", "bad")
 
@@ -267,6 +280,8 @@ class Landlord(SeatedGame):
         sq = s["pos"][seat]
         sp = SPACES[sq]
         name = self.seat_name(room, s, seat)
+        if "landed" in s:
+            s["landed"][sq] += 1
         if sp["kind"] in ("prop", "server", "util"):
             by = s["owner"][sq]
             if by is None:
@@ -284,7 +299,7 @@ class Landlord(SeatedGame):
                 return
             owner_name = self.seat_name(room, s, by)
             self._log(s, f"{name} landed on {owner_name}'s {sp['name']} and owes ${amount} rent.", "bad")
-            self._charge(room, s, seat, amount, by, "rent")
+            self._charge(room, s, seat, amount, by, "rent", sq=sq)
         elif sp["kind"] == "tax":
             self._log(s, f"{name} landed on {sp['name']}: ${sp['amount']}.", "bad")
             self._charge(room, s, seat, sp["amount"], None, "tax")
@@ -354,15 +369,16 @@ class Landlord(SeatedGame):
                 self._charge(room, s, seat, amount, None, "card")
 
     # ---- Money -------------------------------------------------------------------------
-    def _charge(self, room, s, seat, amount, to, why, each=0):
-        """The player whose turn it is owes `amount` to seat `to` (None: the bank, "each": every other player)."""
+    def _charge(self, room, s, seat, amount, to, why, each=0, sq=None):
+        """The player whose turn it is owes `amount` to seat `to` (None: the bank, "each": every other player).
+        `sq` is the square the rent is for, so the rent it earns can be counted (heat map / best buy)."""
         if s["cash"][seat] >= amount:
-            self._pay(room, s, seat, amount, to, why, each)
+            self._pay(room, s, seat, amount, to, why, each, sq)
             return
-        s["debt"] = {"amount": amount, "to": to, "why": why, "each": each}
+        s["debt"] = {"amount": amount, "to": to, "why": why, "each": each, "sq": sq}
         self._log(s, f"{self.seat_name(room, s, seat)} is ${amount - s['cash'][seat]} short and has to raise money.", "bad")
 
-    def _pay(self, room, s, seat, amount, to, why, each=0):
+    def _pay(self, room, s, seat, amount, to, why, each=0, sq=None):
         s["cash"][seat] -= amount
         if to == "each":
             for i in self.alive(s):
@@ -376,15 +392,62 @@ class Landlord(SeatedGame):
                 s["stats"][seat]["rent_paid"] += amount
                 s["stats"][to]["rent_got"] += amount
                 s["stats"][to]["biggest_rent"] = max(s["stats"][to]["biggest_rent"], amount)
+                if sq is not None and "earned" in s:
+                    s["earned"][sq] += amount
 
-    def _settle(self, s):
+    def _settle(self, room, s):
         """After a move is sorted out: owe money, roll again (doubles) or finish the turn."""
         if s["debt"]:
             s["phase"] = "debt"
         elif s["phase"] in ("buy", "auction"):
             pass
         else:
-            s["phase"] = "roll" if s["again"] else "done"
+            self._turn_tail(room, s)
+
+    def _turn_tail(self, room, s):
+        """A landing is fully sorted (bought, auctioned, paid): make a pending Rush move, else roll again (doubles) or
+        finish the turn. Every path that ends a landing comes through here, so the Rush move always waits its turn."""
+        seat = s["turn"]
+        if s.get("rush_due"):
+            s["rush_due"] = False
+            if not s["jail"][seat] and not s["out"][seat] and self._rush(room, s, seat):
+                return
+        s["phase"] = "roll" if s["again"] else "done"
+
+    def _rush_target(self, s, seat):
+        """Where a Rush move goes: the next place nobody owns; if everything's owned, the next place you'd pay rent
+        on (classic speed-die rule); None if there's neither."""
+        p = s["pos"][seat]
+        ahead = [(p + k) % N for k in range(1, N)]
+        free = next((q for q in ahead if q in OWNABLE and s["owner"][q] is None), None)
+        if free is not None:
+            return free
+        return next((q for q in ahead if q in OWNABLE and s["owner"][q] not in (None, seat)
+                     and not s["mort"][q] and not s["out"][s["owner"][q]]), None)
+
+    def _rush(self, room, s, seat):
+        """The Rush die's move: on to the next place nobody owns. Returns True if the counter moved."""
+        to = self._rush_target(s, seat)
+        if to is None:
+            self._log(s, "Rush! But there's nowhere left to rush to.")
+            return False
+        start = s["pos"][seat]
+        last = s.get("last") or {}
+        steps = last.get("steps") or sum(last.get("dice") or [7])
+        self._log(s, f"Rush! {self.seat_name(room, s, seat)} dashes on to {SPACES[to]['name']}.", "go")
+        self._advance(room, s, seat, to)
+        s["rolls"] += 1                              # a new move for the page to animate
+        s["phase"] = "moved"
+        self._land(room, s, seat, steps)
+        # "chain" = the move that came just before, so a page that never saw it (no buy/auction stop in between)
+        # can hop the counter there first and then dash on.
+        chain = {k: v for k, v in last.items() if k != "chain"}
+        s["last"] = {"seat": seat, "dice": last.get("dice") or [1, 1], "from": start, "to": to, "end": s["pos"][seat],
+                     "n": s["rolls"], "rush": "rush", "steps": steps, "dash": True, "chain": chain}
+        if s["phase"] == "moved":
+            s["phase"] = "roll"
+        self._settle(room, s)
+        return True
 
     def _bankrupt(self, room, s, seat):
         debt = s["debt"] or {}
@@ -410,6 +473,7 @@ class Landlord(SeatedGame):
             for deck, idx in s["tokens"][seat]:
                 s["tokens"][creditor].append([deck, idx])
             self._log(s, f"{name} is bankrupt! {self.seat_name(room, s, creditor)} takes everything they had.", "bad")
+            self._check_set(room, s, creditor, taken)
             due = min(s["cash"][creditor], sum(interest(q) for q in OWNABLE if s["owner"][q] == creditor and s["mort"][q]
                                                and q in taken))
             if due:
@@ -464,6 +528,8 @@ class Landlord(SeatedGame):
         s["doubles"] = 0
         s["again"] = False
         s["debt"] = None
+        s["rush_due"] = False
+        s["shortcut"] = None
 
     def _note_worth(self, s):
         """Everyone's net worth at the start of each round (and at the end), for the after-game chart."""
@@ -525,21 +591,91 @@ class Landlord(SeatedGame):
                 s["again"] = True
             else:
                 s["again"] = False
+            if s["options"].get("dice") == "rush":
+                return self._rush_roll(room, s, seat, a, b)
         self._move(room, s, seat, a, b)
         return None
 
-    def _move(self, room, s, seat, a, b):
-        start = s["pos"][seat]
-        to = (start + a + b) % N
+    def _rush_roll(self, room, s, seat, a, b):
+        """A roll with the Rush die too (not in Jail). Numbers add on; Rush moves on after the landing; Shortcut asks
+        which die to move by; triples ask where to warp."""
+        r = random.choice(RUSH_FACES)
         name = self.seat_name(room, s, seat)
-        self._log(s, f"{name} rolled {a} and {b}" + (" (doubles!)" if a == b else "") + f" to {SPACES[to]['name']}.")
+        start = s["pos"][seat]
+        if r == a == b:                                   # triples: go anywhere
+            s["again"] = False
+            s["doubles"] = 0
+            s["phase"] = "warp"
+            s["last"] = {"seat": seat, "dice": [a, b], "rush": r, "from": start, "to": start, "n": s["rolls"]}
+            self._log(s, f"{name} rolled triple {a}s! They can warp to any square on the board.", "go")
+            return None
+        if r == "shortcut":
+            s["phase"] = "shortcut"
+            s["shortcut"] = sorted({a, b, a + b})
+            s["last"] = {"seat": seat, "dice": [a, b], "rush": r, "from": start, "to": start, "n": s["rolls"]}
+            self._log(s, f"{name} rolled {a} and {b} and a Shortcut: they pick {a}, {b} or {a + b} steps.", "go")
+            return None
+        s["rush_due"] = r == "rush"
+        extra = r if isinstance(r, int) else 0
+        self._move(room, s, seat, a, b, steps=a + b + extra, rush=r)
+        return None
+
+    def _move(self, room, s, seat, a, b, steps=None, rush=None):
+        """Move the counter `steps` (default a + b) and sort out the landing. `rush` = the Rush die's face, if used."""
+        steps = a + b if steps is None else steps
+        start = s["pos"][seat]
+        to = (start + steps) % N
+        name = self.seat_name(room, s, seat)
+        extra = f" and {rush} on the Rush die" if isinstance(rush, int) else " and a Rush" if rush == "rush" else ""
+        moved = f" ({steps} steps)" if steps != a + b else ""
+        self._log(s, f"{name} rolled {a} and {b}{extra}" + (" (doubles!)" if a == b else "") + f"{moved} to {SPACES[to]['name']}.")
         self._advance(room, s, seat, to)
         s["phase"] = "moved"
-        self._land(room, s, seat, a + b)
-        s["last"] = {"seat": seat, "dice": [a, b], "from": start, "to": to, "end": s["pos"][seat], "n": s["rolls"]}
+        self._land(room, s, seat, steps)
+        s["last"] = {"seat": seat, "dice": [a, b], "from": start, "to": to, "end": s["pos"][seat], "n": s["rolls"],
+                     "rush": rush, "steps": steps}
         if s["phase"] == "moved":
             s["phase"] = "roll"
-        self._settle(s)
+        self._settle(room, s)
+
+    def shortcut(self, room, s, seat, steps):
+        """The Shortcut face: move by one die or both (the choices are in s["shortcut"])."""
+        try:
+            steps = int(steps)
+        except (TypeError, ValueError):
+            return "Pick how far to go."
+        if steps not in (s.get("shortcut") or []):
+            return "Pick one of the dice, or both."
+        a, b = (s.get("last") or {}).get("dice") or [1, 1]
+        s["shortcut"] = None
+        s["rush_due"] = False
+        self._move(room, s, seat, a, b, steps=steps, rush="shortcut")
+        return None
+
+    def warp(self, room, s, seat, sq):
+        """Triples on the Rush die: move straight to any square (passing Payday pays, as any forward move does)."""
+        start = s["pos"][seat]
+        if not (0 <= sq < N) or sq == start:
+            return "Pick a square to warp to (not the one you're on)."
+        last = s.get("last") or {}
+        a, b = last.get("dice") or [1, 1]
+        self._log(s, f"{self.seat_name(room, s, seat)} warps to {SPACES[sq]['name']}.", "go")
+        if sq == REPORTED:
+            self._to_timeout(room, s, seat, "warped onto Reported! (bold)")
+            s["rolls"] += 1
+            s["last"] = {"seat": seat, "dice": [a, b], "from": start, "to": TIMEOUT, "n": s["rolls"], "jump": True}
+            s["phase"] = "done"
+            return None
+        self._advance(room, s, seat, sq)
+        s["rolls"] += 1
+        s["phase"] = "moved"
+        self._land(room, s, seat, a + b)
+        s["last"] = {"seat": seat, "dice": [a, b], "from": start, "to": sq, "end": s["pos"][seat], "n": s["rolls"],
+                     "jump": True, "rush": last.get("rush")}
+        if s["phase"] == "moved":
+            s["phase"] = "roll"
+        self._settle(room, s)
+        return None
 
     def end_turn(self, room, s, seat):
         if s["phase"] != "done":
@@ -559,12 +695,26 @@ class Landlord(SeatedGame):
         s["owner"][sq] = seat
         s["stats"][seat]["bought"] += 1
         self._log(s, f"{self.seat_name(room, s, seat)} bought {SPACES[sq]['name']} for ${price}.", "good")
+        self._check_set(room, s, seat, [sq])
         s["phase"] = "moved"
-        self._settle_after_buy(s)
+        self._settle_after_buy(room, s)
         return None
 
-    def _settle_after_buy(self, s):
-        s["phase"] = "roll" if s["again"] else "done"
+    def _settle_after_buy(self, room, s):
+        self._turn_tail(room, s)
+
+    def _check_set(self, room, s, seat, sqs):
+        """Someone just got `sqs`: if that finished a colour set, say so (the page cheers on s["set_last"])."""
+        done = []
+        for q in sqs:
+            sp = SPACES[q]
+            if sp["kind"] == "prop" and sp["group"] not in done and self.owns_all(s, seat, sp["group"]):
+                done.append(sp["group"])
+        for g in done:
+            s["set_n"] = s.get("set_n", 0) + 1
+            s["set_last"] = {"seat": seat, "group": g, "n": s["set_n"]}
+            self._log(s, f"{self.seat_name(room, s, seat)} owns the whole {DISTRICTS[g][0]} set! "
+                         f"Rent there doubles, and they can build.", "good")
 
     def decline(self, room, s, seat, now=None):
         sq = s["pos"][seat]
@@ -574,7 +724,7 @@ class Landlord(SeatedGame):
             self._log(s, f"{name} passed on {SPACES[sq]['name']}. It's up for auction!", "go")
         else:
             self._log(s, f"{name} passed on {SPACES[sq]['name']}.")
-            self._settle_after_buy(s)
+            self._settle_after_buy(room, s)
         return None
 
     def _open_auction(self, s, sq, now=None, bank=False):
@@ -629,13 +779,14 @@ class Landlord(SeatedGame):
             s["owner"][a["sq"]] = a["by"]
             s["stats"][a["by"]]["bought"] += 1
             self._log(s, f"Sold! {self.seat_name(room, s, a['by'])} won {sp['name']} for ${a['bid']}.", "good")
+            self._check_set(room, s, a["by"], [a["sq"]])
         else:
             self._log(s, f"Nobody bid on {sp['name']}. It stays on the market.")
         if bank:                                   # the bank's sale: next place, or the next turn can start
             if not self._bank_sale(room, s):
                 s["phase"] = "roll"
             return
-        self._settle_after_buy(s)
+        self._settle_after_buy(room, s)
 
     def _bot_value(self, s, seat, sq):
         """What a bot would pay for a square: more if it finishes (or blocks) a set."""
@@ -742,6 +893,38 @@ class Landlord(SeatedGame):
         self._log(s, f"{self.seat_name(room, s, seat)} sold {what} on {SPACES[sq]['name']} for ${back}.")
         return None
 
+    def build_round(self, room, s, seat, sq):
+        """One house on every place in sq's set that's lowest (so the set ends up even): the "Build on the set"
+        button. Stops at the first thing that can't be built (cash, supply, ...) and says why if nothing was."""
+        if not (0 <= sq < N) or SPACES[sq]["kind"] != "prop":
+            return "That's not a property."
+        g = SPACES[sq]["group"]
+        low = min(s["level"][q] for q in GROUPS[g])
+        built = 0
+        for q in [q for q in GROUPS[g] if s["level"][q] == low]:
+            err = self.level_up(room, s, seat, q)
+            if err:
+                return None if built else err
+            built += 1
+        return None
+
+    def raise_for_me(self, room, s, seat):
+        """The "Raise it for me" button in a debt: find the money the way a careful player would (mortgage odd
+        places first, then sell houses, then mortgage whole sets) and stop as soon as it's covered. Never pays."""
+        d = s.get("debt")
+        if s["phase"] != "debt" or not d or s["turn"] != seat:
+            return "You don't owe anything."
+        if s["cash"][seat] >= d["amount"]:
+            return "You've already got enough. Press Pay."
+        before = s["cash"][seat]
+        self._raise(room, s, seat, d["amount"])
+        if s["cash"][seat] == before:
+            return "There's nothing left to sell or mortgage."
+        if s["cash"][seat] < d["amount"]:
+            self._log(s, f"{self.seat_name(room, s, seat)} raised ${s['cash'][seat] - before} and is still "
+                         f"${d['amount'] - s['cash'][seat]} short.", "bad")
+        return None
+
     def mortgage(self, room, s, seat, sq):
         if not (0 <= sq < N) or s["owner"][sq] != seat:
             return "That's not yours."
@@ -779,7 +962,7 @@ class Landlord(SeatedGame):
         if s["cash"][seat] < d["amount"]:
             return f"You still need ${d['amount'] - s['cash'][seat]} more. Sell houses or mortgage something."
         s["debt"] = None
-        self._pay(room, s, seat, d["amount"], d["to"], d["why"], d.get("each", 0))
+        self._pay(room, s, seat, d["amount"], d["to"], d["why"], d.get("each", 0), d.get("sq"))
         self._log(s, f"{self.seat_name(room, s, seat)} paid the ${d['amount']}.")
         steps = s.pop("after_debt", None)
         if steps:                                    # paid the Jail fee: now move
@@ -789,7 +972,7 @@ class Landlord(SeatedGame):
             s["rolls"] += 1                          # a new move for the page to animate
             self._move(room, s, seat, a, b)
             return None
-        s["phase"] = "roll" if s["again"] else "done"
+        self._turn_tail(room, s)
         return None
 
     # ---- Trades ------------------------------------------------------------------------
@@ -910,6 +1093,8 @@ class Landlord(SeatedGame):
                      f"{self._side_text(t['give'])} for {self._side_text(t['get'])}.", "good")
         if fees:
             self._log(s, "; ".join(fees) + ".")
+        self._check_set(room, s, a, t["get"]["sq"])
+        self._check_set(room, s, b, t["give"]["sq"])
         return None
 
     # ---- Actions -----------------------------------------------------------------------
@@ -928,9 +1113,11 @@ class Landlord(SeatedGame):
             return self.offer(room, s, seat, data, now)
         if action in ("accept", "reject"):
             return self.respond(room, s, seat, action == "accept")
-        if action in ("level_up", "level_down", "mortgage", "unmortgage"):
+        if action in ("level_up", "level_down", "mortgage", "unmortgage", "build_set"):
             if not self.can_manage(s, seat):
                 return "You're out of this game."
+            if action == "build_set":
+                return self.build_round(room, s, seat, sq)
             if action == "level_up":
                 return self.level_up(room, s, seat, sq)
             if action == "level_down":
@@ -971,6 +1158,16 @@ class Landlord(SeatedGame):
             return self.decline(room, s, seat, now)
         if action == "pay":
             return self.pay_debt(room, s, seat)
+        if action == "raise":
+            return self.raise_for_me(room, s, seat)
+        if action == "shortcut":
+            if ph != "shortcut":
+                return "There's no Shortcut to take."
+            return self.shortcut(room, s, seat, data.get("steps"))
+        if action == "warp":
+            if ph != "warp":
+                return "You can't warp right now."
+            return self.warp(room, s, seat, sq)
         if action == "bankrupt":
             if ph != "debt" or not s["debt"]:
                 return "You only go bankrupt when you can't pay."
@@ -1015,6 +1212,8 @@ class Landlord(SeatedGame):
             return self.play(room, s, seat, "roll", {})
         if ph == "buy":
             return self.decline(room, s, seat)
+        if ph in ("shortcut", "warp"):   # picking where to go spends nothing: pick like a bot would
+            return self._bot_rush_pick(room, s, seat)
         if ph == "done":
             return self.end_turn(room, s, seat)
         if ph == "debt":            # owing money holds everyone up: raise it the sensible way, as a bot would
@@ -1024,8 +1223,18 @@ class Landlord(SeatedGame):
     def bot_move(self, room, s, seat):
         t = s.get("trade")
         if t and t["to"] == seat:
-            return self.respond(room, s, seat, self._bot_likes(s, seat, t))
+            yes = self._bot_likes(s, seat, t)
+            human = not self.is_bot(room, s["seats"][t["from"]])
+            extra = None if yes or not human else self._bot_counter(s, seat, t)
+            err = self.respond(room, s, seat, yes)
+            if not yes and human:
+                me, them = self.seat_name(room, s, seat), self.seat_name(room, s, t["from"])
+                self._log(s, f"{me}: \"Add about ${extra} and you've got a deal, {them}.\"" if extra else
+                          f"{me}: \"Nothing you've got would make that worth it for me.\"")
+            return err
         ph = s["phase"]
+        if ph in ("shortcut", "warp"):
+            return self._bot_rush_pick(room, s, seat)
         if ph == "debt":
             self._raise(room, s, seat, s["debt"]["amount"])
             if s["cash"][seat] >= s["debt"]["amount"]:
@@ -1060,6 +1269,35 @@ class Landlord(SeatedGame):
             self._bot_offer(room, s, seat)
             return self.end_turn(room, s, seat)
         return "Nothing to do."
+
+    def _bot_spot(self, s, seat, sq, steps, passes):
+        """How good landing on `sq` would be for a bot (Shortcut and warp choices): a place it wants, minus rent or
+        tax it would pay, plus a Payday it would pass."""
+        sp = SPACES[sq]
+        score = PAYDAY_CASH if passes else 0
+        if sq == REPORTED:
+            return score - 150
+        if sp["kind"] in ("prop", "server", "util"):
+            by = s["owner"][sq]
+            if by is None:
+                return score + (self._bot_value(s, seat, sq) if s["cash"][seat] >= sp["price"] else 20)
+            if by == seat or s["mort"][sq] or s["out"][by]:
+                return score
+            return score - self.rent(s, sq, steps)
+        if sp["kind"] == "tax":
+            return score - sp["amount"]
+        return score + 10
+
+    def _bot_rush_pick(self, room, s, seat):
+        """A bot's (or an away player's) Shortcut steps or warp square: the best-looking landing."""
+        p = s["pos"][seat]
+        if s["phase"] == "shortcut":
+            best = max(s["shortcut"], key=lambda k: (self._bot_spot(s, seat, (p + k) % N, k, p + k >= N), -k))
+            return self.shortcut(room, s, seat, best)
+        a, b = (s.get("last") or {}).get("dice") or [1, 1]
+        choices = [q for q in range(N) if q != p]
+        best = max(choices, key=lambda q: (self._bot_spot(s, seat, q, a + b, q < p), -((q - p) % N)))
+        return self.warp(room, s, seat, best)
 
     def _loose(self, s, seat):
         """Places a bot can mortgage without hurting its rent much: not part of a whole set, nothing built."""
@@ -1149,10 +1387,32 @@ class Landlord(SeatedGame):
                 loss += total * (0.6 if g not in ("server", "util") else 0.3)
             if before_me and not after_me:
                 loss += total
+            elif g not in ("server", "util") and not before_me:
+                # Dec 29: giving away part of a set you hold most of (but not all) costs your chance of finishing it.
+                had = sum(1 for q in sqs if s["owner"][q] == seat)
+                left = sum(1 for q in sqs if owner[q] == seat)
+                if left < had and had * 2 >= len(sqs) and not any(s["level"][q] for q in sqs):
+                    loss += total * 0.35
         if s["cash"][seat] - t["get"]["cash"] < 50 and t["get"]["cash"]:
             return False
+        return self._bot_gap(s, seat, gain, loss) >= 0
+
+    def _bot_gap(self, s, seat, gain, loss):
+        """How much better than "just worth it" a deal is for the bot (negative: that much short)."""
         keen = 1.1 if s["round"] < 30 else 1.0 if s["round"] < 60 else 0.85     # long games: bots get keener to deal
-        return gain >= loss * keen + 20
+        return gain - (loss * keen + 20)
+
+    def _bot_counter(self, s, seat, t):
+        """After a bot turns down a person's offer: about how much more cash would swing it, as a line for the log
+        (so people learn what a bot wants instead of guessing). None if no amount the person has would do it."""
+        lo, hi = 10, s["cash"][t["from"]] - t["give"]["cash"]
+        if hi < lo or (t["get"]["cash"] and s["cash"][seat] - t["get"]["cash"] < 50):
+            return None
+        for extra in range(lo, hi + 1, 10):
+            more = dict(t, give=dict(t["give"], cash=t["give"]["cash"] + extra))
+            if self._bot_likes(s, seat, more):
+                return extra
+        return None
 
     def _bot_offer(self, room, s, seat):
         """Once in a while, go after the one square that would finish a district: a swap for a square the
@@ -1182,14 +1442,69 @@ class Landlord(SeatedGame):
                 if give["cash"] > s["cash"][seat] - 50:
                     continue
             else:
-                offer = int((SPACES[q]["price"] * 1.3 + total * random.uniform(.6, .8)) // 10 * 10)
-                if s["cash"][seat] - offer < 80:
+                # Dec 29: against another bot, offer what it would actually take (if the set is worth that to us),
+                # instead of a guess it usually turned down; people still get the old style of offer.
+                offer = self._bot_price(room, s, seat, holder, q, SPACES[q]["price"] + total * 1.5, 80)
+                if offer is None:
                     continue
                 give, get = {"cash": offer}, {"sq": [q]}
             s["bot_asked"][key] = s["round"]
             s["bot_traded"] = s["rolls"]
             self.offer(room, s, seat, {"to": holder, "give": give, "get": get}, time.time())
             return
+        self._bot_gather(room, s, seat)
+
+    def _bot_gather(self, room, s, seat):
+        """Dec 29: once the board is mostly bought, a bot with spare cash buys its way towards a set one square at a
+        time (it holds at least half of it and nobody has built there), instead of sitting on a pile of cash while
+        every set stays split. Without this, most all-bot games ran to the round cap with no sets at all."""
+        unowned = sum(1 for q in OWNABLE if s["owner"][q] is None)
+        if unowned > 4 or s["cash"][seat] < 700:
+            return
+        best = None
+        for g, sqs in GROUPS.items():
+            if g in ("server", "util") or any(s["level"][x] for x in sqs):
+                continue
+            mine = sum(1 for q in sqs if s["owner"][q] == seat)
+            if mine * 2 < len(sqs) or mine == len(sqs):
+                continue
+            for q in sqs:
+                holder = s["owner"][q]
+                if holder is None or holder == seat or s["out"][holder]:
+                    continue
+                human = not self.is_bot(room, s["seats"][holder])
+                key = f"{seat}:{q}"
+                if s["round"] - s["bot_asked"].get(key, -99) < (8 if human else 4):
+                    continue                         # don't pester people with the same ask
+                total = sum(SPACES[x]["price"] for x in sqs)
+                offer = self._bot_price(room, s, seat, holder, q, SPACES[q]["price"] * 1.6 + total * 0.5, 300)
+                if offer is None:
+                    continue
+                rank = (mine / len(sqs), -offer)
+                if best is None or rank > best[0]:
+                    best = (rank, q, holder, offer, key)
+        if best:
+            _, q, holder, offer, key = best
+            s["bot_asked"][key] = s["round"]
+            s["bot_traded"] = s["rolls"]
+            self.offer(room, s, seat, {"to": holder, "give": {"cash": offer}, "get": {"sq": [q]}}, time.time())
+
+    def _bot_price(self, room, s, seat, holder, q, cap, keep):
+        """Cash a bot offers `holder` for square q: for a bot holder, the least it would accept (found by asking its own
+        _bot_likes); for a person, a fair-looking premium. None if that's over `cap` (what it's worth to us) or would
+        leave us with less than `keep`."""
+        sp = SPACES[q]
+        total = sum(SPACES[x]["price"] for x in GROUPS[group_of(q)])
+        if not self.is_bot(room, s["seats"][holder]):
+            offer = int((sp["price"] * 1.3 + total * random.uniform(.6, .8)) // 10 * 10)
+            return offer if offer <= max(cap, offer * 0.9) and s["cash"][seat] - offer >= keep else None
+        top = int(min(cap, s["cash"][seat] - keep))
+        for offer in range(sp["price"] // 10 * 10, top + 1, 10):
+            t = {"from": seat, "to": holder, "give": {"sq": [], "cash": offer, "tokens": 0},
+                 "get": {"sq": [q], "cash": 0, "tokens": 0}}
+            if self._bot_likes(s, holder, t):
+                return offer
+        return None
 
     def _swap_for(self, s, seat, holder):
         """A square of ours that would finish one of `holder`'s districts (so a swap helps both), if any."""
@@ -1248,5 +1563,7 @@ class Landlord(SeatedGame):
             "rents": [self.rent(s, q, 7) if s["owner"][q] is not None else 0 for q in range(N)],
             "history": s.get("history") if s["over"] else None,
             "stats": s["stats"], "supply": list(self.supply(s)),
+            "landed": s.get("landed"), "earned": s.get("earned"), "shortcut": s.get("shortcut"),
+            "setLast": s.get("set_last"), "rushDue": bool(s.get("rush_due")),
         })
         return out

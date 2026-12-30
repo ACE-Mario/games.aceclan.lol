@@ -136,5 +136,59 @@
   "group": "game-over",
   "text": "That's the game. Well played.",
   "context": "The game ended and someone else won."
+ },
+ {
+  "id": "set-complete-1",
+  "group": "set-complete",
+  "text": "That's the whole set. Rent just doubled.",
+  "context": "Someone has just finished a colour set (bought, traded or won the last place of it)."
+ },
+ {
+  "id": "set-complete-2",
+  "group": "set-complete",
+  "text": "Full set! Time to start building.",
+  "context": "Someone has just finished a colour set."
+ },
+ {
+  "id": "set-complete-3",
+  "group": "set-complete",
+  "text": "And that's a set. Everyone else, watch your step.",
+  "context": "Someone has just finished a colour set."
+ },
+ {
+  "id": "rush-1",
+  "group": "rush",
+  "text": "Rush! Dash on to the next free place.",
+  "context": "The Rush die came up RUSH: after this landing the counter dashes to the next place nobody owns."
+ },
+ {
+  "id": "rush-2",
+  "group": "rush",
+  "text": "Rush! Keep moving.",
+  "context": "The Rush die came up RUSH."
+ },
+ {
+  "id": "shortcut-1",
+  "group": "shortcut",
+  "text": "Shortcut. Pick a die, or take both.",
+  "context": "The Rush die came up Shortcut: the player picks how far to move."
+ },
+ {
+  "id": "shortcut-2",
+  "group": "shortcut",
+  "text": "Shortcut! Where do you want to land?",
+  "context": "The Rush die came up Shortcut."
+ },
+ {
+  "id": "warp-1",
+  "group": "warp",
+  "text": "Triples! Go anywhere you like.",
+  "context": "All three dice came up the same: the player can warp to any square."
+ },
+ {
+  "id": "warp-2",
+  "group": "warp",
+  "text": "Triples! The whole board is yours. Pick a square.",
+  "context": "All three dice came up the same."
  }
 ]
