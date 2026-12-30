@@ -454,22 +454,6 @@
     x.fillStyle = "#8f8da0"; x.font = `${10 * dpr}px Manrope`; x.fillText(`${num(max / 1.15, 0)} MW`, 4 * dpr, 12 * dpr);
   }
 
-  // ---------------- 3D: walk around the factory (3d/view3d.js, loaded only when opened) ----------------
-  let v3 = null;
-  async function open3d() {
-    if (v3) return;
-    const host = $("v3d"); host.hidden = false; document.body.classList.add("in3d");
-    const c = map.getCenter();
-    try {
-      const m = await import((ASSETS || "./") + "3d/view3d.js");
-      v3 = m.open3d({ host, assets: ASSETS, api: apiUsed || (LOCAL ? "/api/satisfactory" : APIS[0]), getLive: () => data, start: { x: c.lng * 100, y: -c.lat * 100 },
-        sample: SAMPLE && sampleWorld ? { world: sampleWorld } : null,
-        onClose: (p) => { v3 = null; host.hidden = true; document.body.classList.remove("in3d"); if (location.hash === "#3d") history.replaceState(null, "", "#" + tab); map.invalidateSize(); if (p) map.setView(LL(p), Math.max(map.getZoom(), 0.5)); } });
-      window.AceSat3D = v3; history.replaceState(null, "", "#3d");
-    } catch (e) { host.hidden = true; document.body.classList.remove("in3d"); console.error(e); alert("The 3D view couldn't start in this browser."); }
-  }
-  // 3D view switched off (person, Dec 23: "too gimmicky"); open3d() and satisfactory/3d/ stay in the repo
-  if ($("go3d")) $("go3d").onclick = open3d;
 
   render();
   // ---------------- blueprints: link to the library, and "Will it fit?" (?fit=<name>) ----------------

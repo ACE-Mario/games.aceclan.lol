@@ -1,4 +1,4 @@
-// 3D preview of one blueprint, drawn by the live 3D factory view's renderer (../3d/factory3d.js: ACE's own models,
+// 3D preview of one blueprint, drawn by the shared factory renderer (../3d/factory3d.js: ACE's own models,
 // belts that curve and move) on a plain ground, with an orbit camera on top: drag = turn, right-drag / shift-drag =
 // move, wheel / pinch = zoom, click = what's that. Unreal cm -> three metres as (x, z, y), rotation.y = -yaw.
 import { createFactoryView } from "../3d/factory3d.js";
@@ -12,6 +12,10 @@ export function createViewer(host, { onPick, models } = {}) {
   const view = { target: new THREE.Vector3(), dist: 80, yaw: -0.8, pitch: 0.75, top: false };
   const touches = new Map();
   let drag = null, moved = 0, pinch = 0, current = null, spinning = 0;
+  // how far out the wheel can go: a few times the build's own size (set by fit()), so zooming out can't shrink a
+  // small blueprint to a speck in the middle of an empty field
+  let maxDist = 900, radius = 20;
+  const zoomTo = (d) => { view.dist = clamp(d, 4, maxDist); };
 
   function place() {
     const p = view.top ? Math.PI / 2 - 0.001 : view.pitch;
@@ -20,6 +24,7 @@ export function createViewer(host, { onPick, models } = {}) {
       view.target.y + view.dist * Math.sin(p),
       view.target.z + view.dist * Math.cos(p) * Math.sin(view.yaw));
     camera.lookAt(view.target);
+    fv.setFocus(view.target, radius);          // keep the sun's shadows on the build, not round the camera
   }
   // the page's panel changes size without a window resize, so tell the renderer
   const ro = new ResizeObserver(() => dispatchEvent(new Event("resize")));
@@ -41,7 +46,7 @@ export function createViewer(host, { onPick, models } = {}) {
     touches.set(e.pointerId, [e.clientX, e.clientY]);
     if (touches.size === 2) {
       const [a, b] = [...touches.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (pinch) { view.dist = clamp(view.dist * pinch / d, 4, 900); pinch = d; place(); }
+      if (pinch) { zoomTo(view.dist * pinch / d); pinch = d; place(); }
       return;
     }
     const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
@@ -65,7 +70,7 @@ export function createViewer(host, { onPick, models } = {}) {
   };
   el.addEventListener("pointerup", up);
   el.addEventListener("pointercancel", up);
-  el.addEventListener("wheel", (e) => { e.preventDefault(); view.dist = clamp(view.dist * Math.exp(e.deltaY * 0.0012), 4, 900); place(); }, { passive: false });
+  el.addEventListener("wheel", (e) => { e.preventDefault(); zoomTo(view.dist * Math.exp(e.deltaY * 0.0012)); place(); }, { passive: false });
 
   function pick(e) {
     const r = el.getBoundingClientRect();
@@ -104,9 +109,13 @@ export function createViewer(host, { onPick, models } = {}) {
       grow(b.x - r, b.y - r, z0); grow(b.x + r, b.y + r, z0 + b.s[2] * 100);
     });
     ((a && a.belts) || []).concat((a && a.pipes) || []).forEach((l) => l.pts.forEach((p) => grow(p[0], p[1], p[2])));
-    if (!isFinite(lo[0])) { view.target.set(0, 0, 0); view.dist = ((a && a.designer && a.designer.metres) || 32) * 1.6; place(); return; }
+    if (!isFinite(lo[0])) {
+      radius = ((a && a.designer && a.designer.metres) || 32) / 2; maxDist = Math.max(40, radius * 6);
+      view.target.set(0, 0, 0); view.dist = radius * 3.2; place(); return;
+    }
     view.target.set((lo[0] + hi[0]) / 200, Math.max(0, (lo[2] + hi[2]) / 200), (lo[1] + hi[1]) / 200);
-    const radius = Math.max(4, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 200);
+    radius = Math.max(4, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 200);
+    maxDist = clamp(radius * 6, 40, 900);
     const half = ((camera.fov || 60) * Math.PI) / 360;
     const aspect = camera.aspect || 1.5, hHalf = Math.atan(Math.tan(half) * aspect);
     view.dist = clamp((radius / Math.sin(Math.min(half, hHalf))) * 1.08, 8, 900);
@@ -128,6 +137,8 @@ export function createViewer(host, { onPick, models } = {}) {
     reset(a) { view.yaw = -0.8; view.pitch = 0.75; fit(a || current); },
     snapshot() { fv.renderOnce(); return el.toDataURL("image/jpeg", 0.85); },
     dispose() { ro.disconnect(); fv.dispose(); },
+    // the renderer underneath (tests and the Organiser app's debug tools read its counters)
+    get factory() { return fv; },
   };
 }
 

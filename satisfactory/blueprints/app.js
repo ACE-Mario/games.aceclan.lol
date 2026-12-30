@@ -21,7 +21,7 @@ const local = new Map();                                         // name -> { sb
 const parsed = new Map();                                        // key -> analysis (or { error })
 let stock = null;                                                // item name -> count in the server's storage
 let filter = { text: "", tag: "", mk: 0, sort: "new" };
-let viewer = null;
+let viewer = null, viewerFailed = false;   // one 3D preview for the whole visit (blueprints/view3d.js)
 
 // ---------------- data ----------------
 async function getJSON(url, opts) {
@@ -167,12 +167,20 @@ async function openDetail(key) {
   $("list").hidden = true; $("detail").hidden = false;
   document.title = (e ? e.name : "Blueprint") + " · ACE blueprints";
   $("info").innerHTML = `<div class="empty">Reading the blueprint…</div>`;
-  if (!viewer) viewer = createViewer($("stage"), { onPick: showPick });
+  // a browser without WebGL (or with it switched off) can't draw the 3D preview: say so in the picture's place and
+  // keep the rest of the page (costs, items/min, download) working, instead of stopping at "Reading the blueprint…"
+  if (!viewer && !viewerFailed) {
+    try { viewer = createViewer($("stage"), { onPick: showPick }); }
+    catch (err) {
+      viewerFailed = true; console.error(err);
+      $("stage").innerHTML = `<div class="empty">This browser can't show the 3D preview (WebGL is off or not supported). Everything else on this page still works.</div>`;
+    }
+  }
   if (!e) { $("info").innerHTML = `<div class="empty">That blueprint isn't here any more. <a href="#">Back to the library</a></div>`; return; }
   const a = await analysis(key);
   if (location.hash !== "#bp=" + encodeURIComponent(key)) return;
   if (a.error) { $("info").innerHTML = `<div class="empty">Couldn't read this blueprint: ${esc(a.error)}</div>`; return; }
-  viewer.show(a);
+  if (viewer) viewer.show(a);
   $("pick").hidden = true;
   renderInfo(e, a);
 }
@@ -222,7 +230,6 @@ function renderInfo(e, a) {
   if ($("edit")) $("edit").onclick = () => openMeta(e);
   if ($("del")) $("del").onclick = () => removeServer(e);
   if ($("fit")) $("fit").onclick = () => { location.href = MAP_URL + "?fit=" + encodeURIComponent(e.name); };
-  if ($("world3d")) $("world3d").onclick = () => { location.href = MAP_URL + "?ghostbp=" + encodeURIComponent(e.name) + "#3d"; };
   if ($("newver")) $("newver").onclick = () => { pendingVersion = e; $("file").click(); };
   if (e.versions) loadVersions(e, a);
   $("info").querySelectorAll("[data-m]").forEach((r) => (r.onclick = () => showPick({ ...a.machines[+r.dataset.m], kind: "machine", machine: a.machines[+r.dataset.m] })));
