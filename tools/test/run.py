@@ -122,6 +122,8 @@ TESTS = [
     Test("chess-rules", {"quick"}, node("hangout/rooms/chessroom/test.mjs"), "Chess Room move generator (perft counts)"),
     Test("mcworld-saves", {"quick"}, py("server/playtest/mcsave_test.py"), "Minecraft world viewer: save reading, LZ4, maps, signs, chests"),
     Test("senseless-signals", {"quick"}, node("party/senseless/signals/test_signals.mjs"), "every Senseless hand signal pose is sane"),
+    Test("snakes-odds", {"quick"}, py("cards-and-boards/snakes/tools/check.py"),
+         "Snakes & Ladders: turns-left table vs played games, page odds vs server games, random boards"),
     Test("satisfactory-blueprints", {"quick"}, node("tools/satisfactory/test_blueprints.js"), "blueprint analyser on sample .sbp files"),
     Test("poker-rules", {"quick"}, py("server/playtest/poker_rules.py"),
          "Poker Night: points add up, run it twice, bomb pots, 7-2 bounty, rebuys, rabbit hunt"),

@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/stage.css?v=20261224p">
 <link rel="stylesheet" href="../tablekit/tablekit.css?v=20261227u">
-<link rel="stylesheet" href="style.css?v=20261227u">
+<link rel="stylesheet" href="style.css?v=20261229o">
 </head>
 <body class="sn-page tk-den">
 <header class="sitebar">
@@ -30,6 +30,7 @@
     <div class="sn-stage">
       <div class="board-wrap">
         <div id="board" class="board"></div>
+        <section id="snStory" class="sn-story" aria-label="How the race went" hidden></section>
       </div>
       <div class="sn-dock">
         <div id="turnTag" class="sn-turn"></div>
@@ -39,6 +40,7 @@
         </button>
         <button id="rollBtn" class="btn primary roll-btn" type="button">Roll the die</button>
         <div id="pickRow" class="pick-row" hidden></div>
+        <button id="oddsBtn" class="sn-odds-btn" type="button" title="Show or hide each player's chance to win" hidden>% to win</button>
         <ol id="racers" class="racers" aria-label="The race"></ol>
         <div id="snStats" class="sn-stats" hidden></div>
       </div>
@@ -59,6 +61,7 @@
 <script src="../table3d/hook.js?v=20261224p" data-game="snakes" data-host=".board-wrap"></script>
 <script src="../voice.js?v=20261227u"></script>
 <script>AceTableVoice.init({ who: "Host" });   // recorded lines in voice/, silent until recorded</script>
-<script src="snakes.js?v=20261227u"></script>
+<script src="odds.js?v=20261229o"></script>
+<script src="snakes.js?v=20261229o"></script>
 </body>
 </html>

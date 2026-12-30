@@ -232,3 +232,90 @@ body.sn-page { --stage-bg: var(--tk-room-den); }
   border-color: #3a2a1c; box-shadow: var(--tk-drop), inset 0 1px 0 rgba(255,255,255,.05);
 }
 .sn-tray { background-image: radial-gradient(circle, transparent 58%, rgba(0,0,0,.35) 70%, #0f3725 71%), var(--tk-felt); background-color: #1d6544; background-blend-mode: normal, overlay; }
+
+/* ---- Dec 29 deep pass ----------------------------------------------------------------------- */
+/* Chance to win next to each racer (odds.js); the % to win button hides it (body.sn-odds-off). */
+.racers li { grid-template-columns: auto 1fr auto auto; }
+.racers li .bar { grid-column: 2 / 5; }
+.racers li .odds {
+  font: 700 .8rem/1 var(--display); font-style: normal; font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right;
+  color: var(--text-2, #c9c9d6); padding: 3px 6px; border-radius: 99px;
+  background: color-mix(in srgb, var(--av) calc(var(--o, 0) * 45%), rgba(255,255,255,.04));
+}
+.racers li .odds:empty { display: none; }
+body.sn-odds-off .racers li .odds { display: none; }
+.sn-odds-btn {
+  align-self: flex-end; font: 600 .72rem/1 var(--body, inherit); padding: 5px 10px; border-radius: 99px; cursor: pointer;
+  color: var(--text-2, #c9c9d6); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
+}
+.sn-odds-btn[aria-pressed="false"] { opacity: .55; text-decoration: line-through; }
+.sn-odds-btn[hidden] { display: none; }
+
+/* "about N turns left" on the pick buttons; the better die gets a gold edge. */
+.pick-btn small { font-size: .68rem; opacity: .75; text-transform: none; letter-spacing: 0; }
+.pick-btn.best { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gold) 70%, transparent); }
+
+/* In reach: on your turn the squares each die would land on get a soft ring and the die number. */
+.sq.reach { box-shadow: inset 0 0 0 calc(var(--bs) * .004) rgba(139,123,255,.75); }
+.sq.reach.up { box-shadow: inset 0 0 0 calc(var(--bs) * .005) #2b8a3e; }
+.sq.reach.down { box-shadow: inset 0 0 0 calc(var(--bs) * .005) #e03131; }
+.sq.reach::before {
+  content: attr(data-die); position: absolute; right: .3em; top: .3em; z-index: 1;
+  font: 700 .8em/1 var(--display); padding: .15em .35em; border-radius: .4em; color: #fff; background: rgba(60,50,120,.8);
+}
+.sq.reach.up::before { background: #2b8a3e; }
+.sq.reach.down::before { background: #c92a2a; }
+.sq.target.reach::before { display: none; }
+
+/* Hover a ladder foot / snake head: the other end lights up. */
+.sq.foot, .sq.head { cursor: help; }
+.sq.other-end { box-shadow: inset 0 0 0 calc(var(--bs) * .006) var(--gold); }
+
+/* Swap places: the counter that got sent back shakes as it goes. */
+.token.bumped { z-index: 4; transition: left .55s ease-in-out, top .55s ease-in-out; animation: bumped .5s ease-out; }
+@keyframes bumped { 30% { rotate: -14deg; } 60% { rotate: 10deg; } }
+
+/* End of game: the story chart over the board (chance to win / square after every move). */
+.sn-story {
+  position: absolute; inset: 4%; z-index: 20; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px;
+  border-radius: 14px; background: color-mix(in srgb, var(--surface-1, #14141b) 94%, transparent); color: var(--text, #eee);
+  border: 1px solid var(--line, rgba(255,255,255,.1)); box-shadow: var(--shadow-2, 0 10px 30px rgba(0,0,0,.5)); overflow: auto;
+  animation: story-in .35s var(--ease, ease-out);
+}
+.sn-story[hidden] { display: none; }
+@keyframes story-in { from { opacity: 0; translate: 0 10px; } }
+.sn-story .st-head { display: flex; align-items: center; gap: 10px; }
+.sn-story h3 { margin: 0; flex: 1; font: 700 1rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold); }
+.sn-story .st-tabs { display: flex; gap: 2px; padding: 2px; border-radius: 99px; background: rgba(255,255,255,.06); }
+.sn-story .st-tabs button { border: 0; background: none; color: var(--text-2, #c9c9d6); font: 600 .75rem/1 var(--body, inherit); padding: 6px 10px; border-radius: 99px; cursor: pointer; }
+.sn-story .st-tabs button.on { background: rgba(255,255,255,.12); color: var(--text, #fff); }
+.sn-story .st-x { border: 0; background: none; color: var(--muted, #999); font-size: 1rem; cursor: pointer; padding: 4px 6px; }
+.sn-story .st-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .82rem; color: var(--text-2, #c9c9d6); }
+.sn-story .st-lines b { color: var(--text, #fff); }
+.sn-story .st-plot { position: relative; }
+.sn-story svg { width: 100%; height: auto; display: block; touch-action: none; }
+.sn-story .grid { stroke: rgba(255,255,255,.07); stroke-width: 1; }
+.sn-story .ax { fill: var(--muted, #8a8a99); font: 500 10px var(--body, sans-serif); }
+.sn-story .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.sn-story .end { fill: var(--text-2, #c9c9d6); font: 600 11px var(--body, sans-serif); }
+.sn-story .cross { stroke: rgba(255,255,255,.35); stroke-width: 1; }
+.sn-story .st-tip {
+  position: absolute; top: 4px; min-width: 150px; padding: 8px 10px; border-radius: 10px; pointer-events: none; font-size: .78rem;
+  background: var(--surface-3, #23232d); border: 1px solid var(--line, rgba(255,255,255,.12)); box-shadow: var(--shadow-1, 0 4px 12px rgba(0,0,0,.4));
+}
+.sn-story .st-tip[hidden] { display: none; }
+.sn-story .st-tip small { color: var(--muted, #999); }
+.sn-story .st-tip div { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+.sn-story .st-tip div i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.sn-story .st-tip div span { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-2, #c9c9d6); }
+.sn-story details { font-size: .78rem; color: var(--text-2, #c9c9d6); }
+.sn-story details table { width: 100%; border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.sn-story details th, .sn-story details td { padding: 2px 6px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.05); }
+.sn-stats .st-open { margin-top: 10px; width: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .token.bumped, .sn-story { animation: none; }
+}
+/* Phones: the board is too small to hold the chart, so the story fills the screen instead. */
+@media (max-width: 700px) {
+  .sn-story { position: fixed; inset: 8px; z-index: 60; }
+}
