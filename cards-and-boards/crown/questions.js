@@ -3,7 +3,8 @@
 //
 // One question per line:   Question? | Right answer | Wrong answer | Wrong answer | Wrong answer
 // The right answer always goes first; the game shuffles the order. 2 to 4 answers per question.
-// Lines starting with # are ignored. Don't use the | or ` characters inside a question.
+// Lines starting with # are ignored, except "## hard": every question under it (until "## normal") is a hard
+// one, which the Crown question prefers. Don't use the | or ` characters inside a question.
 window.CROWN_PACKS = {
   geo: { name: "Geography", questions: `
     What is the capital of Australia? | Canberra | Sydney | Melbourne | Perth
@@ -87,7 +88,7 @@ window.CROWN_PACKS = {
     In which country is the Taj Mahal? | India | Pakistan | Iran | Bangladesh
     In which city is the Colosseum? | Rome | Athens | Naples | Istanbul
     In which city is the Statue of Liberty? | New York City | Washington, D.C. | Boston | Philadelphia
-    In which city is the Sydney Opera House? | Sydney | Melbourne | Brisbane | Auckland
+    In which city is the Sagrada Família basilica? | Barcelona | Madrid | Seville | Valencia
     In which country is the city of Marrakesh? | Morocco | Egypt | Tunisia | Algeria
     Which country is famous for tulips and windmills? | The Netherlands | Denmark | Belgium | Sweden
     What is the largest island in the world (not counting Australia)? | Greenland | New Guinea | Borneo | Madagascar
@@ -136,6 +137,32 @@ window.CROWN_PACKS = {
     What is the smallest Australian state by area? | Tasmania | Victoria | South Australia | New South Wales
     Which country owns Greenland? | Denmark | Norway | Iceland | Canada
     In which country is the Atacama Desert? | Chile | Peru | Argentina | Mexico
+
+    ## hard  (Dec 29: harder questions; the Crown question prefers these)
+    What is the capital of Kazakhstan? | Astana | Almaty | Tashkent | Bishkek
+    What is the capital of Mongolia? | Ulaanbaatar | Hohhot | Almaty | Bishkek
+    What is the deepest lake in the world? | Lake Baikal | Lake Tanganyika | The Caspian Sea | Lake Superior
+    Which country has the longest coastline in the world? | Canada | Russia | Indonesia | Australia
+    What is the capital of the Canadian province of British Columbia? | Victoria | Vancouver | Kelowna | Surrey
+    Which river forms much of the border between the United States and Mexico? | Rio Grande | Colorado | Pecos | Gila
+    What is the highest waterfall in the world? | Angel Falls | Victoria Falls | Niagara Falls | Iguazu Falls
+    In which country is the city of Tbilisi? | Georgia | Armenia | Azerbaijan | Turkey
+    What is the largest inland body of water in the world? | The Caspian Sea | The Aral Sea | Lake Superior | Lake Victoria
+    What is the longest river in Asia? | Yangtze | Mekong | Ganges | Yellow River
+    Which country is completely surrounded by South Africa? | Lesotho | Eswatini | Botswana | Namibia
+    What is the capital of Iceland? | Reykjavík | Akureyri | Tórshavn | Nuuk
+    What is the largest salt lake in Australia? | Kati Thanda-Lake Eyre | Lake Torrens | Lake Gairdner | Lake Frome
+    What is the capital of Myanmar? | Naypyidaw | Yangon | Mandalay | Bago
+    Which strait separates Asia from North America? | The Bering Strait | The Torres Strait | The Strait of Magellan | The Davis Strait
+    Which strait separates mainland Australia from Tasmania? | Bass Strait | Torres Strait | Cook Strait | Spencer Gulf
+    What is the capital of Nepal? | Kathmandu | Pokhara | Thimphu | Lhasa
+    Counting its overseas territories, which country covers the most time zones? | France | Russia | The United States | The United Kingdom
+    Which is the southernmost national capital city in the world? | Wellington | Canberra | Buenos Aires | Montevideo
+    Which river flows through Vienna, Budapest and Belgrade? | Danube | Rhine | Vltava | Elbe
+    In which country is the Okavango Delta? | Botswana | Zambia | Namibia | Angola
+    Which gulf lies between the Eyre and Yorke peninsulas in South Australia? | Spencer Gulf | Gulf St Vincent | Gulf of Carpentaria | Great Australian Bight
+    What is the capital of Ethiopia? | Addis Ababa | Nairobi | Asmara | Khartoum
+    Which is the largest of North America's Great Lakes? | Lake Superior | Lake Michigan | Lake Huron | Lake Erie
   ` },
 
   ent: { name: "Entertainment", questions: `
@@ -260,6 +287,32 @@ window.CROWN_PACKS = {
     Which band was Freddie Mercury the singer of? | Queen | The Who | Led Zeppelin | Genesis
     Which film won the first ever Academy Award for Best Animated Feature? | Shrek | Toy Story | Finding Nemo | Monsters, Inc.
     Which streaming show features the Upside Down? | Stranger Things | Dark | The OA | Wednesday
+
+    ## hard  (Dec 29: harder questions; the Crown question prefers these)
+    Which film was the first not in English to win the Academy Award for Best Picture? | Parasite | Roma | Life Is Beautiful | Crouching Tiger, Hidden Dragon
+    Who composed the music for Star Wars and Jaws? | John Williams | Hans Zimmer | Howard Shore | Danny Elfman
+    Who composed the music for Inception and Interstellar? | Hans Zimmer | John Williams | Ludwig Göransson | Ennio Morricone
+    In which year was the first Toy Story film released? | 1995 | 1993 | 1998 | 2001
+    Which 1927 film was the first feature with synchronised spoken dialogue? | The Jazz Singer | Metropolis | Wings | Sunrise
+    Which Australian director made Moulin Rouge! and Elvis? | Baz Luhrmann | George Miller | Peter Weir | Phillip Noyce
+    Which Australian director made the Mad Max films? | George Miller | Baz Luhrmann | Peter Weir | Phillip Noyce
+    What is the name of the newspaper Clark Kent works for? | The Daily Planet | The Daily Bugle | The Gotham Gazette | The Metropolis Star
+    Who created the character Mario? | Shigeru Miyamoto | Hideo Kojima | Satoru Iwata | Hironobu Sakaguchi
+    Which studio made The Witcher 3: Wild Hunt? | CD Projekt Red | BioWare | Bethesda | FromSoftware
+    Which studio made Elden Ring and Dark Souls? | FromSoftware | CD Projekt Red | Capcom | Square Enix
+    Which TV series follows the Roy family and their media empire? | Succession | Billions | Industry | Mad Men
+    In Breaking Bad, what alias does Walter White use? | Heisenberg | Schrödinger | Oppenheimer | Einstein
+    Which band released the albums OK Computer and Kid A? | Radiohead | Coldplay | Muse | Blur
+    What is Lady Gaga's real first name? | Stefani | Katheryn | Robyn | Alecia
+    Which Australian band had a 1983 worldwide hit with Down Under? | Men at Work | INXS | Midnight Oil | Hunters & Collectors
+    Which film features the computer HAL 9000? | 2001: A Space Odyssey | Alien | Blade Runner | The Terminator
+    Which actor voiced Batman in Batman: The Animated Series and the Arkham games? | Kevin Conroy | Mark Hamill | Will Arnett | Troy Baker
+    Which actor played James Bond in the most official Eon Productions films? | Roger Moore | Sean Connery | Daniel Craig | Pierce Brosnan
+    Which TV comedy is set in the parks department of Pawnee, Indiana? | Parks and Recreation | The Office | Community | Brooklyn Nine-Nine
+    Which Studio Ghibli film features a Catbus? | My Neighbor Totoro | Spirited Away | Kiki's Delivery Service | Ponyo
+    Who directed Spirited Away? | Hayao Miyazaki | Isao Takahata | Makoto Shinkai | Mamoru Hosoda
+    Which video game console sold more than any other in the 2000s, over 150 million units? | PlayStation 2 | Wii | Xbox 360 | GameCube
+    What was Pixar's first feature film after Toy Story? | A Bug's Life | Monsters, Inc. | Toy Story 2 | Finding Nemo
   ` },
 
   history: { name: "History", questions: `
@@ -420,6 +473,30 @@ window.CROWN_PACKS = {
     Which treaty officially ended World War I with Germany? | Treaty of Versailles | Treaty of Paris | Treaty of Ghent | Treaty of Rome
     Which Australian prime minister disappeared while swimming in 1967? | Harold Holt | John Gorton | Robert Menzies | William McMahon
     Which country was ruled by the Tudors? | England | Scotland | France | Spain
+
+    ## hard  (Dec 29: harder questions; the Crown question prefers these)
+    Who commanded the First Fleet and became the first Governor of New South Wales? | Arthur Phillip | James Cook | Lachlan Macquarie | William Bligh
+    In which year was South Australia founded as a British province? | 1836 | 1788 | 1851 | 1901
+    Which empire was ruled by Suleiman the Magnificent? | The Ottoman Empire | The Mughal Empire | The Safavid Empire | The Byzantine Empire
+    In which year did Constantinople fall to the Ottomans? | 1453 | 1204 | 1492 | 1529
+    Which war was ended by the Peace of Westphalia in 1648? | The Thirty Years' War | The Hundred Years' War | The Seven Years' War | The Wars of the Roses
+    In which year was the last Western Roman emperor deposed? | AD 476 | AD 410 | AD 330 | AD 527
+    Who led the first expedition to reach the South Pole, in 1911? | Roald Amundsen | Robert Falcon Scott | Ernest Shackleton | Douglas Mawson
+    Which Adelaide geologist led the 1911-14 Australasian Antarctic Expedition? | Douglas Mawson | Ernest Shackleton | John McDouall Stuart | Charles Sturt
+    Which explorers died on their 1861 expedition to cross Australia from south to north? | Burke and Wills | Hume and Hovell | Blaxland and Lawson | Lewis and Clark
+    Which ship did James Cook command on his second voyage to the Pacific? | HMS Resolution | HMS Endeavour | HMS Beagle | HMS Bounty
+    Who was the first woman to fly solo from England to Australia, in 1930? | Amy Johnson | Amelia Earhart | Nancy Bird Walton | Jean Batten
+    Which explorer first crossed Australia from south to north and returned alive, in 1862? | John McDouall Stuart | Charles Sturt | Ludwig Leichhardt | Edward John Eyre
+    Which dynasty ruled China from 1644 until 1912? | Qing | Ming | Song | Yuan
+    Who was the first emperor of a unified China? | Qin Shi Huang | Kublai Khan | Liu Bang | Sun Yat-sen
+    Which battle of 1805 ended Napoleon's hopes of invading Britain? | Trafalgar | Austerlitz | Waterloo | the Nile
+    Which Australian prime minister was dismissed by the Governor-General in 1975? | Gough Whitlam | Malcolm Fraser | Bob Hawke | John Gorton
+    Which Mughal emperor built the Taj Mahal? | Shah Jahan | Akbar | Aurangzeb | Babur
+    Who was the mother of Queen Elizabeth I? | Anne Boleyn | Catherine of Aragon | Jane Seymour | Catherine Parr
+    In which ancient city were the Hanging Gardens said to be? | Babylon | Nineveh | Ur | Persepolis
+    Which civilisation built Angkor Wat? | The Khmer Empire | The Ayutthaya Kingdom | The Majapahit Empire | The Champa Kingdom
+    In which year did the Sydney Harbour Bridge open? | 1932 | 1923 | 1938 | 1956
+    Who was the first Aboriginal Australian elected to federal parliament, in 1971? | Neville Bonner | Charles Perkins | Eddie Mabo | Ken Wyatt
   ` },
 
   arts: { name: "Arts & Literature", questions: `
@@ -553,6 +630,31 @@ window.CROWN_PACKS = {
     Who painted the Ned Kelly series of 1946 and 1947? | Sidney Nolan | Arthur Boyd | Albert Tucker | Russell Drysdale
     Who composed the opera Madama Butterfly? | Giacomo Puccini | Giuseppe Verdi | Gioachino Rossini | Georges Bizet
     Who composed the opera Carmen? | Georges Bizet | Giuseppe Verdi | Jules Massenet | Charles Gounod
+
+    ## hard  (Dec 29: harder questions; the Crown question prefers these)
+    Who painted The Garden of Earthly Delights? | Hieronymus Bosch | Pieter Bruegel the Elder | Jan van Eyck | Albrecht Dürer
+    Which Australian wrote the novel The Thorn Birds? | Colleen McCullough | Kate Grenville | Patrick White | Tim Winton
+    Which Australian won the Nobel Prize in Literature in 1973? | Patrick White | Peter Carey | Les Murray | Thomas Keneally
+    Which Australian author wrote Schindler's Ark? | Thomas Keneally | Peter Carey | Richard Flanagan | Tim Winton
+    Which Australian novelist wrote Cloudstreet? | Tim Winton | Peter Carey | Christos Tsiolkas | Markus Zusak
+    Who wrote The Book Thief? | Markus Zusak | John Boyne | Liane Moriarty | Morris Gleitzman
+    Who wrote the epic poem Paradise Lost? | John Milton | Geoffrey Chaucer | Edmund Spenser | William Blake
+    In which city is the Uffizi Gallery? | Florence | Rome | Venice | Milan
+    In which city is the Prado museum? | Madrid | Barcelona | Lisbon | Seville
+    What is the name of the narrator of Moby-Dick? | Ishmael | Ahab | Queequeg | Starbuck
+    In Animal Farm, what kind of animal is Napoleon? | A pig | A horse | A dog | A goat
+    Which poet wrote Do Not Go Gentle into That Good Night? | Dylan Thomas | W. B. Yeats | T. S. Eliot | Seamus Heaney
+    Which Danish author wrote The Little Mermaid and The Ugly Duckling? | Hans Christian Andersen | Jacob Grimm | Charles Perrault | Søren Kierkegaard
+    Which Arrernte artist is famous for watercolours of Central Australia? | Albert Namatjira | Emily Kame Kngwarreye | Clifford Possum Tjapaltjarri | Rover Thomas
+    Which Australian novel by Peter Carey won the 2001 Booker Prize? | True History of the Kelly Gang | Oscar and Lucinda | Jack Maggs | Illywhacker
+    Who wrote the novel Picnic at Hanging Rock? | Joan Lindsay | Miles Franklin | Ruth Park | Christina Stead
+    Who wrote the novel My Brilliant Career? | Miles Franklin | Joan Lindsay | Ruth Park | Henry Handel Richardson
+    Which Spanish artist painted Las Meninas? | Diego Velázquez | Francisco Goya | El Greco | Bartolomé Murillo
+    Who composed the ballet The Rite of Spring? | Igor Stravinsky | Pyotr Ilyich Tchaikovsky | Sergei Prokofiev | Claude Debussy
+    In which Shakespeare play does the character Prospero appear? | The Tempest | A Midsummer Night's Dream | King Lear | Twelfth Night
+    Who wrote the novel The Secret River? | Kate Grenville | Kate Morton | Tim Winton | Richard Flanagan
+    Which Tasmanian author won the 2014 Booker Prize for The Narrow Road to the Deep North? | Richard Flanagan | Peter Carey | Thomas Keneally | Christos Tsiolkas
+    Who painted The Arnolfini Portrait? | Jan van Eyck | Hans Holbein the Younger | Albrecht Dürer | Rogier van der Weyden
   ` },
 
   science: { name: "Science & Nature", questions: `
@@ -667,7 +769,7 @@ window.CROWN_PACKS = {
     What is the outer layer of the Earth called? | The crust | The mantle | The core | The magma
     What is the centre of the Earth called? | The core | The crust | The mantle | The plate
     What type of rock is formed from cooled lava? | Igneous | Sedimentary | Metamorphic | Fossil
-    What was the name of the supercontinent that broke up millions of years ago? | Pangaea | Gondwana Prime | Atlantis | Laurasia Major
+    What was the name of the supercontinent that began breaking up about 200 million years ago? | Pangaea | Rodinia | Zealandia | Avalonia
     Which dinosaur had three horns on its face? | Triceratops | Stegosaurus | Velociraptor | Brachiosaurus
     Which dinosaur's name means 'tyrant lizard king'? | Tyrannosaurus rex | Velociraptor | Spinosaurus | Allosaurus
     What is the closest star to Earth? | The Sun | Proxima Centauri | Sirius | Polaris
@@ -693,6 +795,30 @@ window.CROWN_PACKS = {
     Which layer of the atmosphere holds the ozone layer? | Stratosphere | Troposphere | Mesosphere | Thermosphere
     Which Australian invented the black box flight recorder? | David Warren | Howard Florey | Mark Oliphant | Fiona Wood
     Which Australian shared the 1945 Nobel Prize for developing penicillin as a medicine? | Howard Florey | Frank Macfarlane Burnet | John Eccles | Barry Marshall
+
+    ## hard  (Dec 29: harder questions; the Crown question prefers these)
+    What is the atomic number of carbon? | 6 | 12 | 8 | 4
+    Which element has the chemical symbol W? | Tungsten | Vanadium | Xenon | Titanium
+    Which element has the chemical symbol Sn? | Tin | Strontium | Sodium | Selenium
+    What is the SI unit of electrical resistance? | The ohm | The volt | The ampere | The watt
+    What is the SI unit of force? | The newton | The joule | The pascal | The watt
+    What is the largest internal organ in the human body? | The liver | The brain | The lungs | The heart
+    What is the smallest bone in the human body? | The stapes | The hyoid | The coccyx | The patella
+    Which two mammals lay eggs? | The platypus and the echidna | The platypus and the wombat | The echidna and the numbat | The platypus and the bilby
+    Roughly what is absolute zero in degrees Celsius? | -273 °C | -100 °C | -459 °C | -373 °C
+    Which particle in an atom has no electric charge? | The neutron | The proton | The electron | The positron
+    Which Australians won the 2005 Nobel Prize for finding the bacterium behind stomach ulcers? | Barry Marshall and Robin Warren | Howard Florey and Ernst Chain | Peter Doherty and Rolf Zinkernagel | Elizabeth Blackburn and Carol Greider
+    Which Adelaide-born physicist is the youngest person to win a Nobel Prize in physics? | Lawrence Bragg | Mark Oliphant | Brian Schmidt | Howard Florey
+    What is the name of the boundary around a black hole beyond which nothing escapes? | The event horizon | The photon sphere | The accretion disc | The singularity
+    How many chromosomes does a typical human body cell have? | 46 | 23 | 44 | 48
+    Which part of a plant cell carries out photosynthesis? | The chloroplast | The mitochondrion | The nucleus | The vacuole
+    What is the most abundant metal in the Earth's crust? | Aluminium | Iron | Copper | Magnesium
+    Which scientist first described natural selection alongside Charles Darwin? | Alfred Russel Wallace | Gregor Mendel | Thomas Huxley | Jean-Baptiste Lamarck
+    A lack of which vitamin causes scurvy? | Vitamin C | Vitamin D | Vitamin A | Vitamin B12
+    What is it called when a solid turns straight into a gas? | Sublimation | Evaporation | Condensation | Deposition
+    Which is the largest moon in the solar system? | Ganymede | Titan | Callisto | The Moon
+    Which layer of the atmosphere is closest to the ground? | The troposphere | The stratosphere | The mesosphere | The thermosphere
+    What word describes animals that are most active at dawn and dusk? | Crepuscular | Nocturnal | Diurnal | Arboreal
   ` },
 
   sport: { name: "Sport & Leisure", questions: `
@@ -713,9 +839,8 @@ window.CROWN_PACKS = {
     In cricket, what is a score of zero called? | A duck | Love | A blob | Nil
     How many holes are played in a standard round of golf? | 18 | 9 | 12 | 20
     What is one under par on a golf hole called? | A birdie | An eagle | A bogey | An albatross
-    What is one over par on a golf hole called? | A bogey | A birdie | An eagle | A par plus
+    What is one over par on a golf hole called? | A bogey | A birdie | An eagle | A double bogey
     In which sport would you hit a shuttlecock? | Badminton | Squash | Table tennis | Tennis
-    How long is a marathon, roughly? | 42 km | 26 km | 50 km | 32 km
     In snooker, which ball is worth the most points? | Black | Pink | Blue | Red
     Which country won the first football World Cup in 1930? | Uruguay | Brazil | Argentina | Italy
     Which country has won the most men's football World Cups? | Brazil | Germany | Italy | Argentina
@@ -816,6 +941,30 @@ window.CROWN_PACKS = {
     How many players are on a baseball team in the field? | 9 | 10 | 11 | 8
     Which country did the sport of hurling come from? | Ireland | Scotland | Wales | England
     In which sport do teams compete for the America's Cup? | Sailing | Rowing | Golf | Polo
+
+    ## hard  (Dec 29: harder questions; the Crown question prefers these)
+    In snooker, what is the highest possible break without a free ball? | 147 | 155 | 140 | 167
+    How long is a cricket pitch from stumps to stumps? | 22 yards | 20 yards | 24 yards | 18 yards
+    Which mare won the Melbourne Cup three years in a row, from 2003 to 2005? | Makybe Diva | Winx | Black Caviar | Sunline
+    Which Australian racehorse won 33 races in a row, ending in 2019? | Winx | Black Caviar | Makybe Diva | Phar Lap
+    Which Australian tennis player won the calendar Grand Slam twice, in 1962 and 1969? | Rod Laver | Ken Rosewall | Roy Emerson | John Newcombe
+    Which country has won the most men's Rugby World Cups? | South Africa | New Zealand | Australia | England
+    In golf, what is three under par on one hole called? | An albatross | An eagle | A condor | A birdie
+    What is the most clubs a golfer may carry in a round? | 14 | 12 | 16 | 10
+    In which event would an athlete perform a Fosbury Flop? | The high jump | The pole vault | The long jump | The triple jump
+    How many hurdles are in an Olympic 110 metres hurdles race? | 10 | 8 | 12 | 11
+    Which country won the 2023 FIFA Women's World Cup, co-hosted by Australia? | Spain | England | Sweden | The United States
+    How many players are on the court for one team in volleyball? | 6 | 5 | 7 | 9
+    In ten-pin bowling, what is the highest possible score in one game? | 300 | 250 | 200 | 330
+    In tennis, what is the score called when both players have 40? | Deuce | Advantage | Love | Break
+    Which jockey rode Black Caviar to most of her 25 wins? | Luke Nolen | Hugh Bowman | Damien Oliver | Glen Boss
+    Which Formula 1 team is based at Maranello, Italy? | Ferrari | Alfa Romeo | Minardi | Lamborghini
+    How many minutes are in a regulation NBA game? | 48 | 40 | 60 | 44
+    Which country hosted the first Commonwealth Games, in 1930? | Canada | England | Australia | Scotland
+    Which golfer has won the most men's major championships? | Jack Nicklaus | Tiger Woods | Walter Hagen | Ben Hogan
+    How many players does each team have on the ice in ice hockey, including the goalie? | 6 | 5 | 7 | 11
+    In which year did Australia II win the America's Cup? | 1983 | 1987 | 1979 | 1991
+    Which trophy goes to the winner of the men's Rugby World Cup? | The Webb Ellis Cup | The Bledisloe Cup | The Calcutta Cup | The Tom Richards Cup
   ` },
 
 };

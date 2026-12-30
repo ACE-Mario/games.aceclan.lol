@@ -262,5 +262,29 @@
   "group": "crown-won",
   "text": "Correct! The Crown is yours.",
   "context": "The Crown question was answered right. The game is won. Big moment."
+ },
+ {
+  "id": "rival-pick-you-1",
+  "group": "rival-pick-you",
+  "text": "They've got every gem. You choose their Crown question. Make it a hard one.",
+  "context": "The table picks option: this player chooses the category of a rival's winning question. Plays only for the picker."
+ },
+ {
+  "id": "rival-pick-you-2",
+  "group": "rival-pick-you",
+  "text": "Your call. Pick the category you think they'll get wrong.",
+  "context": "The table picks option: this player chooses the category of a rival's winning question. Plays only for the picker."
+ },
+ {
+  "id": "rival-pick-1",
+  "group": "rival-pick",
+  "text": "Every gem collected. Now the table chooses the Crown question.",
+  "context": "Someone reached the Throne with every gem and another player is choosing their final category."
+ },
+ {
+  "id": "rival-pick-2",
+  "group": "rival-pick",
+  "text": "One question from the Crown. Let's see what they're given.",
+  "context": "Someone reached the Throne with every gem and another player is choosing their final category."
  }
 ]

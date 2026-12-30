@@ -370,7 +370,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   `history` (squares after every move). `odds.js` plays the rest of the game out thousands of times for the live
   chance to win per racer and the end-of-game "How the race went" chart (chance to win / square per move);
   `tools/check.py` (quick test `snakes-odds`) checks the table and the page's odds against the server's rules
-- `crown/`: ACE Crown Quest, roll-and-move trivia board (`questions.js`); optional 3D (`../table3d/crown.js`). `crown.py`
+- `crown/`: ACE Crown Quest, roll-and-move trivia board (`questions.js`, 900+ questions; a `## hard` line marks the questions under it as hard, which the Crown question prefers); optional 3D (`../table3d/crown.js`). `crown.py`. Options: gems needed, answer time, fast gems (any right answer on a colour wins it; ~quarter the length), the next player picks the Crown category (phase `rivalpick`), bot skill. Saved: `saved/crown_seen.json` (no repeats), `saved/crown_stats.json` (each question's [asked, right] from people; reveal shows "x% of ACE", bots and Crown picks use it), `saved/crown_records.json` (all-time "ACE brains" board + category kings, lobby and after a game). Page: locked-in hold before each reveal, guessed-along row, keys 1-4/A-D/1-6/Space, end awards. Tests: `python server/playtest/crown_rules.py` (quick), `node server/playtest/crown_browsers.js` (server)
 - `dice/`: ACE Dice, Yacht-style scorecard; optional 3D (`../table3d/dice.js`). `dice.py`. Perfect play (Dec 29):
   `server/games/dice_solver.py` + `dice_table.bin.gz` (expected points from every turn start, built by
   `tools/dice_solver/solve.c`, see its header; empty card = 254.59) power the per-player Coach (`coach` action, advice
