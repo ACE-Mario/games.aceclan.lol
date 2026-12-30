@@ -70,7 +70,7 @@ canvas.chart { width: 100%; height: 110px; display: block; }
 .legend2 i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
 
 /* ---- layers + coords ---- */
-.layers { position: fixed; z-index: 1000; top: 14px; right: 14px; padding: 10px 8px; width: 172px; }
+.layers { position: fixed; z-index: 1000; top: 14px; right: 14px; padding: 10px 8px; width: 172px; max-height: calc(100vh - 250px); overflow-y: auto; scrollbar-width: thin; box-sizing: border-box; }
 .layers .ttl { display: flex; justify-content: space-between; width: 100%; background: none; border: 0; cursor: pointer; font: 700 12px Rajdhani, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding: 0 8px 6px; }
 .layers.shut { width: auto; padding: 8px 6px 2px; }
 .layers.shut label { display: none; }
@@ -136,3 +136,95 @@ canvas.chart { width: 100%; height: 110px; display: block; }
 .row a { color: var(--gold); text-decoration: none; }
 .row a:hover { text-decoration: underline; }
 .bplink + .bplink { margin-left: 6px; }
+
+/* ---- Dec 29: machine states, grid, floors, tools, search, area, trace, follow, phone sheet ---- */
+/* state tags in popups (same colours as the outlines and dot rings, see STATE in app.js) */
+.tag.st-working { background: rgba(81, 207, 102, .16); color: #51cf66; }
+.tag.st-idle { background: rgba(255, 179, 71, .16); color: #ffb347; }
+.tag.st-paused, .tag.st-none { background: var(--surface-3); color: #b3b1c0; }
+.tag.st-off { background: rgba(255, 79, 94, .14); color: var(--red); }
+.flow { display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; margin-top: 6px; }
+.flow > span { color: var(--muted); font-size: 11.5px; width: 38px; }
+.flow i { font-style: normal; font-size: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 1px 7px; }
+.flow small { color: var(--muted); }
+.pbtn { margin-top: 8px; background: var(--surface-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: 9px; padding: 5px 12px; font: 700 12px Manrope, sans-serif; cursor: pointer; }
+.pbtn:hover { border-color: var(--gold); color: var(--gold); }
+
+/* belt trace lines in the machine popup */
+.trace { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.trace i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.trace i.up { background: #4dd6ff; } .trace i.down { background: #ffd43b; }
+.trace .tnote { display: block; color: var(--muted); font-size: 11.5px; margin-top: 3px; }
+
+/* zoomed far out: one marker per factory */
+.clus { transform: translate(-50%, -50%); display: flex; align-items: center; gap: 7px; white-space: nowrap; padding: 4px 10px 4px 4px;
+  background: rgba(14, 15, 21, .9); border: 1px solid rgba(155, 140, 255, .55); border-radius: 99px; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); cursor: pointer; width: max-content; }
+.clus b { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px; box-sizing: border-box; border-radius: 99px; background: #9b8cff; color: #111; font: 800 12px Manrope, sans-serif; }
+.clus span { font: 700 11.5px Manrope, sans-serif; color: #fff; }
+.clus.has-idle { border-color: rgba(255, 179, 71, .7); }
+.clus:hover { border-color: var(--gold); }
+
+/* darker map art (Layers box) and up-close fade (app.js sets the pane's opacity) */
+.leaflet-art-pane { transition: opacity .3s ease, filter .3s ease; }
+body.dim .leaflet-art-pane { filter: brightness(.5) saturate(.55); }
+.lextra { border-top: 1px solid var(--line); margin-top: 6px; padding: 8px 8px 2px; font-size: 12.5px; }
+.layers.shut .lextra { display: none; }
+.lextra .chk { display: flex; align-items: center; gap: 7px; padding: 3px 0; cursor: pointer; }
+.lextra .chk input { display: inline-block; accent-color: var(--gold); margin: 0; }
+.fl-h { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); }
+.fl-h b { color: var(--text); font-variant-numeric: tabular-nums; }
+#flr { display: block; width: 100%; accent-color: var(--gold); margin: 4px 0; }
+
+/* tool buttons above the zoom buttons */
+.leaflet-bar.tools a { font-size: 16px; text-decoration: none; }
+.leaflet-bar.tools a.on { background: var(--gold) !important; color: #111 !important; }
+.leaflet-container.picking { cursor: crosshair; }
+
+/* follow chip + toast */
+.follow { position: fixed; z-index: 1000; left: 50%; transform: translateX(-50%); top: 14px; display: flex; gap: 10px; align-items: center; padding: 6px 6px 6px 14px; font-size: 13px; border-radius: 99px; }
+.follow button, .abtn { background: var(--surface-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: 99px; padding: 5px 12px; font: 700 12px Manrope, sans-serif; cursor: pointer; }
+.follow button:hover, .abtn:hover { border-color: var(--gold); }
+.abtn.gold { background: var(--gold); color: #111; border-color: var(--gold); }
+.abtn:disabled { opacity: .45; cursor: default; }
+.btnrow { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.toast { position: fixed; z-index: 1600; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 8px 16px; font-size: 13px; border-radius: 99px; }
+h3 .dim { color: var(--muted); font-weight: 600; letter-spacing: .04em; text-transform: none; margin-left: 6px; }
+.kpis.mini { padding: 0; margin-bottom: 4px; }
+.kpis.mini b { font-size: 18px; }
+
+/* search box in the side panel */
+.mapsearch { position: relative; padding: 0 18px 12px; }
+.mapsearch input { width: 100%; box-sizing: border-box; background: var(--surface-2); color: var(--text); border: 1px solid var(--line-strong);
+  border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 13.5px; outline: none; }
+.mapsearch input:focus { border-color: var(--gold); }
+.msr { position: absolute; z-index: 5; left: 18px; right: 18px; top: 40px; max-height: 320px; overflow-y: auto; background: rgba(18, 19, 27, .98);
+  border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, .55); padding: 4px; }
+.msr button { display: flex; width: 100%; justify-content: space-between; gap: 10px; text-align: left; background: none; border: 0; color: var(--text); padding: 8px 10px; border-radius: 8px; cursor: pointer; font: 13px Manrope, sans-serif; }
+.msr button span { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.msr button:hover, .msr button.on { background: var(--surface-3); }
+.msr .none { color: var(--muted); font-size: 13px; padding: 10px; }
+
+/* the grab handle only shows on phones */
+.grab { display: none; }
+
+/* ---- phones: the panel is a bottom sheet. Closed it shows the name, status and the four numbers; tap or swipe up for the rest ---- */
+@media (max-width: 720px) {
+  #side { height: auto; max-height: 76vh; transition: max-height .25s ease, transform .25s ease, opacity .25s ease; }
+  #side:not(.open) { max-height: 168px; overflow: hidden; }
+  #side:not(.open) .tabs, #side:not(.open) .panel, #side:not(.open) .credit, #side:not(.open) .mapsearch { display: none; }
+  .grab { display: block; width: 100%; height: 18px; background: none; border: 0; padding: 6px 0 0; cursor: pointer; }
+  .grab i { display: block; width: 42px; height: 4px; border-radius: 4px; background: var(--line-strong); margin: 0 auto; }
+  .brand { padding: 2px 14px 4px; align-items: center; }
+  .brand .eyebrow { display: none; }
+  h1 { font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62vw; }
+  .bplink { margin-top: 4px; padding: 2px 9px; font-size: 11.5px; }
+  .status { margin: 2px 14px 8px; font-size: 12px; }
+  .kpis { padding: 0 14px 10px; }
+  .kpis b { font-size: 14px !important; }
+  .kpi span { display: block; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mapsearch { padding: 0 14px 10px; }
+  .msr { left: 14px; right: 14px; }
+  .leaflet-bottom.leaflet-right { bottom: 184px; }
+  .follow { top: 60px; }
+  .toast { bottom: 190px; }
+}

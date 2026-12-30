@@ -117,6 +117,20 @@
       } catch (e) { /* offline or an older mod behind a proxy: keep the cached copy */ }
     }
 
+    // Search box (explore.js): free resource nodes by resource and purity, e.g. "pure iron" -> those nodes on the map.
+    const addSearch = () => M.addSearch((f) => {
+      if (!got) return [];
+      const g = new Map();
+      for (const n of got.nodes) {
+        if (n.x == null || n.taken || n.empty) continue;
+        const l = label(n);
+        if (!l.toLowerCase().includes(f)) continue;
+        if (!g.has(l)) g.set(l, []); g.get(l).push(n);
+      }
+      return [...g].map(([l, pts]) => ({ label: l, sub: `${pts.length} free`, pts, kind: "node" }));
+    });
+    if (M.addSearch) addSearch(); else document.addEventListener("acemapsearch", addSearch, { once: true });
+
     // ---------------- drawing ----------------
     const size = () => Math.max(2.5, Math.min(8, 3.5 + map.getZoom() * 1.3));   // dots grow as you zoom in
     function draw() {

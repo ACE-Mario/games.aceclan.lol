@@ -13,6 +13,7 @@
 <div id="map" aria-label="Map of the Satisfactory world"></div>
 
 <aside id="side">
+  <button id="grab" class="grab" aria-label="Show more of the panel"><i></i></button>
   <header class="brand">
     <div>
       <div class="eyebrow">ACE · Satisfactory</div>
@@ -37,9 +38,12 @@
 
 <div id="layers" class="glass layers"></div>
 <div id="coords" class="glass coords"></div>
+<div id="follow" class="glass follow" hidden><span></span><button>Stop</button></div>
+<div id="toast" class="glass toast" role="status" hidden></div>
 
 <script src="https://games.aceclan.lol/shared/vendor/leaflet.js"></script>
 <script src="https://games.aceclan.lol/satisfactory/app.js"></script>
 <script src="https://games.aceclan.lol/satisfactory/resources.js"></script>
+<script src="https://games.aceclan.lol/satisfactory/explore.js"></script>
 </body>
 </html>
