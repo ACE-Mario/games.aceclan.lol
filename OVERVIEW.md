@@ -120,7 +120,16 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   private notes (localStorage `ace-case-notes-<id>`), detective report after the reveal (key cards held/pinned, missed key
   cards, who suspected the culprit first). Status words "The accusation" / "Case closed" / "Culprit caught" / "Case unsolved"
   drive `voice/lines.json`. `casefiles.py`
-- `bomb/`: ACE Bomb Squad, co-op defusal (one sees the bomb, others the manual). `bomb3d.js` = optional 3D bomb for the Defuser/watchers ("3D bomb" button, localStorage `ace-bomb-3d`; turn the case, tap a module to lean in, same moves as 2D; imports court `bake.js`/`textures.js` + Senseless `propkit.js`). `bomb.py`
+- `bomb/`: ACE Bomb Squad, co-op defusal (one sees the bomb, others the manual). 13 modules (Gear Train + Cipher Wheel added Dec 29)
+  + needy Pressure Vent. Lobby option "manual": `split` deals the pages round the Experts each bomb (`_deal`, view sends only
+  your pages + `holders`). Experts share casing notes (`note` move, `notes` + `checks` in the view: each casing rule's words ->
+  yes/no/unknown; page shows chips). Defuser's last touched module (`look` op = tap a module name / lean in on 3D) lights
+  its manual tab (`touch`). Result card = per-module debrief (`breakdown` in history), mission report = awards + records
+  board (best defuses per level in `server/saved/bomb_records.json`, env `ACE_BOMB_RECORDS`). `bomb3d.js` = optional 3D bomb
+  for the Defuser/watchers ("3D bomb" button, localStorage `ace-bomb-3d`; turn the case, tap a module to lean in, same
+  moves as 2D; imports court `bake.js`/`textures.js` + Senseless `propkit.js`). `bomb.py`. Rules test
+  `party/bomb/tools/check.py` (quick set); browser test `server/playtest/bomb_browsers.js` (needs `ACE_BOMB_FORCE=gears,cipher`
+  on the server, set by the test runner)
 - `whoami/`: ACE Who Am I? (`packs.txt`: famous, characters, gaming, animals, food, things, jobs, places, sport, Minecraft, Hypixel SkyBlock; League/VALORANT read from `acedle/`).
   `whoami.js`: "Try" row of suggested questions that follow the answers so far (TREE + per-pack PACK_QS), "What you know" board
   grouped Yes / No / Maybe with "Fix an answer" (action `fix`, logged), card worth, "How everyone got there" end screen + awards

@@ -11,11 +11,24 @@ drawn at random from the game's seed, so nobody can learn the answers by heart. 
 generated and checked here; the page only draws what it's sent. The Defuser's view never carries
 the answers or the manual, and the Experts' view never carries the bomb.
 
-Modules: Cables, Runes, Word Lock, Switches, Radio, Valve, Star Chart, Math Lock, Patch Panel, plus
-the needy Pressure Vent on Hard and Expert, which wakes up now and then and must be answered.
+Modules: Cables, Runes, Word Lock, Switches, Radio, Valve, Star Chart, Math Lock, Patch Panel, Fuse Box, Dial Lock,
+Gear Train, Cipher Wheel, plus the needy Pressure Vent on Hard and Expert, which wakes up now and then and must be answered.
+
+Dec 29 deep pass added:
+- "Split the manual": each Expert holds only some pages (dealt fresh every bomb), so with 3+ players everyone has a
+  job and the Defuser has to find who holds the page they need. The casing page is always shared.
+- The Experts' notepad: one shared set of casing notes (stamp, cells, stickers, antenna, colour). Every "if ..."
+  line in the manual that depends on the casing shows whether the notes say yes or no. Notes come only from what the
+  Experts typed, so a wrong note gives a wrong tick (the game never peeks at the bomb for them).
+- "Defuser is here": the last module the Defuser touched lights up its manual tab for the Experts.
+- A debrief: how long each module took and how many strikes it cost, kept in the history for the end screen.
+- Squad records: the best defuse times for each level, kept on the PC in server/saved/bomb_records.json.
 """
+import json
+import os
 import random
 import string
+import threading
 import time
 from collections import Counter
 
@@ -30,11 +43,12 @@ LEVELS = {
     "expert":   (9, 420, 2, True, None),
 }
 LEVEL_NAMES = {"training": "Training", "standard": "Standard", "hard": "Hard", "expert": "Expert"}
-MODULES = ["cables", "runes", "word", "switches", "radio", "valve", "stars", "math", "patch", "fuses", "dial"]
+MODULES = ["cables", "runes", "word", "switches", "radio", "valve", "stars", "math", "patch", "fuses", "dial",
+           "gears", "cipher"]
 MODULE_NAMES = {
     "cables": "Cables", "runes": "Runes", "word": "Word Lock", "switches": "Switches", "radio": "Radio",
     "valve": "Valve", "stars": "Star Chart", "math": "Math Lock", "patch": "Patch Panel", "vent": "Pressure Vent",
-    "fuses": "Fuse Box", "dial": "Dial Lock",
+    "fuses": "Fuse Box", "dial": "Dial Lock", "gears": "Gear Train", "cipher": "Cipher Wheel",
 }
 STRIKE_PENALTY = 15          # seconds knocked off the clock by each strike
 BRIEF_SECONDS = 5            # "bomb incoming" countdown before the clock starts
@@ -42,6 +56,13 @@ RESULT_SECONDS = 25          # the results card stays up this long, then the nex
 VENT_FIRST = (35, 55)        # seconds into the bomb before the vent first wakes
 VENT_GAP = (30, 50)          # seconds between vent alarms
 VENT_WINDOW = 30             # seconds to answer a vent alarm
+TOUCH_SECONDS = 25           # how long the "Defuser is here" light stays on a manual tab after the last touch
+RECORD_KEEP = 5              # best defuses kept per level
+
+# Squad records live on the PC next to the other saved game data (an env var lets tests use a throwaway file).
+SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+RECORDS = os.environ.get("ACE_BOMB_RECORDS") or os.path.join(SITE, "server", "saved", "bomb_records.json")
+_rec_lock = threading.Lock()
 
 # ---- Words and pictures shared with the page ---------------------------------------------------
 CABLE_COLOURS = ["red", "blue", "yellow", "white", "black"]
@@ -66,6 +87,17 @@ WORDS = ["THERE", "THEIR", "THEYRE", "RIGHT", "WRITE", "RITE", "KNIGHT", "NIGHT"
          "WAIT", "WEIGHT", "FOUR", "FOR", "FORE", "TWO", "TOO", "READ", "RED", "REED", "HEAR", "HERE",
          "SEA", "SEE", "WON", "ONE", "NO", "KNOW", "ATE", "EIGHT", "BLUE", "BLEW"]
 ORD = ["first", "second", "third", "fourth", "fifth", "sixth"]
+# Gear Train: the tooth counts a gear can have, and the last-gear speeds the manual can ask for. Every speed in
+# GEAR_TARGETS has several (motor speed, first teeth, last teeth) answers, so bombs vary (checked in tools/check.py).
+GEAR_TEETH = [8, 10, 12, 15, 16, 20, 24, 30]
+GEAR_TARGETS = [2, 3, 4, 5, 6, 8]
+GEAR_SPEEDS = range(1, 10)  # the motor's speed lever goes 1 to 9
+# Cipher Wheel: the plain 3-letter words a coded word can turn out to be (the manual lists them all, so the
+# Experts can tell when their sums have gone wrong).
+CIPHER_WORDS = ["ACE", "BOX", "CUP", "DOG", "ELF", "FOX", "GEM", "HAT", "INK", "JAM", "KEY", "LOG", "MAP", "NET",
+                "OAK", "PEN", "RAY", "SUN", "TOP", "VAN", "WAX", "YAK", "ZIP", "OWL", "BUG", "CAT", "EGG", "FIG",
+                "HUT", "ICE"]
+ALPHA = string.ascii_uppercase
 
 
 # ---- Casing conditions ("edgework") --------------------------------------------------------------
@@ -226,7 +258,94 @@ def new_manual(seed):
     # Pressure Vent
     m["vent"] = {"rows": [[col, rng.randrange(30, 75), rng.choice(["above", "below"])] for col in LAMP_COLOURS],
                  "flip": edge_cond(rng)}
+    # Gear Train: for each lamp colour, how fast and which way the LAST gear has to turn
+    m["gears"] = {"rows": [[col, t, rng.choice(["CW", "CCW"])] for col, t in zip(LAMP_COLOURS, rng.sample(GEAR_TARGETS, 4))],
+                  "flip": edge_cond(rng)}
+    # Cipher Wheel: a key number for each casing colour (shift = last digit of the stamp + key)
+    m["cipher"] = {"keys": {c: rng.randrange(1, 10) for c in CASINGS}, "flip": edge_cond(rng)}
     return m
+
+
+def manual_conds(m):
+    """Every casing condition this edition of the manual tests, so the Experts' notepad can tick them off."""
+    conds = [m[k]["flip"] for k in ("runes", "word", "switches", "valve", "fuses", "vent", "gears", "cipher")]
+    conds += [m["dial"]["swap"]] + [c for c, _ in m["patch"]["rules"]]
+    for sec in m["cables"].values():
+        conds += [r["edge"] for r in sec["rules"] if r.get("edge")]
+    return conds
+
+
+def note_true(c, n):
+    """Is this casing condition true going by the Experts' notes? True / False, or None while the notes can't say."""
+    k = c["k"]
+    stamp = str(n.get("stamp") or "")
+    full = len(stamp) == 6 and stamp[-1].isdigit()
+    if k in ("odd", "even"):
+        return None if not full else (int(stamp[-1]) % 2 == (1 if k == "odd" else 0))
+    if k == "vowel":
+        return True if any(ch in VOWELS for ch in stamp) else (False if full else None)
+    if k in ("cells_ge", "cells_0"):
+        cells = n.get("cells")
+        if cells is None:
+            return None
+        return cells >= c["n"] if k == "cells_ge" else cells == 0
+    if k == "sticker":
+        return None if n.get("stickers") is None else c["c"] in n["stickers"]
+    if k in ("antenna", "no_antenna"):
+        ant = n.get("antenna")
+        return None if ant is None else (ant if k == "antenna" else not ant)
+    if k == "casing":
+        return None if n.get("casing") is None else n["casing"] == c["c"]
+    return None
+
+
+def blank_notes():
+    """Nothing noted yet: every field is "don't know" (None), which is different from "none" (0 cells, no stickers)."""
+    return {"stamp": "", "cells": None, "stickers": None, "antenna": None, "casing": None}
+
+
+def clean_note(k, v):
+    """Check one notepad change from an Expert. Returns the cleaned value, or raises ValueError."""
+    if k == "stamp":
+        return "".join(ch for ch in str(v or "").upper() if ch.isalnum())[:6]
+    if k == "cells":
+        if v is None or v == "":
+            return None
+        v = int(v)
+        if not 0 <= v <= 4:
+            raise ValueError
+        return v
+    if k == "stickers":
+        if v is None:
+            return None
+        if not isinstance(v, list):
+            raise ValueError
+        return sorted({str(x) for x in v if str(x) in STICKER_COLOURS})
+    if k == "antenna":
+        if v is None:
+            return None
+        return bool(v)
+    if k == "casing":
+        if v is None or v == "":
+            return None
+        if str(v) not in CASINGS:
+            raise ValueError
+        return str(v)
+    raise ValueError
+
+
+def gear_combos(target):
+    """Every (motor speed, first teeth, last teeth) that makes the last gear turn at this speed."""
+    return [(sp, a, c) for sp in GEAR_SPEEDS for a in GEAR_TEETH for c in GEAR_TEETH if a != c and sp * a == target * c]
+
+
+def shift_word(word, n):
+    """Move every letter n places along the alphabet (round from Z to A, or A to Z for a negative n)."""
+    return "".join(ALPHA[(ALPHA.index(ch) + n) % 26] for ch in word)
+
+
+def cipher_shift(m, e):
+    return int(e["stamp"][-1]) + m["cipher"]["keys"][e["casing"]]
 
 
 def _math_steps(rng):
@@ -322,7 +441,8 @@ def manual_pages(m):
     """The manual as the Experts read it: words worked out here, tables and pictures as data."""
     pages = {}
     pages["cables"] = {"sections": [
-        {"n": int(n), "rules": [{"if": _cable_cond_text(r), "then": _cable_act_text(r["act"], int(n))} for r in sec["rules"]],
+        {"n": int(n), "rules": [{"if": _cable_cond_text(r), "then": _cable_act_text(r["act"], int(n)),
+                                 "edge": edge_text(r["edge"]) if r.get("edge") else None} for r in sec["rules"]],
          "else": _cable_act_text(sec["else"], int(n))}
         for n, sec in sorted(m["cables"].items(), key=lambda kv: int(kv[0]))]}
     pages["runes"] = {"values": m["runes"]["values"], "flip": edge_text(m["runes"]["flip"])}
@@ -339,6 +459,9 @@ def manual_pages(m):
     pages["fuses"] = {"loads": [[c, m["fuses"]["loads"][c]] for c in CASINGS], "flip": edge_text(m["fuses"]["flip"])}
     pages["dial"] = {"letters": sorted(m["dial"]["letters"].items()), "swap": edge_text(m["dial"]["swap"]),
                      "third": DIAL_THIRD[m["dial"]["third"]], "size": DIAL_SIZE}
+    pages["gears"] = {"rows": m["gears"]["rows"], "flip": edge_text(m["gears"]["flip"]), "speeds": [1, 9]}
+    pages["cipher"] = {"keys": [[c, m["cipher"]["keys"][c]] for c in CASINGS], "flip": edge_text(m["cipher"]["flip"]),
+                       "words": sorted(CIPHER_WORDS)}
     return pages
 
 
@@ -434,6 +557,27 @@ def build_module(kind, m, e, rng):
         letters = "".join(rng.sample(DIAL_LETTERS, 2))
         return {"pub": {"letters": letters, "at": rng.randrange(DIAL_SIZE), "set": [], "size": DIAL_SIZE},
                 "sol": dial_combo(m, letters, e)}
+    if kind == "gears":
+        col, target, need = rng.choice(m["gears"]["rows"])
+        if edge_true(m["gears"]["flip"], e):
+            need = "CCW" if need == "CW" else "CW"
+        n = rng.choice([3, 4, 4, 5])
+        speed, first, last = rng.choice(gear_combos(target))
+        teeth = [first] + [rng.choice(GEAR_TEETH) for _ in range(n - 2)] + [last]
+        # gears that touch turn opposite ways: with an odd count the motor turns the same way as the last gear
+        want = 1 if need == "CW" else -1
+        motor = want if n % 2 else -want
+        start = rng.choice([x for x in GEAR_SPEEDS if x != speed])
+        return {"pub": {"teeth": teeth, "lamp": col, "spd": start, "dir": 0}, "sol": {"spd": speed, "dir": motor}}
+    if kind == "cipher":
+        word = rng.choice(CIPHER_WORDS)
+        sh = cipher_shift(m, e)
+        # the manual says "count back" to decode (or "count forward" when the flip is true), so the coded word
+        # was made the other way round
+        back = not edge_true(m["cipher"]["flip"], e)
+        coded = shift_word(word, sh if back else -sh)
+        wheels = [rng.randrange(26) for _ in range(3)]
+        return {"pub": {"code": coded, "wheels": wheels}, "sol": word}
     raise ValueError(kind)
 
 
@@ -448,6 +592,46 @@ def vent_alarm(m, e, rng):
     return {"lamp": col, "reading": reading, "sol": "vent" if vent else "hold"}
 
 
+# ---- Squad records: the best defuses for each level ------------------------------------------------
+def load_records():
+    """{"training": [{"left", "names", "strikes", "day", "edition"}, ...best first], ...}. Empty if none yet."""
+    try:
+        with open(RECORDS, encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if k in LEVELS and isinstance(v, list)}
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
+def save_records(data):
+    try:
+        os.makedirs(os.path.dirname(RECORDS), exist_ok=True)
+        tmp = RECORDS + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        os.replace(tmp, RECORDS)                     # swap in whole, so a crash never leaves half a file
+    except OSError:
+        pass
+
+
+def add_record(level, row):
+    """A squad defused a bomb: keep it if it's one of the best for its level. Returns its place (1 = best) or None.
+    Most time left wins; fewer strikes breaks a tie."""
+    with _rec_lock:
+        data = load_records()
+        rows = data.get(level, [])
+        rows.append(row)
+        rows.sort(key=lambda r: (-r["left"], r["strikes"]))
+        rows = rows[:RECORD_KEEP]
+        data[level] = rows
+        if row not in rows:
+            return None
+        save_records(data)
+        return rows.index(row) + 1
+
+
 # ---- The game -------------------------------------------------------------------------------------
 class Bomb(SeatedGame):
     id = "bomb"
@@ -460,6 +644,7 @@ class Bomb(SeatedGame):
         "level": [("standard", "Standard: 5 modules, 5 minutes"), ("training", "Training: 3 modules, 5 minutes"),
                   ("hard", "Hard: 7 modules + vent, 6 minutes"), ("expert", "Expert: 9 modules + vent, 7 minutes, 2 strikes")],
         "rounds": [("1", "Everyone defuses once"), ("2", "Everyone defuses twice"), ("0", "Just one bomb")],
+        "manual": [("all", "Every Expert has the whole manual"), ("split", "Split the pages between the Experts")],
     }
 
     def new_state(self, options=None, old=None):
@@ -497,6 +682,27 @@ class Bomb(SeatedGame):
         s["seats"].append(pid)
         s["total"] += int(s["options"]["rounds"])
 
+    def _pages_in_play(self, s):
+        """The manual pages this level can need (the casing page is always shared, so it isn't dealt)."""
+        _, _, _, vent, pool = LEVELS[s["options"]["level"]]
+        return list(pool or MODULES) + (["vent"] if vent else [])
+
+    def _deal(self, room, s):
+        """Split the manual: deal the pages round the Experts here now (the Defuser holds none). Dealt again
+        whenever the Defuser changes or someone joins, so nobody is left holding pages for an empty chair."""
+        s["held"] = {}
+        if s["options"].get("manual") != "split":
+            return
+        experts = [pid for pid in s["seats"] if pid != s.get("defuser")
+                   and room.players.get(pid, {}).get("role") == "player" and self.present(room, pid)]
+        if len(experts) < 2:
+            return                     # one Expert (or none here): they just get the whole manual
+        pages = self._pages_in_play(s)
+        random.shuffle(pages)
+        random.shuffle(experts)        # so the same person doesn't always get the first (biggest) share
+        for k, page in enumerate(pages):
+            s["held"].setdefault(experts[k % len(experts)], []).append(page)
+
     def _new_bomb(self, room, s):
         for pid, p in room.players.items():           # anyone who took a seat since the last bomb joins the rota
             if p.get("role") == "player" and pid not in s["seats"]:
@@ -506,17 +712,25 @@ class Bomb(SeatedGame):
         rng = random.Random()
         e = new_casing(rng)
         kinds = rng.sample(pool or MODULES, min(count, len(pool or MODULES)))
+        # Browser tests can ask for certain modules on every bomb (ACE_BOMB_FORCE=gears,cipher); unset on the PC.
+        force = [k for k in os.environ.get("ACE_BOMB_FORCE", "").split(",") if k in (pool or MODULES)]
+        if force:
+            kinds = (force + [k for k in kinds if k not in force])[:len(kinds)]
         mods = []
         for k in kinds:
             mod = build_module(k, s["manual"], e, rng)
-            mod.update({"type": k, "solved": False})
+            # at = seconds into the bomb it was solved, strikes = how many it cost (both for the debrief)
+            mod.update({"type": k, "solved": False, "at": None, "strikes": 0})
             mods.append(mod)
         s["defuser"] = self._pick_defuser(room, s)
         s["bomb"] = {
             "casing": e, "mods": mods, "strikes": 0, "maxStrikes": strikes, "seconds": seconds,
-            "vent": {"on": False, "due": None, "alarm": None, "until": None, "n": 0} if vent else None,
+            "vent": {"on": False, "due": None, "alarm": None, "until": None, "n": 0, "strikes": 0} if vent else None,
             "ends": None, "left": seconds, "start": None, "cause": None, "id": s["round"] + 1, "flash": None,
+            "touch": None,            # {"type", "t"}: the module the Defuser touched last (lights its manual tab)
         }
+        s["notes"] = blank_notes()    # the Experts' casing notes start blank for every bomb
+        self._deal(room, s)
         s["phase"] = "brief"
         s["until"] = time.time() + BRIEF_SECONDS
         name = room.players.get(s["defuser"], {}).get("name", "Someone")
@@ -534,11 +748,16 @@ class Bomb(SeatedGame):
     def _strike(self, room, s, why):
         b = s["bomb"]
         b["strikes"] += 1
+        cur = b.get("cur")             # which module (or the vent) this strike came from, for the debrief
+        if cur == "vent" and b["vent"]:
+            b["vent"]["strikes"] = b["vent"].get("strikes", 0) + 1
+        elif isinstance(cur, int):
+            b["mods"][cur]["strikes"] = b["mods"][cur].get("strikes", 0) + 1
         b["flash"] = {"n": b["strikes"], "why": why, "t": time.time()}
         name = self.seat_name_pid(room, s["defuser"])
         if b["strikes"] >= b["maxStrikes"]:
             self._log(s, f"Strike {b['strikes']}! {why}", "bad")
-            self._boom(room, s, f"Too many strikes ({why})")
+            self._boom(room, s, f"Too many strikes ({why.rstrip('.')})")
             return
         b["ends"] -= STRIKE_PENALTY
         self._log(s, f"Strike {b['strikes']} for {name}: {why} The clock loses {STRIKE_PENALTY} seconds.", "bad")
@@ -565,14 +784,30 @@ class Bomb(SeatedGame):
         if b["vent"]:
             b["vent"]["on"] = False
         name = self.seat_name_pid(room, s["defuser"])
-        s["history"].append({"n": s["round"] + 1, "who": name, "pid": s["defuser"], "ok": ok, "left": b["left"],
-                             "strikes": b["strikes"], "cause": b["cause"], "level": s["options"]["level"],
-                             "solved": sum(1 for x in b["mods"] if x["solved"]), "mods": len(b["mods"])})
+        entry = {"n": s["round"] + 1, "who": name, "pid": s["defuser"], "ok": ok, "left": b["left"],
+                 "strikes": b["strikes"], "cause": b["cause"], "level": s["options"]["level"],
+                 "solved": sum(1 for x in b["mods"] if x["solved"]), "mods": len(b["mods"]),
+                 # the debrief: each module's solve time and the strikes it cost (vent last, if there was one)
+                 "breakdown": [{"type": x["type"], "solved": x["solved"], "at": x.get("at"), "strikes": x.get("strikes", 0)}
+                               for x in b["mods"]] +
+                              ([{"type": "vent", "solved": True, "at": None, "strikes": b["vent"].get("strikes", 0),
+                                 "alarms": b["vent"]["n"]}] if b["vent"] else []),
+                 "record": None}
+        if ok:
+            squad = [self.seat_name_pid(room, pid) for pid in s["seats"] if pid in room.players]
+            entry["record"] = add_record(s["options"]["level"], {
+                "left": b["left"], "strikes": b["strikes"], "names": [name] + [n for n in squad if n != name],
+                "day": time.strftime("%Y-%m-%d"), "edition": s["manual"]["edition"]})
+        s["history"].append(entry)
         s["phase"] = "result"
         s["until"] = time.time() + RESULT_SECONDS
         if ok:
             mins, secs = divmod(int(b["left"]), 60)
             self._log(s, f"Defused! {name} and the Experts stopped bomb {s['round'] + 1} with {mins}:{secs:02d} to spare.", "win")
+            if entry["record"] == 1:
+                self._log(s, f"New squad record for {LEVEL_NAMES[s['options']['level']]}!", "win")
+            elif entry["record"]:
+                self._log(s, f"That's number {entry['record']} on the {LEVEL_NAMES[s['options']['level']]} records board.", "win")
         else:
             self._log(s, f"BOOM! Bomb {s['round'] + 1} went off. {b['cause']}.", "bomb")
 
@@ -607,6 +842,8 @@ class Bomb(SeatedGame):
                 return "Only the Defuser can start the clock early."
             self._arm(s, time.time())
             return None
+        if action == "note":
+            return self._note(room, s, pid, data)
         if action != "mod":
             return "Unknown action."
         if pid != s["defuser"]:
@@ -615,7 +852,11 @@ class Bomb(SeatedGame):
             return "The bomb isn't armed right now."
         b = s["bomb"]
         if data.get("vent") is not None:
-            return self._vent_answer(room, s, str(data.get("vent")))
+            b["cur"] = "vent"
+            try:
+                return self._vent_answer(room, s, str(data.get("vent")))
+            finally:
+                b["cur"] = None
         try:
             i = int(data.get("i"))
         except (TypeError, ValueError):
@@ -623,18 +864,49 @@ class Bomb(SeatedGame):
         if not 0 <= i < len(b["mods"]):
             return "Pick a module."
         mod = b["mods"][i]
+        b["touch"] = {"type": mod["type"], "t": time.time()}
+        op = str(data.get("op", ""))
+        if op == "look":
+            return None                # the Defuser is just looking at it (leaning in on the 3D bomb, tapping its name)
         if mod["solved"]:
             return "That module is already done."
-        err = self._module_move(room, s, mod, str(data.get("op", "")), data)
+        b["cur"] = i                   # so a strike knows which module it came from (for the debrief)
+        try:
+            err = self._module_move(room, s, mod, op, data)
+        finally:
+            b["cur"] = None
         if err:
             return err
         if s["phase"] == "live" and all(x["solved"] for x in b["mods"]):
             self._defused(room, s)
         return None
 
+    def _note(self, room, s, pid, data):
+        """An Expert changed the shared casing notes."""
+        if s.get("phase") not in ("brief", "live"):
+            return None
+        if pid == s.get("defuser"):
+            return "The notepad is for the Experts. Tell them what you see!"
+        if pid not in s["seats"]:
+            return "Take a seat to write in the notepad."
+        s.setdefault("notes", blank_notes())
+        k = str(data.get("k", ""))
+        if k == "clear":
+            s["notes"] = blank_notes()
+            return None
+        if k not in s["notes"]:
+            return "That isn't on the notepad."
+        try:
+            s["notes"][k] = clean_note(k, data.get("v"))
+        except (TypeError, ValueError):
+            return "That doesn't fit there."
+        return None
+
     def _solve(self, room, s, mod):
         mod["solved"] = True
         b = s["bomb"]
+        if b["start"]:
+            mod["at"] = round(time.time() - b["start"], 1)
         done = sum(1 for x in b["mods"] if x["solved"])
         if done < len(b["mods"]):
             self._log(s, f"{MODULE_NAMES[mod['type']]} done ({done} of {len(b['mods'])}).", "good")
@@ -796,6 +1068,50 @@ class Bomb(SeatedGame):
                     self._solve(room, s, mod)
                 return None
             return "Turn the dial, then press CLICK."
+        if kind == "gears":
+            if op == "speed":
+                d = num("d", -1, 1)
+                if not d:
+                    return "Move the speed lever up or down."
+                pub["spd"] = max(GEAR_SPEEDS[0], min(GEAR_SPEEDS[-1], pub["spd"] + d))
+                return None
+            if op == "dir":
+                d = num("d", -1, 1)
+                if not d:
+                    return "Pick a way for the motor to turn."
+                pub["dir"] = d
+                return None
+            if op == "engage":
+                if not pub["dir"]:
+                    return "Pick which way the motor turns first."
+                if pub["spd"] == sol["spd"] and pub["dir"] == sol["dir"]:
+                    self._solve(room, s, mod)
+                else:
+                    self._strike(room, s, f"{label}: the last gear turned the wrong {'way' if pub['spd'] == sol['spd'] else 'speed'}.")
+                return None
+            return "Set the motor, then press ENGAGE."
+        if kind == "cipher":
+            w = num("w", 0, 2)
+            if op == "turn":
+                d = num("d", -5, 5)
+                if w is None or not d:
+                    return "Turn a wheel."
+                pub["wheels"][w] = (pub["wheels"][w] + d) % 26
+                return None
+            if op == "set":
+                ch = str(data.get("l", "")).upper()[:1]
+                if w is None or ch not in ALPHA:
+                    return "Pick a letter."
+                pub["wheels"][w] = ALPHA.index(ch)
+                return None
+            if op == "open":
+                got = "".join(ALPHA[x] for x in pub["wheels"])
+                if got == sol:
+                    self._solve(room, s, mod)
+                else:
+                    self._strike(room, s, f"{label}: {got} is the wrong word.")
+                return None
+            return "Turn the wheels, then press OPEN."
         return "Unknown module."
 
     def _vent_answer(self, room, s, choice):
@@ -846,7 +1162,9 @@ class Bomb(SeatedGame):
         if v:
             if v["on"] and now >= v["until"]:
                 self._vent_close(s, now)
+                b["cur"] = "vent"
                 self._strike(room, s, "Pressure Vent: nobody answered the alarm.")
+                b["cur"] = None
                 return True
             if not v["on"] and now >= v["due"]:
                 rng = random.Random()
@@ -868,6 +1186,7 @@ class Bomb(SeatedGame):
             pid = order[(i + step) % len(order)]
             if pid != s["defuser"] and room.players.get(pid, {}).get("role") == "player" and self.present(room, pid):
                 s["defuser"] = pid
+                self._deal(room, s)            # the new Defuser's pages go to the Experts (the old Defuser gets some)
                 self._log(s, f"{self.seat_name_pid(room, pid)} takes over the bomb.", "go")
                 return None
         return "There's nobody else here to take over."
@@ -878,11 +1197,13 @@ class Bomb(SeatedGame):
     def joined(self, room, s, pid):
         if self.in_game(s) and pid not in s["seats"]:
             self._add_seat(room, s, pid)
+            if s.get("phase") in ("brief", "live"):
+                self._deal(room, s)            # a split manual is dealt again so the newcomer holds some pages
             self._log(s, f"{self.seat_name_pid(room, pid)} joins the squad as an Expert.")
 
     # ---- What each player sees ----------------------------------------------------------------------
     def game_view(self, room, s, pid):
-        out = {"levelNames": LEVEL_NAMES, "moduleNames": MODULE_NAMES}
+        out = {"levelNames": LEVEL_NAMES, "moduleNames": MODULE_NAMES, "records": load_records()}
         if not s["started"]:
             return out
         now = time.time()
@@ -907,6 +1228,20 @@ class Bomb(SeatedGame):
             }
         if role == "expert" or (phase in ("result", "done") and seated):
             out["manual"] = s["pages"]
+            held = s.get("held") or {}
+            if role == "expert" and phase in ("brief", "live") and held:
+                # Split manual: only this Expert's own pages, plus who holds each of the others
+                mine = held.get(pid, [])
+                out["manual"] = {k: v for k, v in s["pages"].items() if k in mine}
+                out["holders"] = {page: self.seat_name_pid(room, who) for who, pages in held.items() for page in pages}
+            out["split"] = bool(held)
+        if role == "expert" and phase in ("brief", "live"):
+            notes = s.get("notes") or blank_notes()
+            out["notes"] = notes
+            # each casing condition in the manual (by its wording) -> true / false / unknown going by the notes
+            out["checks"] = {edge_text(c): note_true(c, notes) for c in manual_conds(s["manual"])}
+            t = b and b.get("touch")
+            out["touch"] = t["type"] if t and now - t["t"] < TOUCH_SECONDS else None
         if b and (role in ("defuser", "watcher") or phase in ("result",)):
             v = b["vent"]
             out["bomb"] = {

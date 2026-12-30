@@ -65,6 +65,9 @@
   let deadline = 0, running = false, ventDeadline = 0, untilDeadline = 0;
   let lastSecond = null, lastStrikes = null, lastPhase = null, lastBombId = null, lastSolved = null;
   const typed = {};          // "bomb:i" -> digits typed on a keypad
+  const wcur = {};           // "bomb:i" -> which Cipher Wheel the next typed letter goes on
+  const cursor = i => wcur[bombKey + ":" + i] || 0;
+  const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   const plug = {};           // "bomb:i" -> plug picked on a patch panel
   let manualKey = "", tab = "casing", bombKey = "";
   const modHtml = [];
@@ -90,7 +93,7 @@
   function moduleShell(i, m, inner, extraCls = "") {
     const name = last.moduleNames[m.type] || m.type;
     return `<section class="mod mod-${m.type} ${m.solved ? "solved" : ""} ${extraCls}" data-i="${i}">
-      <header><span>${esc(name)}</span><i class="led" aria-label="${m.solved ? "done" : "not done"}"></i></header>
+      <header data-look="${i}" title="Tap to show the Experts which module you're on"><span>${esc(name)}</span><i class="led" aria-label="${m.solved ? "done" : "not done"}"></i></header>
       <div class="mod-body">${inner}</div></section>`;
   }
 
@@ -199,6 +202,35 @@
             <button type="button" class="mbtn sm" data-op="turn" data-d="5" data-i="${i}" aria-label="Up 5">»</button></span></div>
           <button type="button" class="mbtn" data-op="click" data-i="${i}">CLICK</button>`;
       }
+      case "gears": {
+        // Gear Train: the meshed gears (motor first, in brass), the lamp, then the motor's speed and direction
+        const n = m.teeth.length, w = 100 / n;
+        const gears = m.teeth.map((t, k) => {
+          const r = Math.min(w * 0.55, 9 + t * 0.35), cx = w * (k + 0.5), cog = [];
+          const teethShown = Math.max(8, Math.min(30, t));
+          for (let q = 0; q < teethShown; q++) cog.push(`<path d="M0 ${-r}L0 ${-r - 3}" transform="rotate(${q * 360 / teethShown})"/>`);
+          return `<g class="gear ${k === 0 ? "motor" : ""} ${k % 2 ? "rev" : ""}" transform="translate(${cx} 22)"><g class="gear-spin">
+            <circle r="${r}" class="gear-body"/><g class="gear-teeth">${cog.join("")}</g></g>
+            <text y="4" class="gear-n">${t}</text></g>`;
+        }).join("");
+        return `<div class="gear-top">${LAMP(m.lamp)}<small>MOTOR · · · LAST GEAR</small></div>
+          <svg class="gears" viewBox="0 0 100 44" aria-label="${n} gears, teeth ${m.teeth.join(", ")}">${gears}</svg>
+          <div class="gear-ctl">
+            <span class="gear-speed"><button type="button" class="mbtn sm" data-op="speed" data-d="-1" data-i="${i}" aria-label="Slower">−</button>
+              <b>${m.spd}</b><button type="button" class="mbtn sm" data-op="speed" data-d="1" data-i="${i}" aria-label="Faster">+</button></span>
+            <span class="gear-dir"><button type="button" class="mbtn sm ${m.dir === -1 ? "pick" : ""}" data-op="dir" data-d="-1" data-i="${i}" aria-label="Motor turns anticlockwise">⟲</button>
+              <button type="button" class="mbtn sm ${m.dir === 1 ? "pick" : ""}" data-op="dir" data-d="1" data-i="${i}" aria-label="Motor turns clockwise">⟳</button></span>
+          </div>
+          <button type="button" class="mbtn" data-op="engage" data-i="${i}">ENGAGE</button>`;
+      }
+      case "cipher":
+        // Cipher Wheel: the coded word, three letter wheels (click the arrows, or hover and type the letters)
+        return `<div class="lcd"><span class="lcd-main cipher-code">${esc(m.code.split("").join(" "))}</span></div>
+          <div class="cwheels">${m.wheels.map((x, w) => `<span class="cwheel ${cursor(i) === w ? "cur" : ""}">
+            <button type="button" class="mbtn sm" data-op="turn" data-w="${w}" data-d="1" data-i="${i}" aria-label="Wheel ${w + 1} up">▲</button>
+            <b>${ABC[x]}</b>
+            <button type="button" class="mbtn sm" data-op="turn" data-w="${w}" data-d="-1" data-i="${i}" aria-label="Wheel ${w + 1} down">▼</button></span>`).join("")}</div>
+          <button type="button" class="mbtn" data-op="open" data-i="${i}">OPEN</button>`;
     }
     return "";
   }
@@ -256,7 +288,7 @@
 
   // ---- The field manual -------------------------------------------------------------------------------
   const TABS = [["casing", "Casing"], ["cables", "Cables"], ["runes", "Runes"], ["word", "Word Lock"], ["switches", "Switches"],
-    ["radio", "Radio"], ["valve", "Valve"], ["stars", "Star Chart"], ["math", "Math Lock"], ["patch", "Patch Panel"], ["fuses", "Fuse Box"], ["dial", "Dial Lock"], ["vent", "Pressure Vent"]];
+    ["radio", "Radio"], ["valve", "Valve"], ["stars", "Star Chart"], ["math", "Math Lock"], ["patch", "Patch Panel"], ["fuses", "Fuse Box"], ["dial", "Dial Lock"], ["gears", "Gear Train"], ["cipher", "Cipher Wheel"], ["vent", "Pressure Vent"]];
   const TAB_ICON = {
     casing: '<path d="M3 6h18v12H3zM7 3v3M17 3v3"/>', cables: '<path d="M3 7c6 0 12 4 18 0M3 12c6 4 12-4 18 0M3 17c6 0 12 4 18 0"/>',
     runes: `<path d="${RUNES[7]}" transform="translate(2 2)"/>`, word: '<path d="M4 6h16v12H4zM8 10h8M8 14h5"/>',
@@ -266,7 +298,20 @@
     patch: '<circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 6c8 0 2 12 8 12"/>', vent: '<path d="M4 18a8 8 0 1 1 16 0M12 18l4-6"/>',
     fuses: '<rect x="8" y="3" width="8" height="18" rx="2"/><path d="M8 7h8M8 17h8"/>',
     dial: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3"/>',
+    gears: '<circle cx="8" cy="12" r="5"/><circle cx="17" cy="12" r="3.5"/><path d="M8 5V3M8 21v-2M1 12h2"/>',
+    cipher: '<rect x="3" y="6" width="5" height="12" rx="1"/><rect x="9.5" y="6" width="5" height="12" rx="1"/><rect x="16" y="6" width="5" height="12" rx="1"/>',
   };
+
+  // The Experts' notepad ticks: what the shared casing notes say about one "if ..." line of the manual.
+  // Server sends checks = { "the bomb has an antenna": true | false | null }; null = the notes can't tell yet.
+  function chip(text, small) {
+    const v = last && last.checks ? last.checks[text] : undefined;
+    if (v === undefined) return "";
+    const cls = v === true ? "yes" : v === false ? "no" : "unk";
+    const word = v === true ? "yes" : v === false ? "no" : "?";
+    return ` <span class="chk ${cls} ${small ? "sm" : ""}" title="${v == null ? "Your notes don't say yet" : "Going by your notes"}">${word}</span>`;
+  }
+  const cnd = text => esc(text) + chip(text);
 
   function manualPage(key, p) {
     const intro = (t) => `<p class="how">${t}</p>`;
@@ -286,18 +331,18 @@
       case "cables":
         return `<h2>Cables</h2>${intro("Count the cables (top to bottom is first to last), go to that section, and use the <b>first</b> rule that fits. Cut exactly one cable.")}
           <div class="sec-grid">${p.sections.map(sec => `<div class="sec"><h3>${sec.n} cables</h3><ol class="rules">
-            ${sec.rules.map(r => `<li>If ${esc(r.if)}, ${esc(r.then)}.</li>`).join("")}
+            ${sec.rules.map(r => `<li>If ${esc(r.if)}, ${esc(r.then)}.${r.edge ? chip(r.edge, true) : ""}</li>`).join("")}
             <li class="else">Otherwise, ${esc(sec.else)}.</li></ol></div>`).join("")}</div>`;
       case "runes":
-        return `<h2>Runes</h2>${intro(`Find each of the four runes below. Press them in order of value, <b>lowest first</b>.<br>If ${esc(p.flip)}, press them <b>highest first</b> instead. A mistake resets the module.`)}
+        return `<h2>Runes</h2>${intro(`Find each of the four runes below. Press them in order of value, <b>lowest first</b>.<br>If ${cnd(p.flip)}, press them <b>highest first</b> instead. A mistake resets the module.`)}
           <div class="rune-table">${p.values.map((v, i) => `<div class="rt">${rune(i)}<b>${v}</b></div>`).join("")}</div>`;
       case "word":
-        return `<h2>Word Lock</h2>${intro(`Get the Defuser to <b>spell</b> the word on the screen (lots of them sound alike). Type its code and press ENT.<br>If ${esc(p.flip)}, type the code <b>backwards</b>.`)}
+        return `<h2>Word Lock</h2>${intro(`Get the Defuser to <b>spell</b> the word on the screen (lots of them sound alike). Type its code and press ENT.<br>If ${cnd(p.flip)}, type the code <b>backwards</b>.`)}
           <div class="word-table">${p.codes.map(([w, c]) => `<div><span>${esc(w)}</span><b>${esc(c)}</b></div>`).join("")}</div>`;
       case "switches": {
         const pat = (n, kind) => [0, 1, 2, 3, 4].map(k => kind === "lamp" ? `<i class="sw-lamp ${n >> k & 1 ? "on" : ""}"></i>`
           : `<i class="arrow">${n >> k & 1 ? "▲" : "▼"}</i>`).join("");
-        return `<h2>Switches</h2>${intro(`Find the row with the same lit lamps (left to right). Set the switches to match (▲ up, ▼ down) and press SET.<br>If ${esc(p.flip)}, flip <b>every</b> switch in the answer.`)}
+        return `<h2>Switches</h2>${intro(`Find the row with the same lit lamps (left to right). Set the switches to match (▲ up, ▼ down) and press SET.<br>If ${cnd(p.flip)}, flip <b>every</b> switch in the answer.`)}
           <table class="sw-table"><thead><tr><th>Lamps</th><th>Switches</th></tr></thead><tbody>
           ${p.rows.map(([l, t]) => `<tr><td><span class="pat">${pat(l, "lamp")}</span></td><td><span class="pat">${pat(t, "sw")}</span></td></tr>`).join("")}
           </tbody></table>`;
@@ -306,7 +351,7 @@
         return `<h2>Radio</h2>${intro("Match the wave on the Defuser's screen: its shape and how many times it repeats across the screen. Tune to that frequency and press TX.")}
           <div class="wave-table">${p.waves.slice().sort((a, b) => a[2] - b[2]).map(([sh, cy, f]) => `<div>${wave(sh, cy, "paper")}<span>${cy}× ${esc(sh === "saw" ? "sawtooth" : sh)}</span><b>${(3 + f / 1000).toFixed(3)} MHz</b></div>`).join("")}</div>`;
       case "valve":
-        return `<h2>Valve</h2>${intro(`Check the lamp colour and the pressure. Turn the wheel the right number of clicks, then press SEAL. If the count comes out as 0, turn it 10 clicks.<br>If ${esc(p.flip)}, turn it the <b>other way</b>.`)}
+        return `<h2>Valve</h2>${intro(`Check the lamp colour and the pressure. Turn the wheel the right number of clicks, then press SEAL. If the count comes out as 0, turn it 10 clicks.<br>If ${cnd(p.flip)}, turn it the <b>other way</b>.`)}
           <table class="valve-table"><thead><tr><th>Lamp</th><th>Turn</th><th>Clicks</th></tr></thead><tbody>
           ${p.rows.map(([c, t, d]) => `<tr><td>${LAMP(c)} ${esc(cap(c))}</td><td><b>${d === "L" ? "⟲ Left" : "⟳ Right"}</b></td><td>${esc(t)}</td></tr>`).join("")}
           </tbody></table>`;
@@ -321,23 +366,40 @@
         return `<h2>Math Lock</h2>${intro("Start with the number on the screen. Find its symbol and do each step in order. If the answer is below zero, drop the minus sign. Type it and press ENT.")}
           <div class="math-table">${p.rows.map(([sym, name, steps]) => `<div class="math-row"><b class="sym">${esc(sym)}</b><span class="sym-name">${esc(name)}</span><ol>${steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol></div>`).join("")}</div>`;
       case "patch":
-        return `<h2>Patch Panel</h2>${intro(`Plug each coloured lead into the socket with its letter, then press SET. One socket is a spare.<br>Use column <b>${p.rules[0][1]}</b> if ${esc(p.rules[0][0])}. Otherwise use column <b>${p.rules[1][1]}</b> if ${esc(p.rules[1][0])}. Otherwise use column <b>1</b>.`)}
+        return `<h2>Patch Panel</h2>${intro(`Plug each coloured lead into the socket with its letter, then press SET. One socket is a spare.<br>Use column <b>${p.rules[0][1]}</b> if ${cnd(p.rules[0][0])}. Otherwise use column <b>${p.rules[1][1]}</b> if ${cnd(p.rules[1][0])}. Otherwise use column <b>1</b>.`)}
           <table class="patch-table"><thead><tr><th>Lead</th><th>1</th><th>2</th><th>3</th></tr></thead><tbody>
           ${p.colours.map((c, r) => `<tr><td><i class="plug-dot" style="--c:${COLOUR[c]}"></i> ${esc(cap(c))}</td>${p.cols.map(col => `<td><b>${esc(col[r])}</b></td>`).join("")}</tr>`).join("")}
           </tbody></table>`;
       case "fuses":
-        return `<h2>Fuse Box</h2>${intro(`Find the <b>safe load</b> for the casing colour below. If ${esc(p.flip)}, the safe load is <b>10 less</b>.<br>
+        return `<h2>Fuse Box</h2>${intro(`Find the <b>safe load</b> for the casing colour below. If ${cnd(p.flip)}, the safe load is <b>10 less</b>.<br>
           Add up the six fuses. While the total is over the safe load, pull the <b>biggest</b> fuse still in (if two are the same size, the one further <b>left</b>). Stop as soon as the total is at or under the safe load, then press RESET. The cap colours don't matter.`)}
           <table class="valve-table"><thead><tr><th>Casing</th><th>Safe load</th></tr></thead><tbody>
           ${p.loads.map(([c, n]) => `<tr><td>${esc(cap(c))}</td><td><b>${n} A</b></td></tr>`).join("")}
           </tbody></table>`;
       case "dial":
         return `<h2>Dial Lock</h2>${intro(`The screen shows two letters. Look up each letter's number: that's the first and second number of the code.
-          If ${esc(p.swap)}, <b>swap</b> the first two numbers. The third number is ${esc(p.third)} (if it's ${p.size} or more, take ${p.size} away).<br>
+          If ${cnd(p.swap)}, <b>swap</b> the first two numbers. The third number is ${esc(p.third)} (if it's ${p.size} or more, take ${p.size} away).<br>
           The Defuser turns the dial to each number in order and presses CLICK. A wrong number is a strike and starts the code again.`)}
           <div class="word-table dial-table">${p.letters.map(([l, n]) => `<div><span>${esc(l)}</span><b>${n}</b></div>`).join("")}</div>`;
+      case "gears":
+        return `<h2>Gear Train</h2>${intro(`Ask how many gears there are, the lamp colour, and the teeth on the <b>first</b> (motor, brass) and <b>last</b> gear. The gears in between don't change the speed, only the direction.<br>
+          Find the lamp below: that's how fast and which way the <b>last</b> gear must turn. If ${cnd(p.flip)}, it must turn the <b>other way</b>.`)}
+          <table class="valve-table"><thead><tr><th>Lamp</th><th>Last gear speed</th><th>Last gear turns</th></tr></thead><tbody>
+          ${p.rows.map(([c, t, d]) => `<tr><td>${LAMP(c)} ${esc(cap(c))}</td><td><b>${t}</b></td><td><b>${d === "CW" ? "⟳ Clockwise" : "⟲ Anticlockwise"}</b></td></tr>`).join("")}
+          </tbody></table>
+          <div class="tip"><b>Motor speed</b> = last gear speed × last gear's teeth ÷ first gear's teeth. It always comes out a whole number from ${p.speeds[0]} to ${p.speeds[1]}.</div>
+          <div class="tip"><b>Direction:</b> gears that touch turn opposite ways. With an <b>odd</b> number of gears the motor turns the same way as the last gear; with an <b>even</b> number, the opposite way. Set both, then ENGAGE.</div>`;
+      case "cipher":
+        return `<h2>Cipher Wheel</h2>${intro(`Get the Defuser to spell the three coded letters, and tell you the stamp and the casing colour.<br>
+          <b>Shift</b> = the last digit of the stamp + the key for the casing colour. Count <b>back</b> that many letters from each coded letter (before A comes Z). If ${cnd(p.flip)}, count <b>forward</b> instead.<br>
+          The Defuser sets the three wheels to the answer and presses OPEN.`)}
+          <table class="valve-table"><thead><tr><th>Casing</th><th>Key</th></tr></thead><tbody>
+          ${p.keys.map(([c, k]) => `<tr><td>${esc(cap(c))}</td><td><b>${k}</b></td></tr>`).join("")}
+          </tbody></table>
+          <div class="abc">${ABC.split("").map((l, n) => `<span><b>${l}</b><small>${n + 1}</small></span>`).join("")}</div>
+          <div class="tip"><b>The answer is always one of these words.</b> If yours isn't, check your sums: ${p.words.map(esc).join(" · ")}</div>`;
       case "vent":
-        return `<h2>Pressure Vent</h2>${intro(`Only on Hard and Expert. Now and then its alarm goes off and the Defuser has 30 seconds to press VENT or HOLD. No answer is a strike.<br>If ${esc(p.flip)}, do the <b>opposite</b> of the table.`)}
+        return `<h2>Pressure Vent</h2>${intro(`Only on Hard and Expert. Now and then its alarm goes off and the Defuser has 30 seconds to press VENT or HOLD. No answer is a strike.<br>If ${cnd(p.flip)}, do the <b>opposite</b> of the table.`)}
           <table class="valve-table"><thead><tr><th>Lamp</th><th>Press VENT if the reading is</th><th>Otherwise</th></tr></thead><tbody>
           ${p.rows.map(([c, n, way]) => `<tr><td>${LAMP(c)} ${esc(cap(c))}</td><td><b>${way} ${n}</b></td><td>HOLD</td></tr>`).join("")}
           </tbody></table>`;
@@ -347,23 +409,107 @@
 
   function drawManual(s) {
     const box = $("manual");
-    const key = String(s.edition);
+    // rebuilt when a new edition comes out, or (split manual) when the pages are dealt again
+    const key = String(s.edition) + "|" + JSON.stringify(s.holders || null) + "|" + Object.keys(s.manual || {}).join(",");
     if (manualKey !== key) {
       manualKey = key;
-      box.innerHTML = `<nav class="man-tabs" aria-label="Manual pages">${TABS.map(([k, label]) =>
-        `<button type="button" class="man-tab" data-tab="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICON[k]}</svg><span>${label}</span></button>`).join("")}</nav>
+      box.innerHTML = `<div class="notepad" id="notepad"></div>
+        <nav class="man-tabs" aria-label="Manual pages">${TABS.map(([k, label]) => {
+          const away = k !== "casing" && s.manual && !s.manual[k];
+          const who = away && s.holders && s.holders[k];
+          return `<button type="button" class="man-tab ${away ? "away" : ""}" data-tab="${k}" ${who ? `title="${esc(who)} has this page"` : ""}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICON[k]}</svg><span>${label}</span>${who ? `<small class="holder">${esc(who)}</small>` : ""}</button>`;
+        }).join("")}</nav>
         <article class="man-page" id="manPage" tabindex="-1"></article>`;
-      showTab(tab);
+      pageKey = "";
     }
+    drawNotepad(s);
+    // the "Defuser is here" light on the tab of the module they touched last
+    document.querySelectorAll(".man-tab").forEach(b => b.classList.toggle("here", !!s.touch && b.dataset.tab === s.touch));
+    // redraw the open page only when something on it can have changed (keeps the scroll while reading)
+    const pk = tab + "|" + manualKey + "|" + JSON.stringify(s.checks || null);
+    if (pk !== pageKey) showTab(tab, true);
   }
-  function showTab(k) {
+  let pageKey = "";
+  function showTab(k, keepScroll) {
     if (!last || !last.manual) return;
     tab = k;
     document.querySelectorAll(".man-tab").forEach(b => b.classList.toggle("on", b.dataset.tab === k));
     const page = $("manPage");
     if (!page) return;
-    page.innerHTML = `<div class="page-head"><span>ACE BOMB SQUAD · FIELD MANUAL</span><span>EDITION No. ${esc(last.edition)}</span></div>` + manualPage(k, last.manual[k]);
-    page.scrollTop = 0;
+    pageKey = tab + "|" + manualKey + "|" + JSON.stringify(last.checks || null);
+    const top = page.scrollTop;
+    const head = `<div class="page-head"><span>ACE BOMB SQUAD · FIELD MANUAL</span><span>EDITION No. ${esc(last.edition)}</span></div>`;
+    if (k !== "casing" && !last.manual[k]) {
+      // split manual: this page is with another Expert
+      const who = last.holders && last.holders[k];
+      const label = (TABS.find(t => t[0] === k) || [k, k])[1];
+      page.innerHTML = head + `<div class="away-page"><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICON[k]}</svg>
+        <h2>${esc(label)}</h2><p>${who ? `<b>${esc(who)}</b> has this page.` : "Nobody has this page on this bomb (it can't come up)."}
+        ${who ? " If the Defuser has this module, hand over to them." : ""}</p></div>`;
+    } else {
+      page.innerHTML = head + manualPage(k, last.manual[k]);
+    }
+    page.scrollTop = keepScroll ? top : 0;
+  }
+
+  // ---- The Experts' notepad: one shared set of casing notes ---------------------------------------------
+  // Whatever one Expert writes, every Expert sees. The manual's "if ..." lines then show yes / no / ? chips.
+  function drawNotepad(s) {
+    const pad = $("notepad");
+    if (!pad || !s.notes) { if (pad) pad.hidden = true; return; }
+    pad.hidden = false;
+    const n = s.notes;
+    if (!pad.firstChild) {
+      pad.innerHTML = `<div class="np-title"><button type="button" class="np-fold" data-note-fold aria-expanded="true"><b>Casing notes</b></button><small>shared with every Expert</small><button type="button" class="np-clear" data-note-clear>Clear</button></div>
+        <div class="np-row">
+          <label class="np-stamp"><small>Stamp</small><input id="npStamp" maxlength="6" autocomplete="off" spellcheck="false" placeholder="______"></label>
+          <span class="np-field"><small>Cells</small><span class="np-opts">${[0, 1, 2, 3, 4].map(c => `<button type="button" data-note="cells" data-v="${c}">${c}</button>`).join("")}</span></span>
+          <span class="np-field"><small>Stickers</small><span class="np-opts">${["red", "blue", "green", "yellow"].map(c => `<button type="button" class="np-dot" data-note="stickers" data-v="${c}" style="--c:${COLOUR[c]}" title="${c}"></button>`).join("")}<button type="button" data-note="stickers" data-v="none">none</button></span></span>
+          <span class="np-field"><small>Antenna</small><span class="np-opts"><button type="button" data-note="antenna" data-v="1">yes</button><button type="button" data-note="antenna" data-v="0">no</button></span></span>
+          <span class="np-field"><small>Casing</small><span class="np-opts">${["steel", "olive", "navy", "orange"].map(c => `<button type="button" data-note="casing" data-v="${c}">${cap(c)}</button>`).join("")}</span></span>
+        </div>`;
+      const inp = $("npStamp");
+      let t = 0;
+      // the stamp is sent a moment after typing stops (or straight away on leaving the box); until the server has
+      // it, other updates mustn't put the old stamp back in the box
+      const flush = () => { clearTimeout(t); if (stampPending != null) { api && api.send("note", { k: "stamp", v: stampPending }); stampPending = null; } };
+      inp.addEventListener("input", () => {
+        inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+        stampPending = inp.value;
+        clearTimeout(t); t = setTimeout(flush, 250);
+      });
+      inp.addEventListener("blur", flush);
+    }
+    pad.classList.toggle("folded", npFolded);
+    pad.querySelector("[data-note-fold]").setAttribute("aria-expanded", String(!npFolded));
+    const inp = $("npStamp");
+    if (inp && document.activeElement !== inp && stampPending == null && inp.value !== n.stamp) inp.value = n.stamp;
+    pad.querySelectorAll("[data-note]").forEach(b => {
+      const k = b.dataset.note, v = b.dataset.v;
+      let on = false;
+      if (k === "cells") on = n.cells != null && String(n.cells) === v;
+      else if (k === "stickers") on = n.stickers != null && (v === "none" ? n.stickers.length === 0 : n.stickers.includes(v));
+      else if (k === "antenna") on = n.antenna != null && (n.antenna ? "1" : "0") === v;
+      else if (k === "casing") on = n.casing === v;
+      b.classList.toggle("on", on);
+    });
+  }
+  let stampPending = null;     // stamp typed but not sent yet
+  let npFolded = false;        // the notepad folded down to its title (handy on phones)
+  function noteClick(b) {
+    const n = (last && last.notes) || {};
+    const k = b.dataset.note, v = b.dataset.v;
+    let val;
+    if (k === "cells") val = String(n.cells) === v ? null : +v;                  // tap again to go back to "don't know"
+    else if (k === "antenna") { const want = v === "1"; val = n.antenna === want ? null : want; }
+    else if (k === "casing") val = n.casing === v ? null : v;
+    else if (k === "stickers") {
+      if (v === "none") val = n.stickers && !n.stickers.length ? null : [];
+      else { const cur = n.stickers || []; val = cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v]; }
+    }
+    api.send("note", { k, v: val });
+    sound("chip");
   }
 
   // ---- HUD, overlays, summary --------------------------------------------------------------------------
@@ -407,6 +553,8 @@
         <div class="ov-kicker">Bomb ${h.n} of ${s.total} · Defuser ${esc(h.who)}</div>
         <h2>${h.ok ? "Defused!" : "BOOM"}</h2>
         <p>${h.ok ? `With ${fmt(h.left)} left on the clock and ${h.strikes} strike${h.strikes === 1 ? "" : "s"}.` : `${esc(h.cause || "It went off")}. ${h.solved} of ${h.mods} modules were done.`}</p>
+        ${h.record ? `<div class="record-flag">${h.record === 1 ? "New squad record" : `Number ${h.record} on the records board`} for ${esc(s.levelNames[h.level] || h.level)}</div>` : ""}
+        ${debrief(h)}
         <p class="muted small">${s.round + 1 < s.total ? `Next up: the next Defuser. Moving on in <span data-until>${Math.ceil(s.until || 0)}</span>s.` : `That was the last bomb. Results in <span data-until>${Math.ceil(s.until || 0)}</span>s.`}</p>
         ${canNext ? `<button type="button" class="btn primary" data-act="next">${s.round + 1 < s.total ? "Next bomb" : "See the results"}</button>` : ""}
       </div>`;
@@ -417,6 +565,31 @@
     void me;
   }
 
+  // The debrief: each module of one bomb, in the order the squad finished them, with its time and strikes.
+  function debrief(h) {
+    if (!h.breakdown || !h.breakdown.length) return "";
+    const names = (last && last.moduleNames) || {};
+    const rows = h.breakdown.slice().sort((a, b) => (a.at == null) - (b.at == null) || (a.at || 0) - (b.at || 0));
+    let prev = 0;
+    return `<ol class="debrief">${rows.map(x => {
+      const took = x.at != null ? x.at - prev : null;
+      if (x.at != null) prev = x.at;
+      const when = x.type === "vent" ? `${x.alarms || 0} alarm${x.alarms === 1 ? "" : "s"}`
+        : x.solved ? `done at ${fmt(x.at)}${took != null ? ` <small>(+${Math.round(took)}s)</small>` : ""}` : "not done";
+      return `<li class="${x.solved ? "ok" : "left"} ${x.strikes ? "struck" : ""}"><span>${esc(names[x.type] || x.type)}</span>
+        <span>${when}</span><span class="db-strikes">${x.strikes ? "✕".repeat(Math.min(x.strikes, 5)) : ""}</span></li>`;
+    }).join("")}</ol>`;
+  }
+
+  // The records board for one level: best defuses, most time left first (kept on the games server).
+  function recordsBoard(s, level) {
+    const rows = (s.records || {})[level] || [];
+    const name = (s.levelNames || {})[level] || level;
+    if (!rows.length) return `<div class="records"><h3>${esc(name)} records</h3><p class="muted small">No ${esc(name)} bomb defused yet. Be the first squad on the board.</p></div>`;
+    return `<div class="records"><h3>${esc(name)} records</h3><ol>${rows.map(r => `<li><b>${fmt(r.left)}</b> left
+      <span>${esc((r.names || []).join(", "))}</span><small>${r.strikes ? `${r.strikes} strike${r.strikes === 1 ? "" : "s"} · ` : ""}${esc(r.day || "")}</small></li>`).join("")}</ol></div>`;
+  }
+
   function drawSummary(s) {
     const won = s.history.filter(h => h.ok).length;
     $("summary").innerHTML = `<div class="sum-card">
@@ -425,7 +598,30 @@
       <table class="sum-table"><thead><tr><th>Bomb</th><th>Defuser</th><th>Result</th><th>Time left</th><th>Strikes</th></tr></thead><tbody>
       ${s.history.map(h => `<tr class="${h.ok ? "ok" : "boom"}"><td>${h.n}</td><td>${esc(h.who)}</td><td>${h.ok ? "Defused" : "BOOM"}</td><td>${h.ok ? fmt(h.left) : "–"}</td><td>${h.strikes}</td></tr>`).join("")}
       </tbody></table>
+      ${awards(s)}
+      ${recordsBoard(s, s.options.level)}
       <p class="muted small">${s.isHost ? "Press Play again for another round with a new manual." : "Waiting for the leader to play again."}</p></div>`;
+  }
+
+  // End of the mission: the toughest module of the night (most strikes) and the quickest single module.
+  function awards(s) {
+    const names = s.moduleNames || {};
+    const strikes = {}, quick = [];
+    for (const h of s.history) {
+      let prev = 0;
+      for (const x of (h.breakdown || []).filter(x => x.at != null).sort((a, b) => a.at - b.at)) {
+        quick.push({ type: x.type, who: h.who, took: x.at - prev }); prev = x.at;
+      }
+      for (const x of h.breakdown || []) if (x.strikes) strikes[x.type] = (strikes[x.type] || 0) + x.strikes;
+    }
+    const worst = Object.entries(strikes).sort((a, b) => b[1] - a[1])[0];
+    const best = quick.sort((a, b) => a.took - b.took)[0];
+    const bits = [];
+    if (worst) bits.push(`<div><small>Toughest module</small><b>${esc(names[worst[0]] || worst[0])}</b><span>${worst[1]} strike${worst[1] === 1 ? "" : "s"}</span></div>`);
+    if (best) bits.push(`<div><small>Quickest module</small><b>${esc(names[best.type] || best.type)}</b><span>${Math.max(1, Math.round(best.took))}s, ${esc(best.who)} on the bomb</span></div>`);
+    const fast = s.history.filter(h => h.ok).sort((a, b) => b.left - a.left)[0];
+    if (fast) bits.push(`<div><small>Cleanest defuse</small><b>Bomb ${fast.n}</b><span>${fmt(fast.left)} to spare, ${esc(fast.who)}</span></div>`);
+    return bits.length ? `<div class="awards">${bits.join("")}</div>` : "";
   }
 
   function drawLobby() {
@@ -435,7 +631,8 @@
         <div><b>1</b><span><strong>One Defuser</strong> sees the bomb. Nobody else does.</span></div>
         <div><b>2</b><span><strong>The Experts</strong> get the field manual. The Defuser doesn't.</span></div>
         <div><b>3</b><span><strong>Talk it through</strong> on Discord before the clock hits zero. The Defuser role moves round every bomb.</span></div>
-      </div></div>`;
+      </div></div>
+      ${last ? recordsBoard(last, (last.options || {}).level || "standard") : ""}`;
   }
 
   // ---- The 3D bomb ----------------------------------------------------------------------------------
@@ -454,7 +651,7 @@
     box.hidden = false;
     if (view3d) { view3d.update(s); fitSoon(); return; }
     if (view3dLoading) return;
-    view3dLoading = import("./bomb3d.js?v=20261224d").then(m => {
+    view3dLoading = import("./bomb3d.js?v=20261229a").then(m => {
       if (!want3d() || !last || !last.bomb) return;
       view3d = m.mount({
         root: box, sound, pics: { RUNES, COLOUR, wavePath },
@@ -533,9 +730,15 @@
     }
     const tabBtn = t.closest(".man-tab");
     if (tabBtn) { showTab(tabBtn.dataset.tab); return; }
+    const noteBtn = t.closest("[data-note]");
+    if (noteBtn && api) { noteClick(noteBtn); return; }
+    if (t.closest("[data-note-fold]")) { npFolded = !npFolded; if (last) drawNotepad(last); fitSoon(); return; }
+    if (t.closest("[data-note-clear]") && api) { api.send("note", { k: "clear" }); const i = $("npStamp"); if (i) i.value = ""; return; }
     const act = t.closest("[data-act]");
     if (act && api) { api.send(act.dataset.act); return; }
     if (!last || last.role !== "defuser" || last.phase !== "live") return;
+    const look = t.closest("[data-look]");
+    if (look) { send({ i: +look.dataset.look, op: "look" }); return; }
     const ventBtn = t.closest("[data-vent-ans]");
     if (ventBtn) { send({ vent: ventBtn.dataset.ventAns }); return; }
     const key = t.closest("[data-key]");
@@ -570,15 +773,33 @@
       const msg = { i: +d.i, op: d.op };
       if (d.k != null) msg.k = +d.k;
       if (d.d != null) msg.d = +d.d;
+      if (d.w != null) { msg.w = +d.w; wcur[bombKey + ":" + d.i] = +d.w; }
       if (d.op === "cut") sound("flick");
       else sound("chip");
       send(msg);
     }
   });
+  let hoverSlot = null;       // the bomb slot the mouse is over (for typing on keypads and Cipher Wheels)
+  document.addEventListener("mouseover", e => { hoverSlot = e.target.closest ? e.target.closest("#bsGrid .slot") : null; });
   document.addEventListener("keydown", e => {
     if (!last || last.role !== "defuser" || last.phase !== "live" || e.target.closest("input, textarea, select")) return;
+    // Typing letters on a Cipher Wheel your mouse is over sets its wheels, left to right (Backspace steps back).
+    // The module under the mouse comes from its slot (slots stay put while modules redraw, :hover doesn't).
+    const under = hoverSlot && hoverSlot.isConnected ? hoverSlot.querySelector(".mod") : null;
+    const cw = under && under.classList.contains("mod-cipher") ? under : null;
+    if (cw) {
+      const i = +cw.dataset.i, k = bombKey + ":" + i;
+      const w = wcur[k] || 0;
+      if (/^[a-z]$/i.test(e.key)) { send({ i, op: "set", w, l: e.key.toUpperCase() }); wcur[k] = (w + 1) % 3; sound("chip"); }
+      else if (e.key === "Backspace") wcur[k] = (w + 2) % 3;
+      else if (e.key === "Enter") send({ i, op: "open" });
+      else return;
+      e.preventDefault();
+      render(last, api);
+      return;
+    }
     // Typing digits goes to the keypad your mouse is over.
-    const over = document.querySelector(".mod-word:hover, .mod-math:hover");
+    const over = under && (under.classList.contains("mod-word") || under.classList.contains("mod-math")) ? under : null;
     if (!over) return;
     const i = +over.dataset.i, k = bombKey + ":" + i;
     typed[k] = typed[k] || "";
@@ -650,8 +871,14 @@
       return;
     }
     $("summary").hidden = true;
-    a.status(`BOMB ${s.round + 1} OF ${s.total}`, s.role === "defuser" ? "You're the Defuser" : `Defuser: ${s.defuserName}`,
-      s.role === "defuser" ? "bad" : "go");
+    const lastH = s.history[s.history.length - 1];
+    if (s.phase === "result" && lastH) {
+      // "DEFUSED" / "BOOM" on the plaque between bombs (the host's voice lines listen for these words)
+      a.status(lastH.ok ? (lastH.record === 1 ? "DEFUSED! NEW RECORD" : "DEFUSED!") : "BOOM!", `Bomb ${lastH.n} of ${s.total}`, lastH.ok ? "win" : "bad");
+    } else {
+      a.status(`BOMB ${s.round + 1} OF ${s.total}`, s.role === "defuser" ? "You're the Defuser" : `Defuser: ${s.defuserName}`,
+        s.role === "defuser" ? "bad" : "go");
+    }
     $("hud").hidden = false;
     drawHud(s);
     const showBomb = !!s.bomb && (s.role !== "expert" || s.phase === "result");
@@ -677,6 +904,7 @@
     options: [
       { key: "level", label: "Difficulty", choices: [["standard", "Standard: 5 modules, 5 minutes"], ["training", "Training: 3 modules, 5 minutes"], ["hard", "Hard: 7 modules + vent, 6 minutes"], ["expert", "Expert: 9 modules + vent, 7 minutes, 2 strikes"]] },
       { key: "rounds", label: "Bombs", choices: [["1", "Everyone defuses once"], ["2", "Everyone defuses twice"], ["0", "Just one bomb"]] },
+      { key: "manual", label: "Manual", choices: [["all", "Every Expert has the whole manual"], ["split", "Split the pages between the Experts (best with 3+)"]] },
     ],
     myTurn: s => s.started && !s.over && s.role === "defuser" && s.phase === "brief",
     iWon: s => !!s.teamWin,
@@ -694,6 +922,9 @@
       <li>A wrong move is a <b>strike</b> and takes 15 seconds off the clock. Too many strikes and it goes off.</li>
       <li>On Hard and Expert, the <b>Pressure Vent</b> alarm goes off now and then. Answer it within 30 seconds.</li>
       <li>The manual is a new edition every game, so you can't learn the answers by heart. The Defuser role moves round after each bomb.</li>
+      <li><b>Split the manual</b> (a lobby option): each Expert holds only some pages, dealt again every bomb, so everyone has a job. The casing page is for everyone.</li>
+      <li>Experts share a <b>casing notepad</b>. Fill it in and every "if ..." line in the manual shows whether your notes say yes or no.</li>
+      <li>The Defuser can tap a module's name (or lean in on the 3D bomb) to light up its page for the Experts.</li>
       <li>The leader can hand the bomb to someone else with Skip turn if the Defuser drops out.</li>
     </ol>`,
     render,
