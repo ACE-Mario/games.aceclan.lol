@@ -23,6 +23,13 @@ backed it scores, more the fewer people backed it, and whoever wrote it gets a b
 it happened, so the page can show a recap of the night in order. Players can pick their own card by hand
 instead of being dealt one, and a card can be copied as the start of a new one (next year's show).
 
+Odds (Dec 29): before the lock, everyone can rate each prediction "likely", "maybe" or "long shot". The crowd's
+average turns into a chance (CHANCE below), which is used three ways: dealt cards take an even spread of
+likely and unlikely predictions and are laid out so every line is about as hard as every other (_stratified,
+_arrange; "balance" does the same for the shared card), the page works out each card's live chance of
+finishing next (a quick simulation in bingo.js), and the recap ranks who read the show best (_reads: a
+Brier score over the predictions they rated, stamped = happened).
+
 Not a SeatedGame: no seats, turns or phases, everyone in the room edits the one card. State:
     card, slug, title       the card's name (fixed), its file name, and the heading typed on it
     size, free, grid        n x n places in reading order, each a square id or FREE
@@ -32,14 +39,16 @@ Not a SeatedGame: no seats, turns or phases, everyone in the room edits the one 
     cards                   {pid: {"grid", "size", "picked"}}: players' own cards; names = {pid: name} (for people gone)
     made, places, calls     lines per card ("" = the shared card), the finishing order, the last BINGO calls (seq)
     goal, backs             what wins (a GOALS key); {pid: [square ids they called]}
+    odds                    {square id: {pid: 0 likely / 1 maybe / 2 long shot}}: everyone's rating
     holds                   {square id or "title": pid typing in it} (not saved)
     locked, owner, created, deleted, dirty, changed   lock / maker / file bookkeeping (saved SAVE_AFTER s later)
 
 Page -> server: size, free, shuffle, pick, move ({from, to} places), add, import, delete, clear_card, deal, own,
-drop_card, back, goal, mark, clear_marks, lock, delete_card; live "relay" messages: hold, free, text. Nothing is
+drop_card, back, odds, balance, goal, mark, clear_marks, lock, delete_card; live "relay" messages: hold, free, text. Nothing is
 hidden: everyone sees the whole card, every own card and every call.
 """
 import json
+import math
 import os
 import random
 import re
@@ -61,6 +70,10 @@ WRITER_BONUS = 3                   # points to whoever wrote a prediction that h
 GOALS = {"line": "a line", "two": "two lines", "x": "an X", "corners": "the four corners",
          "edge": "the outside edge", "full": "the whole card"}
 FREE = "free"                      # the free middle square's place in a grid
+ODDS = ("likely", "maybe", "long shot")   # what a rating means, by its number
+CHANCE = (0.75, 0.45, 0.15)        # the chance each rating stands for (the crowd's chance = the average of these)
+UNRATED = 0.4                      # the chance of a prediction nobody has rated yet
+MIN_READS = 5                      # predictions you must rate to be ranked in "who read the show best"
 
 SAVE_DIR = os.environ.get("ACE_BINGO_DIR") or os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "saved", "bingo")
@@ -208,7 +221,7 @@ def _cards():
 
 
 SAVED_KEYS = ("title", "size", "free", "grid", "ideas", "squares", "marks", "cards", "names", "locked", "made",
-              "goal", "places", "times", "backs", "seq")
+              "goal", "places", "times", "backs", "seq", "odds")
 
 
 def ordinal(n):
@@ -226,7 +239,7 @@ class Bingo:
         s = {"card": name, "slug": slug_of(name), "title": name, "size": 5, "free": True,
              "grid": [], "ideas": [], "squares": {}, "marks": {}, "cards": {}, "names": {},
              "locked": False, "made": {}, "holds": {}, "calls": [], "seq": 0, "log": [],
-             "goal": "line", "places": [], "times": {}, "backs": {},
+             "goal": "line", "places": [], "times": {}, "backs": {}, "odds": {},
              "owner": None, "created": int(time.time()), "deleted": False, "dirty": True, "changed": 0.0}
         self._layout(s, 5, True)
         src = slug_of(str((options or {}).get("copy") or ""))
@@ -288,6 +301,8 @@ class Bingo:
             s["times"].pop(sid, None)
         for pid in list(s["backs"]):
             s["backs"][pid] = [i for i in s["backs"][pid] if i in s["squares"]]
+        for sid in [k for k in s.get("odds", {}) if k not in s["squares"]]:
+            del s["odds"][sid]
 
     def _layout(self, s, size, free):
         """Make the grid size x size, keeping the predictions in reading order; extras go to the ideas list."""
@@ -326,6 +341,67 @@ class Bingo:
                 seen.add(k)
                 out.append(sid)
         return out
+
+    # ---- Odds: the crowd's chance of each prediction, and fair cards from it -------------------
+    def _chance(self, s, sid):
+        """The crowd's chance (0-1) that this prediction happens: the average of everyone's ratings, or UNRATED."""
+        votes = list((s.get("odds") or {}).get(sid, {}).values())
+        return sum(CHANCE[v] for v in votes) / len(votes) if votes else UNRATED
+
+    def _stratified(self, s, pool, need):
+        """`need` predictions from `pool` with the same spread of odds as the whole pool: the pool is sorted from
+        likeliest to least likely and one is picked at random from each of `need` equal slices. So nobody gets
+        a card of only sure things (or only long shots) by luck of the draw. Ties are broken at random."""
+        ids = list(pool)
+        random.shuffle(ids)
+        ids.sort(key=lambda i: -self._chance(s, i))      # sort is stable, so equal chances stay shuffled
+        n = len(ids)                                     # slice k is ids[k*n//need : (k+1)*n//need], never empty as n >= need
+        return [ids[random.randrange(k * n // need, (k + 1) * n // need)] for k in range(need)]
+
+    def _arrange(self, s, grid, size, tries=900):
+        """Lay a card out so its lines are about equally hard. A line's chance is the product of its squares'
+        chances, so its "hardness" is the sum of their logs; this swaps squares at random and keeps a swap when
+        the spread (variance) of the line hardnesses doesn't get worse. The free square stays in the middle.
+        Returns a new grid list."""
+        grid = list(grid)
+        places = [i for i, g in enumerate(grid) if g != FREE]
+        if len(places) < 2:
+            return grid
+        lines = lines_of(size, False)
+        logs = {g: math.log(max(0.02, self._chance(s, g))) for g in grid if g != FREE}
+        def spread(gr):
+            sums = [sum(logs.get(gr[i], 0.0) for i in line) for line in lines]
+            mean = sum(sums) / len(sums)
+            return sum((v - mean) ** 2 for v in sums)
+        ids = [grid[i] for i in places]
+        random.shuffle(ids)
+        for i, g in zip(places, ids):
+            grid[i] = g
+        best = spread(grid)
+        for _ in range(tries):
+            a, b = random.sample(places, 2)
+            grid[a], grid[b] = grid[b], grid[a]
+            now = spread(grid)
+            if now <= best:
+                best = now
+            else:
+                grid[a], grid[b] = grid[b], grid[a]
+        return grid
+
+    def _reads(self, s):
+        """Who read the show best: for everyone who rated at least MIN_READS predictions, 100 x (1 - their Brier
+        score), where a stamped prediction counts as "happened" and every other one as "not (yet)". 100 would
+        be a perfect read; saying "maybe" to everything lands about 75. Best first."""
+        per = {}
+        for sid, votes in (s.get("odds") or {}).items():
+            if not self._filled(s, sid):
+                continue
+            hit = 1.0 if sid in s["marks"] else 0.0
+            for pid, v in votes.items():
+                per.setdefault(pid, []).append((CHANCE[v] - hit) ** 2)
+        out = [{"pid": pid, "score": round(100 * (1 - sum(e) / len(e))), "rated": len(e)}
+               for pid, e in per.items() if len(e) >= MIN_READS]
+        return sorted(out, key=lambda r: (-r["score"], -r["rated"]))
 
     # ---- Lines and BINGO calls -------------------------------------------------------------
     def _count(self, s, grid, size):
@@ -463,7 +539,9 @@ class Bingo:
                      places=[p for p in (body.get("places") or []) if isinstance(p, dict) and isinstance(p.get("who"), str)],
                      times={k: int(v) for k, v in (body.get("times") or {}).items() if k in squares and isinstance(v, (int, float))},
                      backs={str(p): [i for i in v if i in squares][:CALLS] for p, v in (body.get("backs") or {}).items()
-                            if isinstance(v, list)})
+                            if isinstance(v, list)},
+                     odds={k: {str(p): v for p, v in r.items() if v in (0, 1, 2)}
+                           for k, r in (body.get("odds") or {}).items() if k in squares and isinstance(r, dict)})
         except (KeyError, TypeError, ValueError, AttributeError):
             pass                                       # an unreadable save: a fresh card with the same name
         return s
@@ -521,7 +599,7 @@ class Bingo:
         s = room.state
         name = room.players[pid]["name"]
         s["names"][pid] = name
-        editing = action in ("size", "free", "shuffle", "move", "add", "delete", "import", "title", "back")
+        editing = action in ("size", "free", "shuffle", "move", "add", "delete", "import", "title", "back", "balance")
         if editing and s["locked"]:
             return "The predictions are locked. The card's maker can unlock them in the Card menu."
         if action in ("deal", "own") and s["locked"] and (s["marks"] or pid in s["cards"]):
@@ -565,16 +643,23 @@ class Bingo:
         elif action == "pick":
             if s["locked"]:
                 return "The predictions are locked. The card's maker can unlock them in the Card menu."
-            pool = self._all_predictions(s)
+            pool = self._unique(s, self._all_predictions(s))
             places = [i for i, g in enumerate(s["grid"]) if g != FREE]
-            random.shuffle(pool)
-            chosen = pool[:len(places)]
-            rest = pool[len(places):]
+            # An even spread of odds when there are enough to choose from (see _stratified), else all of them.
+            chosen = self._stratified(s, pool, len(places)) if len(pool) > len(places) else list(pool)
+            rest = [i for i in self._all_predictions(s) if i not in chosen]
+            random.shuffle(chosen)
             for i in places:
                 s["grid"][i] = chosen.pop() if chosen else self._blank(s)
             s["ideas"] = rest
+            s["grid"] = self._arrange(s, s["grid"], s["size"])
             self._tidy(s)
             self._log(s, f"{name} picked the card's squares at random from every prediction.")
+        elif action == "balance":                          # lay the shared card out so every line is about as hard
+            if not any(self._filled(s, g) for g in s["grid"] if g != FREE):
+                return "Put some predictions on the card first."
+            s["grid"] = self._arrange(s, s["grid"], s["size"])
+            self._log(s, f"{name} evened out the card's lines by their odds.")
         elif action == "move":
             a, b = self._place(s, data.get("from")), self._place(s, data.get("to"))
             if not a or not b or a == b:
@@ -679,9 +764,10 @@ class Bingo:
             need = size * size - (1 if mid is not None else 0)
             if len(pool) < need:
                 return f"There are {len(pool)} predictions. Your own {size}×{size} card needs at least {need}: add more ideas first."
-            grid = random.sample(pool, need)
+            grid = self._stratified(s, pool, need)       # an even spread of likely and unlikely predictions
             if mid is not None:
                 grid.insert(mid, FREE)
+            grid = self._arrange(s, grid, size)           # and every line about as hard as the others
             s["cards"][pid] = {"grid": grid, "size": size}
             s["made"][pid] = self._count(s, grid, size)
             self._log(s, f"{name} got their own card.")
@@ -712,6 +798,24 @@ class Bingo:
                     mine.append(sid)
             elif sid in mine:
                 mine.remove(sid)
+            self._changed(s)
+            return None
+        elif action == "odds":                             # rate a prediction: 0 likely, 1 maybe, 2 long shot, None = clear
+            if s["locked"]:
+                return "The odds are locked along with the predictions."
+            sid = str(data.get("id", ""))
+            if not self._filled(s, sid):
+                return None
+            v = data.get("v")
+            if isinstance(v, bool):                        # True == 1 in Python: not a rating
+                return None
+            rates = s["odds"].setdefault(sid, {})
+            if v in (0, 1, 2):
+                rates[pid] = v
+            else:
+                rates.pop(pid, None)
+            if not rates:
+                del s["odds"][sid]
             self._changed(s)
             return None
         elif action == "goal":
@@ -819,6 +923,8 @@ class Bingo:
             "calls": s["calls"][-5:], "names": s["names"],
             "goal": s.get("goal", "line"), "goals": GOALS, "places": s["places"], "times": s["times"],
             "backs": s["backs"], "maxCalls": CALLS, "scores": self._scores(s), "writerBonus": WRITER_BONUS,
+            "odds": s.get("odds", {}), "oddsNames": ODDS, "chances": CHANCE, "unrated": UNRATED,
+            "reads": self._reads(s), "minReads": MIN_READS,
             "colours": {p: n for n, p in enumerate(room.players)},
             "log": s["log"][-12:], "limits": {"text": MAX_TEXT, "title": MAX_TITLE, "ideas": MAX_IDEAS},
         }

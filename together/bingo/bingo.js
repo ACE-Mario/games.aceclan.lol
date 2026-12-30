@@ -20,6 +20,10 @@
   let editing = null;             // { id, el (textarea), cell, last } while you type in a square or idea
   let lastSeq = null, noteTimer = 0, leaveCard = null;
   let picking = null;             // { grid } while you build your own card by hand
+  let tv = false, tvMode = null;  // big screen on, and the mode to go back to after it
+  let fresh = {};                 // square id -> until when it flashes (someone else just stamped it)
+  let lastNeed = null;            // squares your own card still needed last time (for the "One away!" note)
+  let raceMemo = { key: "", out: {} };   // the last race simulation, kept until something it depends on changes
   const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.5 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.5 6.6-.8z"/></svg>';
   const MEDALS = ["🥇", "🥈", "🥉"];
   const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th"));
@@ -253,6 +257,7 @@
   // ---- Room updates --------------------------------------------------------------------------
   function onState(s) {
     const first = !state;
+    const oldMarks = state ? state.marks : null;
     state = s;
     me = s.you;
     if (s.card) room = s.card.slug;
@@ -266,6 +271,7 @@
       document.title = s.card.name + " · ACE Bingo";
     }
     if (view && !s.cards[view]) view = "";
+    if (first && s.cards[s.you]) lastNeed = needOf(s.cards[s.you].grid, s.cards[s.you].size, s.goal).left;
     if (s.locked && editing) stopEdit(false);
     if (picking && picking.size !== s.size) { picking = null; note("The card size changed, so picking your card started again."); }
     // BINGO calls the server made since the last update (not the old ones from before we arrived).
@@ -281,7 +287,33 @@
       FX.confetti(mine || c.who === "" ? 220 : 120);
       FX.sound("win");
     }
+    if (oldMarks) tellNews(oldMarks);
     render();
+    if (first && new URLSearchParams(location.search).get("tv") === "1") setTv(true);
+  }
+
+  function tellNews(oldMarks) {
+    // Stamps someone else just made flash on the card, with a note saying who and what. And when your own card
+    // gets down to one square left, a note says which prediction would win it for you.
+    const news = Object.keys(state.marks).filter(id => !(id in oldMarks) && state.marks[id] !== me && state.squares[id]);
+    const until = Date.now() + 1600;
+    news.forEach(id => { fresh[id] = until; });
+    if (news.length) {
+      const id = news[0], text = state.squares[id].text;
+      note(news.length === 1 ? `${nameOf(state.marks[id])} stamped “${text.length > 60 ? text.slice(0, 58) + "…" : text}”`
+        : `${news.length} new stamps, from ${[...new Set(news.map(i => nameOf(state.marks[i])))].join(" and ")}`);
+      setTimeout(() => state && render(), 1700);
+    }
+    const mine = state.cards[me];
+    const placed = (state.places || []).some(p => p.who === me);
+    if (!mine || placed) { lastNeed = null; return; }
+    const nd = needOf(mine.grid, mine.size);
+    if (nd.left === 1 && lastNeed !== null && lastNeed > 1) {
+      const texts = [...nd.cells].map(i => mine.grid[i]).filter(filled).map(id => `“${state.squares[id].text}”`);
+      note(`One away! ${texts.length > 2 ? `Any of ${texts.length} squares wins it` : "You need " + texts.join(" or ")}.`);
+      FX.sound("chime");
+    }
+    lastNeed = nd.left;
   }
 
   function onLive(m) {
@@ -297,6 +329,111 @@
       }
     }
     render();
+  }
+
+  // ---- Odds: everyone rates each prediction likely / maybe / long shot ---------------------------
+  // The server keeps every rating (state.odds = {id: {pid: 0|1|2}}) and the chance each one stands for
+  // (state.chances); a prediction's crowd chance is the average. The same sums are in bingo.py (_chance).
+  const ODDS_SHORT = ["Likely", "Maybe", "Long shot"];
+  const votesOf = id => (state.odds && state.odds[id]) || {};
+  function chanceOf(id) {
+    const v = Object.values(votesOf(id)), C = state.chances || [0.75, 0.45, 0.15];
+    return v.length ? v.reduce((a, x) => a + C[x], 0) / v.length : (state.unrated ?? 0.4);
+  }
+  function tierOf(id) {                      // the crowd's rating rounded to the nearest one, -1 if nobody rated it
+    const v = Object.values(votesOf(id));
+    return v.length ? Math.round(v.reduce((a, x) => a + x, 0) / v.length) : -1;
+  }
+  function drawOdds(btn, id) {
+    // The odds tag: the crowd's rating in its colour, ringed when you've rated it too. Pressing it changes yours.
+    const votes = votesOf(id), n = Object.keys(votes).length, t = tierOf(id), mine = votes[me];
+    btn.hidden = !filled(id);
+    btn.className = "sq-odds" + (t >= 0 ? " t" + t : "") + (mine !== undefined ? " mine" : "");
+    btn.querySelector("span").textContent = t >= 0 ? ODDS_SHORT[t] : "Odds?";
+    btn.title = (t >= 0 ? `The room says: ${ODDS_SHORT[t].toLowerCase()} (${Math.round(chanceOf(id) * 100)}%, ${n} rating${n === 1 ? "" : "s"})`
+      : "Nobody has rated this yet") + (mine !== undefined ? ` · you said ${ODDS_SHORT[mine].toLowerCase()}` : "")
+      + (state.locked ? " · the odds are locked" : " · press to give your rating");
+    btn.disabled = !!state.locked;
+  }
+  function cycleOdds(id) {
+    // none -> likely -> maybe -> long shot -> none. Shown straight away; the server's view follows.
+    const mine = votesOf(id)[me];
+    const v = mine === undefined ? 0 : mine === 2 ? null : mine + 1;
+    state.odds = state.odds || {};
+    const r = state.odds[id] = { ...(state.odds[id] || {}) };
+    if (v === null) delete r[me]; else r[me] = v;
+    action("odds", { id, v });
+    FX.sound("chip");
+    render();
+  }
+
+  // ---- What a card still needs, and who's likely to finish next ------------------------------------
+  function linesOf(size) {                   // rows, columns, then the two diagonals (same order as bingo.py)
+    const lines = [];
+    for (let r = 0; r < size; r++) lines.push([...Array(size)].map((_, c) => r * size + c));
+    for (let c = 0; c < size; c++) lines.push([...Array(size)].map((_, r) => r * size + c));
+    lines.push([...Array(size)].map((_, i) => i * size + i), [...Array(size)].map((_, i) => i * size + size - 1 - i));
+    return lines;
+  }
+  function goalShapes(goal, size) {
+    // The sets of places that win, for every goal but "two" (any two lines, worked out in needOf / finishAt).
+    const all = [...Array(size * size).keys()], L = linesOf(size);
+    if (goal === "x") return [[...new Set([...L[L.length - 2], ...L[L.length - 1]])]];
+    if (goal === "corners") return [[0, size - 1, size * (size - 1), size * size - 1]];
+    if (goal === "edge") return [all.filter(i => i < size || i >= size * (size - 1) || i % size === 0 || i % size === size - 1)];
+    if (goal === "full") return [all];
+    return L;                                // "line": any one of them
+  }
+  function needOf(grid, size, goal = state.goal) {
+    // How many more stamps this card needs to win, and which places would get it there (the best shapes' gaps).
+    const done = grid.map(g => g === FREE || (g in state.marks));
+    const gaps = set => set.filter(i => !done[i]);
+    let shapes = goalShapes(goal, size).map(gaps);
+    if (goal === "two") {
+      const L = linesOf(size).map(gaps);
+      shapes = [];
+      for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) shapes.push([...new Set([...L[a], ...L[b]])]);
+    }
+    const left = Math.min(...shapes.map(x => x.length));
+    const cells = new Set();
+    for (const x of shapes) if (x.length === left) x.forEach(i => cells.add(i));
+    return { left, cells };
+  }
+  function finishAt(goal, size, t) {
+    // When a card meets the goal, given the time each place gets stamped (0 = already, Infinity = never).
+    const last = set => { let m = 0; for (const i of set) if (t[i] > m) m = t[i]; return m; };
+    if (goal === "two") { const ts = linesOf(size).map(last).sort((a, b) => a - b); return ts[1]; }
+    return Math.min(...goalShapes(goal, size).map(last));
+  }
+  function raceOdds() {
+    // A quick simulation of the rest of the show, 1500 times: each prediction not stamped yet happens with the
+    // room's chance, at a random moment. Counts how often each unplaced own card finishes first among them
+    // ("next") and how often it finishes at all. Kept until the stamps, odds, cards or goal change.
+    const placed = new Set((state.places || []).map(p => p.who));
+    const racers = Object.entries(state.cards).filter(([pid]) => !placed.has(pid));
+    const key = JSON.stringify([Object.keys(state.marks).sort(), state.odds, racers.map(([p, c]) => [p, c.grid]), state.goal]);
+    if (key === raceMemo.key) return raceMemo.out;
+    const ids = [...new Set(racers.flatMap(([, c]) => c.grid).filter(g => g !== FREE && !(g in state.marks)))];
+    const chance = Object.fromEntries(ids.map(id => [id, filled(id) ? chanceOf(id) : 0]));
+    const out = Object.fromEntries(racers.map(([pid]) => [pid, { next: 0, finish: 0, share: 0 }]));
+    const RUNS = 1500, when = {};
+    let anyone = 0;                          // runs where at least one card got there
+    for (let run = 0; run < RUNS; run++) {
+      for (const id of ids) when[id] = Math.random() < chance[id] ? Math.random() : Infinity;
+      let best = Infinity, who = null;
+      for (const [pid, c] of racers) {
+        const t = c.grid.map(g => g === FREE || (g in state.marks) ? 0 : when[g]);
+        const at = finishAt(state.goal, c.size, t);
+        if (at < Infinity) out[pid].finish++;
+        if (at < best) { best = at; who = pid; }
+      }
+      if (who) { out[who].next++; anyone++; }
+    }
+    // share = "if anybody gets there, how likely is it this card": the number on the bar (they add up to 100%).
+    for (const r of Object.values(out)) { r.share = anyone ? r.next / anyone : 0; r.next /= RUNS; r.finish /= RUNS; }
+    out[""] = { anyone: anyone / RUNS };
+    raceMemo = { key, out };
+    return out;
   }
 
   // ---- Drawing the card ------------------------------------------------------------------------
@@ -327,10 +464,7 @@
   }
   function winLines(grid, size) {
     const done = grid.map(g => g === FREE || (g in state.marks));
-    const lines = [];
-    for (let r = 0; r < size; r++) lines.push([...Array(size)].map((_, c) => r * size + c));
-    for (let c = 0; c < size; c++) lines.push([...Array(size)].map((_, r) => r * size + c));
-    lines.push([...Array(size)].map((_, i) => i * size + i), [...Array(size)].map((_, i) => i * size + size - 1 - i));
+    const lines = linesOf(size);
     const win = new Set();
     let n = 0;
     for (const l of lines) if (l.every(i => done[i])) { n++; l.forEach(i => win.add(i)); }
@@ -362,7 +496,7 @@
     $("ideasBox").hidden = recap;
     document.querySelector(".bg-col #card").hidden = recap;
     if (recap) renderRecap();
-    else { renderGrid(); renderIdeas(); }
+    else { renderGrid(); renderIdeas(); renderRace(); }
     renderDock();
     renderPanel();
   }
@@ -430,10 +564,14 @@
       cell.setAttribute("role", "gridcell");
       cell.innerHTML = '<span class="sq-text"></span><span class="sq-hold"></span><span class="stamp" aria-hidden="true"></span>' +
         '<button class="sq-del" type="button" tabindex="-1" title="Rub this square out" aria-label="Rub out">×</button>' +
-        `<button class="sq-call" type="button" tabindex="-1" aria-label="Call it">${STAR}<i></i></button>`;
+        `<button class="sq-call" type="button" tabindex="-1" aria-label="Call it">${STAR}<i></i></button>` +
+        '<button class="sq-odds" type="button" tabindex="-1" aria-label="Odds"><span></span></button>';
       g.append(cell);
     }
     const { n, win } = winLines(grid, size);
+    // In Play (or on someone's own card), the squares that would meet the goal right now glow.
+    const nd = (mode === "play" || own || tv) && !picking ? needOf(grid, size) : null;
+    const now = Date.now();
     grid.forEach((id, i) => {
       const cell = g.children[i];
       cell.dataset.place = "g:" + i;
@@ -447,7 +585,10 @@
       cell.classList.toggle("marked", !isFree && id in state.marks);
       cell.classList.toggle("win", win.has(i));
       cell.classList.toggle("pickslot", !!picking && !isFree && !id);
+      cell.classList.toggle("need", !!nd && nd.left === 1 && nd.cells.has(i) && !isFree && !(id in state.marks));
+      cell.classList.toggle("fresh", (fresh[id] || 0) > now);
       drawCall(cell.querySelector(".sq-call"), id);
+      drawOdds(cell.querySelector(".sq-odds"), id);
       const holder = !isFree && holds[id] && holds[id] !== me ? holds[id] : null;
       cell.classList.toggle("held", !!holder);
       const ht = cell.querySelector(".sq-hold");
@@ -491,7 +632,7 @@
     $("ideasHelp").textContent = picking ? "Tap a prediction to put it on your card. Tap a square on your card to take it off."
       : playList
       ? "Tap one when it happens. The stamp shows on every card that has it."
-      : state.locked ? "The predictions are locked." : "Predictions that aren't on the card yet. Drag one onto a square to swap it in.";
+      : state.locked ? "The predictions are locked." : "Predictions that aren't on the card yet. Drag one onto a square to swap it in. Tap a tag to rate the odds.";
     $("addForm").hidden = playList || !!state.locked;
     $("addToCard").parentElement.hidden = playList || !!state.locked;
     const keepEditing = editing && editing.cell && list.contains(editing.cell) ? editing : null;
@@ -506,6 +647,7 @@
         li.className = "idea";
         li.innerHTML = '<span class="idea-stamp" aria-hidden="true"></span><span class="sq-text"></span><span class="sq-hold"></span>' +
           `<button class="sq-call" type="button" aria-label="Call it">${STAR}<i></i></button>` +
+          '<button class="sq-odds" type="button" aria-label="Odds"><span></span></button>' +
           '<button class="idea-del" type="button" title="Take it off the list" aria-label="Take it off the list">×</button>';
       }
       li.dataset.id = id;
@@ -516,6 +658,8 @@
       li.classList.toggle("marked", id in state.marks);
       li.classList.toggle("oncard", playList && shown().grid.includes(id));
       drawCall(li.querySelector(".sq-call"), id);
+      drawOdds(li.querySelector(".sq-odds"), id);
+      li.classList.toggle("fresh", (fresh[id] || 0) > Date.now());
       li.querySelector(".sq-hold").textContent = holder ? nameOf(holder) : "";
       if (holder) li.style.setProperty("--pc", colourOf(holder));
       if (id in state.marks) li.style.setProperty("--stamp", colourOf(state.marks[id]));
@@ -532,6 +676,79 @@
       li.textContent = playList ? "No predictions yet." : "No spare ideas. Add some below, or type straight into the card.";
       list.append(li);
     } else list.querySelectorAll(".idea-empty").forEach(e => e.remove());
+  }
+
+  function renderRace() {
+    // The race box (Play, own cards, big screen): every own card with how many squares it still needs and its
+    // chance of finishing next. Pressing a row shows that card. On the big screen, the latest stamps too.
+    const box = $("race"), list = $("raceList");
+    const cards = Object.entries(state.cards);
+    box.hidden = !(mode === "play" || view || tv) || !!picking || !cards.length;
+    const recent = $("recentBox");
+    recent.hidden = !tv;
+    if (tv) renderRecent();
+    if (box.hidden) return;
+    const odds = raceOdds();
+    const placeOf = {};
+    (state.places || []).filter(p => p.who).forEach((p, i) => { placeOf[p.who] = i + 1; });
+    const rows = cards.map(([pid, c]) => ({ pid, c, need: needOf(c.grid, c.size).left, place: placeOf[pid], o: odds[pid] }))
+      .sort((a, b) => (a.place || 99) - (b.place || 99) || a.need - b.need || ((b.o && b.o.next) || 0) - ((a.o && a.o.next) || 0));
+    list.innerHTML = "";
+    for (const r of rows) {
+      const li = document.createElement("li");
+      li.className = "race-row" + (r.pid === view ? " on" : "") + (r.place ? " done" : r.need === 1 ? " hot" : "");
+      li.style.setProperty("--pc", colourOf(r.pid));
+      li.innerHTML = '<b class="r-name"></b><span class="r-need"></span><span class="r-bar"><i></i></span><span class="r-pct"></span>';
+      li.querySelector(".r-name").textContent = r.pid === me ? "You" : r.c.name;
+      li.querySelector(".r-need").textContent = r.place ? `${MEDALS[r.place - 1] || ordinal(r.place)} BINGO` : `${r.need} to go`;
+      const pct = r.place ? 100 : Math.round(((r.o && r.o.share) || 0) * 100);
+      li.querySelector(".r-bar i").style.width = pct + "%";
+      li.querySelector(".r-pct").textContent = r.place ? "" : pct + "%";
+      li.title = r.place ? `Finished ${ordinal(r.place)}` : `${r.need} more stamp${r.need === 1 ? "" : "s"} needed · ${pct}% of the times anyone finishes next, it's this card · `
+        + `${Math.round(((r.o && r.o.finish) || 0) * 100)}% chance it finishes at all, going by the room's odds`;
+      li.addEventListener("click", () => { if (editing) stopEdit(true); view = r.pid; render(); });
+      list.append(li);
+    }
+    // How likely anyone gets there at all (a 5×5 line of maybes often doesn't happen).
+    const any = odds[""] ? Math.round(odds[""].anyone * 100) : null;
+    $("raceNote").hidden = any === null || rows.every(r => r.place);
+    const someoneElse = (state.places || []).some(p => p.who) ? "someone else" : "someone";   // once a card has finished
+    $("raceNote").textContent = any === null ? ""
+      : `${any}% chance ${someoneElse} gets ${(state.goals || {})[state.goal] || "a line"} tonight, going by the room's odds.`;
+  }
+  function renderRecent() {
+    // Big screen: the last six stamps, newest first, with when they happened.
+    const times = state.times || {}, ol = $("recent");
+    const ids = Object.keys(state.marks).filter(id => state.squares[id]).sort((a, b) => (times[b] || 0) - (times[a] || 0)).slice(0, 6);
+    ol.innerHTML = "";
+    for (const id of ids) {
+      const li = document.createElement("li");
+      li.style.setProperty("--stamp", colourOf(state.marks[id]));
+      li.className = (fresh[id] || 0) > Date.now() ? "fresh" : "";
+      li.innerHTML = '<span class="dot"></span><b></b><span class="t"></span>';
+      li.querySelector("b").textContent = state.squares[id].text;
+      li.querySelector(".t").textContent = (times[id] ? clock(times[id]) : "") + " · " + nameOf(state.marks[id]);
+      ol.append(li);
+    }
+    if (!ids.length) ol.innerHTML = '<li class="muted">Nothing stamped yet.</li>';
+  }
+
+  // ---- Big screen: the card, the race and the latest stamps, for a TV or a stream --------------------
+  function setTv(on) {
+    if (on === tv) return;
+    tv = on;
+    if (editing) stopEdit(true);
+    if (on) { tvMode = mode; mode = "play"; picking = null; view = ""; }   // the shared card; the race rows switch cards
+    else if (tvMode) { mode = tvMode; tvMode = null; }
+    document.body.classList.toggle("bg-tv", on);
+    $("tvBtn").setAttribute("aria-pressed", String(on));
+    $("tvBtn").querySelector("span").textContent = on ? "Exit big screen" : "Big screen";
+    setPanel(false);
+    try {
+      if (on && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    } catch { /* full screen isn't allowed here (a Discord Activity): the big layout still works */ }
+    render();
   }
 
   function renderDock() {
@@ -562,7 +779,7 @@
     free.setAttribute("aria-pressed", String(!!state.free));
     free.classList.toggle("on", !!state.free);
     free.disabled = state.size % 2 === 0 || !!state.locked;
-    for (const id of ["shuffleBtn", "pickBtn", "pasteBtn"]) $(id).disabled = !!state.locked;
+    for (const id of ["shuffleBtn", "pickBtn", "pasteBtn", "balanceBtn"]) $(id).disabled = !!state.locked;
     const mine = state.cards[me];
     $("dealBtn").querySelector("span").textContent = mine ? "New card for me" : "My own card";
     $("dealBtn").disabled = !!state.locked && (!!mine || Object.keys(state.marks).length > 0);
@@ -703,6 +920,10 @@
       FX.sound(on ? "chip" : "flick");
       return;
     }
+    if (e.target.closest(".sq-odds")) {
+      if (state.locked) return note("The odds are locked along with the predictions.");
+      return cycleOdds(id);
+    }
     if (picking) return pickClick(cell, id);
     if (e.target.closest(".sq-del, .idea-del")) {
       if (!state.locked) action("delete", { id });
@@ -770,6 +991,10 @@
     const preds = state.grid.filter(id => id !== FREE && filled(id)).length + state.ideas.length;
     return { stamped, t0, preds, times };
   }
+  function upsets() {                       // stamped predictions somebody rated, least likely first, top three
+    return Object.keys(state.marks).filter(id => state.squares[id] && Object.keys(votesOf(id)).length)
+      .sort((a, b) => chanceOf(a) - chanceOf(b)).filter(id => chanceOf(id) < 0.35).slice(0, 3);   // leaning "long shot"
+  }
   function renderRecap() {
     const { stamped, t0, preds, times } = recapData();
     $("recapTitle").textContent = state.title || state.card.name;
@@ -812,6 +1037,32 @@
     });
     if (!scores.children.length) scores.innerHTML = '<li class="muted">Nobody made any calls. Star predictions in Make to call them.</li>';
     $("scoreHelp").textContent = `A call that happens scores 10 if only you backed it, less the more people did. Writing one that happens: +${state.writerBonus || 3}.`;
+    // Biggest upsets: what happened that the room rated least likely (only rated predictions count).
+    const ups = $("recapUpsets");
+    ups.innerHTML = "";
+    for (const id of upsets()) {
+      const li = document.createElement("li");
+      li.innerHTML = '<span class="pct"></span><b></b>';
+      li.querySelector(".pct").textContent = Math.round(chanceOf(id) * 100) + "%";
+      li.querySelector("b").textContent = state.squares[id].text;
+      ups.append(li);
+    }
+    if (!ups.children.length) ups.innerHTML = '<li class="muted">No upsets yet. Rate the predictions\' odds before the show to see them here.</li>';
+    // Who read the show best (bingo.py _reads): how close each person's ratings came to what happened.
+    const reads = $("recapReads");
+    reads.innerHTML = "";
+    (state.reads || []).forEach((r, i) => {
+      const li = document.createElement("li");
+      li.style.setProperty("--pc", colourOf(r.pid));
+      li.innerHTML = `<span class="rank">${i + 1}</span><b></b><span class="pts"></span><span class="why"></span>`;
+      li.querySelector("b").textContent = r.pid === me ? "You" : nameOf(r.pid);
+      li.querySelector(".pts").textContent = r.score;
+      li.querySelector(".why").textContent = `rated ${r.rated} prediction${r.rated === 1 ? "" : "s"}`;
+      reads.append(li);
+    });
+    if (!reads.children.length) reads.innerHTML = `<li class="muted">Rate at least ${state.minReads || 5} predictions' odds to be on this list.</li>`;
+    $("readHelp").textContent = "100 would be a perfect read: likely for everything that happened and long shot for the rest. "
+      + "Saying maybe to everything scores about 75. Anything not stamped counts as didn't happen.";
     const tl = $("recapTimeline");
     tl.innerHTML = "";
     for (const id of stamped) {
@@ -830,7 +1081,7 @@
   function downloadRecap() {
     const { stamped, times } = recapData();
     const W = 1200, rows = stamped.length, places = state.places || [], scores = (state.scores || []).slice(0, 8);
-    const H = 300 + Math.max(places.length, scores.length, 1) * 46 + 80 + rows * 44 + 90;
+    const H = 300 + Math.max(places.length, scores.length, 1) * 46 + 80 + rows * 44 + 90 + (upsets().length ? 20 : 0);
     const cv = document.createElement("canvas");
     cv.width = W; cv.height = H;
     const g = cv.getContext("2d");
@@ -845,8 +1096,13 @@
     g.fillText(fit(state.title || state.card.name, W - 140), W / 2, 90);
     g.fillStyle = "#cfc6e6"; g.font = `600 26px ${display}`;
     g.fillText(`${stamped.length} predictions happened · to win: ${(state.goals || {})[state.goal] || "a line"}`, W / 2, 145);
+    const upset = upsets()[0];
+    if (upset) {                               // the night's biggest upset, under the heading
+      g.fillStyle = "#e9dcae"; g.font = `600 24px ${body}`;
+      g.fillText(fit(`Biggest upset: “${state.squares[upset].text}” (${Math.round(chanceOf(upset) * 100)}%)`, W - 160), W / 2, 185);
+    }
     g.textAlign = "left";
-    let y = 215;
+    let y = 215 + (upset ? 20 : 0);
     g.fillStyle = "#f5d77a"; g.font = `700 32px ${display}`;
     g.fillText("FINISHING ORDER", 70, y); g.fillText("WHO CALLED IT", 630, y);
     y += 50;
@@ -1042,7 +1298,7 @@
     $("panelBtn").addEventListener("click", () => setPanel(!document.body.classList.contains("bg-open")));
     $("panelClose").addEventListener("click", () => setPanel(false));
     $("panelShade").addEventListener("click", () => setPanel(false));
-    document.addEventListener("keydown", e => { if (e.key === "Escape" && !editing) setPanel(false); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !editing) { setPanel(false); if (tv && !document.fullscreenElement) setTv(false); } });
     const share = () => copyText(cardLink(room), msg => { $("inviteNote").textContent = msg; note(msg); });
     $("shareBtn").addEventListener("click", share);
     $("copyInvite").addEventListener("click", share);
@@ -1058,6 +1314,7 @@
     for (const b of $("modeSeg").querySelectorAll("button")) b.addEventListener("click", () => {
       if (editing) stopEdit(true);
       if (picking) { picking = null; note("Picking your card was cancelled."); }
+      if (tv) { tvMode = null; setTv(false); }
       mode = b.dataset.mode;
       try { localStorage.setItem("ace-bingo-mode:" + room, mode); } catch { /* blocked storage */ }
       if (mode === "make" && view) view = "";
@@ -1101,6 +1358,8 @@
     $("freeBtn").addEventListener("click", () => action("free", { on: !state.free }));
     $("shuffleBtn").addEventListener("click", () => { action("shuffle"); FX.sound("deal"); });
     $("pickBtn").addEventListener("click", () => { action("pick"); FX.sound("roll"); });
+    $("balanceBtn").addEventListener("click", () => { action("balance"); FX.sound("deal"); });
+    $("tvBtn").addEventListener("click", () => setTv(!tv));
     $("pasteBtn").addEventListener("click", () => { setPanel(true); setTimeout(() => $("pasteText").focus(), 250); });
     $("pasteGo").addEventListener("click", () => {
       const v = $("pasteText").value;

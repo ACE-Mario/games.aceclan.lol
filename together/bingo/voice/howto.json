@@ -25,6 +25,11 @@
     "context": "Start screen explainer, line 5: calls and scoring."
   },
   {
+    "id": "howto-9",
+    "text": "Before the show, rate the odds. Tap the tag on a prediction: likely, maybe, or long shot. Then everyone's own card gets dealt fair, the same mix of sure things and long shots, and in Play the race box shows who's most likely to get there next.",
+    "context": "Start screen explainer, after the calls line: odds and the race. Keep it brisk."
+  },
+  {
     "id": "howto-6",
     "text": "When the show starts, switch to Play. Tap a square the moment it happens and the stamp lands on everyone's card. Each of you can deal yourself your own random card from all the predictions, or pick your own, and then it's a race.",
     "context": "Start screen explainer, line 6: Play mode and own cards."

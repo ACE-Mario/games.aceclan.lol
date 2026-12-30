@@ -13,5 +13,15 @@
     "id": "mode-recap",
     "text": "The recap. Every stamp in the order it happened, the finishing places and the scores for your calls. The download button saves it as a picture.",
     "context": "Plays once, the first time someone opens Recap."
+  },
+  {
+    "id": "tv-on",
+    "text": "Big screen mode. The card, the race and everything that just happened, nice and big. Stick it on the TV and let the show do the work.",
+    "context": "First time someone presses Big screen. Host voice, showy."
+  },
+  {
+    "id": "balance",
+    "text": "Evened out. Every line on the card is now about as likely as every other one, going by your odds. No more lines of sure things.",
+    "context": "First time someone presses the Even out the lines button in Make mode. Matter-of-fact, slightly smug."
   }
 ]
