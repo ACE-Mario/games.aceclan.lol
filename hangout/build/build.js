@@ -21,11 +21,20 @@ const mobile = document.body.classList.contains("touch") || matchMedia("(pointer
 const store = Live.store;
 const API = "/api/hangoutbuild";
 
+// Grid sizes the Grid button steps through (0 = off: things move in 5 cm steps). Kept between visits.
+const GRID_STEPS = [0.5, 1, 0.25, 0];
+const savedGrid = store.get("ace-hangout-grid") == null ? 0.5 : Number(store.get("ace-hangout-grid"));
+
 const B = {
   socket: null, code: null, area: null, view: null, items: new Map(), meta: null, players: [],
-  tool: null, ghost: null, rot: 0, sel: null, grab: null, snap: true, cat: "furniture", last: {},
+  tool: null, ghost: null, rot: 0, sel: null, grab: null, cat: "furniture", last: {},
   holds: {}, friendGhosts: new Map(), helpers: new Map(), mouse: null, ending: false, savedAt: 0, joined: false,
   thumbs: {}, games: null,
+  picked: new Set(),     // more things selected alongside B.sel (Shift+click, Ctrl+A, or "Select more" on phones)
+  addMode: false,        // phones: taps add to the selection instead of replacing it
+  grid: GRID_STEPS.includes(savedGrid) ? savedGrid : 0.5,
+  aim: null,             // where the ghost or the moving things are right now, for the position readout
+  find: "",              // the menu's search box
 };
 const reg = () => (window.hangoutData || new Map()).get(B.area);
 const R = () => (H.area === B.area ? H.room : null);
@@ -33,6 +42,10 @@ const send = d => { if (B.socket && B.socket.connected) B.socket.emit("live", d)
 const newId = () => { const a = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s = ""; for (let i = 0; i < 10; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
 const r2 = v => Math.round(v * 1000) / 1000;
 const nameOf = pid => B.players.find(p => p.id === pid)?.name || "Someone";
+const wrapRot = a => r2(((a % TAU) + TAU) % TAU);
+/** Everything selected: the main pick first, then the rest. */
+const selIds = () => (B.sel ? [B.sel, ...[...B.picked].filter(id => id !== B.sel && B.items.has(id))] : []);
+const step = () => B.grid || 0.05;
 
 // ---- The hammer button and the start screen --------------------------------------------------------------------------
 const HAMMER = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4l6 6-3 3-6-6zM11 7L3.5 14.5a2.1 2.1 0 0 0 3 3L14 10"/></svg>`;
@@ -173,7 +186,7 @@ function onLive(d) {
   else if (d.k === "drag") {
     B.holds[d.id] = d.by;
     const rec = reg()?.items.get(d.id), item = B.items.get(d.id);
-    if (rec && item && B.grab?.id !== d.id) place(rec, { ...item, x: d.x, y: d.y, z: d.z, rot: d.rot }, { building: true });
+    if (rec && item && !B.grab?.ids.includes(d.id)) place(rec, { ...item, x: d.x, y: d.y, z: d.z, rot: d.rot }, { building: true });
   } else if (d.k === "free") {
     delete B.holds[d.id];
     const rec = reg()?.items.get(d.id), item = B.items.get(d.id);
@@ -193,8 +206,8 @@ function applyPut(item) {
   g.items.set(item.id, rec);
   const h = B.helpers.get(item.id);
   if (h) { H.scene.remove(h); h.geometry.dispose(); B.helpers.delete(item.id); drawHelpers(); }
-  if (B.grab?.id === item.id) B.grab = null;
-  if (B.sel === item.id) select(item.id, true);
+  if (B.grab?.ids.includes(item.id)) B.grab = null;     // someone else changed it under us: let go
+  if (B.sel === item.id || B.picked.has(item.id)) { drawHelpers(); if (B.sel === item.id) drawSide(); }
 }
 function applyDel(ids) {
   const g = reg();
@@ -202,8 +215,9 @@ function applyDel(ids) {
     B.items.delete(id);
     const rec = g?.items.get(id);
     if (rec) { removeItem(rec, R()); g.items.delete(id); }
+    B.picked.delete(id);
     if (B.sel === id) select(null);
-    if (B.grab?.id === id) B.grab = null;
+    if (B.grab?.ids.includes(id)) B.grab = null;
   }
 }
 function applyMeta(m) {
@@ -226,9 +240,17 @@ function applyMeta(m) {
   drawSpawn();
 }
 
-function commit(item) { applyPut(item); send({ k: "put", item }); drawBar(); }
-function remove(ids) { applyDel(ids); send({ k: "del", ids }); drawBar(); }
-function setMeta(m) { applyMeta({ ...B.meta, ...m }); send({ k: "meta", ...m }); drawBar(); }
+function commit(item) { commitMany([item]); }
+/** Put one or more changed things in the room and tell everyone. Several go as one edit, so one undo puts them all back. */
+function commitMany(items) {
+  if (!items.length) return;
+  items.forEach(applyPut);
+  send(items.length === 1 ? { k: "put", item: items[0] } : { k: "putmany", items });
+  if (B.view) B.view.canRedo = false;               // a new edit ends what you could redo
+  drawBar();
+}
+function remove(ids) { applyDel(ids); send({ k: "del", ids }); if (B.view) B.view.canRedo = false; drawBar(); }
+function setMeta(m) { applyMeta({ ...B.meta, ...m }); send({ k: "meta", ...m }); if (B.view) B.view.canRedo = false; drawBar(); drawGrid(); }
 
 // ---- Ghosts: what you (and friends) are about to place ---------------------------------------------------------------
 function ghostOf(item, tint) {
@@ -267,20 +289,21 @@ function setTool(kind) {
     B.ghost = ghostOf({ type: def.type, kind, props: B.last[kind] || {}, x: 0, z: 0, rot: B.rot });
   } else send({ k: "ghost", g: null });
   document.body.classList.toggle("bm-placing", !!kind);
-  drawBar();
+  drawGrid(); drawBar();
 }
 
-// ---- Pointing at the floor --------------------------------------------------------------------------------------------
+// ---- Pointing at the floor (and at walls and table tops) --------------------------------------------------------------
 const ray = new THREE.Raycaster();
 const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const hit = new THREE.Vector3();
+const nrm = new THREE.Vector3();
+const snapTo = v => Math.round(v / step()) * step();
 function pointer(e) { return new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); }
+const clampIn = (x, z) => { const [w, d] = B.meta.size; return { x: Math.max(-w / 2, Math.min(w / 2, r2(x))), z: Math.max(-d / 2, Math.min(d / 2, r2(z))) }; };
 function floorAt(p) {
   ray.setFromCamera(p, H.camera);
   if (!ray.ray.intersectPlane(floor, hit)) return null;
-  const [w, d] = B.meta.size;
-  const step = B.snap ? 0.5 : 0.05;
-  return { x: Math.max(-w / 2, Math.min(w / 2, Math.round(hit.x / step) * step)), z: Math.max(-d / 2, Math.min(d / 2, Math.round(hit.z / step) * step)) };
+  return clampIn(snapTo(hit.x), snapTo(hit.z));
 }
 function itemAt(p) {
   const g = reg();
@@ -289,6 +312,44 @@ function itemAt(p) {
   const groups = [...g.items.values()].map(r => r.group);
   const h = ray.intersectObjects(groups, true).find(x => x.object.visible && x.object.userData.itemId);
   return h ? h.object.userData.itemId : null;
+}
+
+// Things that hang on a wall: pointed at a wall (the room's own or a built one) they stick flat to it, facing out.
+const MOUNT = new Set(["poster", "banner", "neon", "neonstrip", "door"]);
+// Things that can sit on top of other things (a lamp on a table, a trophy on a shelf, a cabinet on a stage).
+const STACKS = new Set(["furniture", "deco", "light", "cabinet"]);
+/**
+ * Where something of this kind would go if dropped where the pointer is: { x, z, y, rot?, on? }.
+ * Like Roblox Studio's surface snapping: the first surface under the pointer wins. A top face lifts the thing onto
+ * it, a wall face turns a wall-hung thing to face out from it. Anything else lands on the floor grid.
+ * skip: item ids to look through (the things being moved).
+ */
+function aimAt(p, kind, skip) {
+  const base = floorAt(p);                            // null when pointing above the horizon (high on a wall)
+  const def = CATALOG[kind], g = reg();
+  const flat = base && { ...base, y: 0 };
+  if (!def || !g) return flat;
+  const mount = MOUNT.has(kind), stack = STACKS.has(def.type) && !mount;
+  if (!mount && !stack) return flat;
+  ray.setFromCamera(p, H.camera);
+  const targets = [...g.items.values()].filter(r => !skip || !skip.has(r.id)).map(r => r.group);
+  if (mount && g.shell) targets.push(g.shell.group);
+  const first = ray.intersectObjects(targets, true).find(h => h.object.visible && h.face && !(h.object.material?.opacity < 0.15));
+  if (!first) return flat;
+  nrm.copy(first.face.normal).transformDirection(first.object.matrixWorld);
+  const onId = first.object.userData.itemId, onItem = onId && B.items.get(onId);
+  const onName = onItem ? CATALOG[onItem.kind]?.name : "the wall";
+  if (mount && Math.abs(nrm.y) < 0.35) {
+    // Flat against the wall, a hair in front of it, slid along it on the grid.
+    const along = Math.abs(nrm.x) > Math.abs(nrm.z) ? "z" : "x";
+    const pt = { x: first.point.x + nrm.x * 0.03, z: first.point.z + nrm.z * 0.03 };
+    pt[along] = snapTo(pt[along]);
+    return { ...clampIn(pt.x, pt.z), y: 0, rot: wrapRot(Math.atan2(nrm.x, nrm.z)), on: onName };
+  }
+  if (stack && nrm.y > 0.6 && first.point.y > 0.04 && first.point.y < 20) {
+    return { ...clampIn(snapTo(first.point.x), snapTo(first.point.z)), y: r2(first.point.y), on: onName };
+  }
+  return flat;
 }
 
 const canvas = $("world");
@@ -300,14 +361,15 @@ canvas.addEventListener("pointerup", e => {
   const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t;
   down = null;
   if (moved > 7 || dt > 600) return;                  // that was looking around, not a click
-  click(pointer(e));
+  click(pointer(e), e);
 });
 
-function click(p) {
-  const at = floorAt(p);
-  if (B.tool && at) {
+function click(p, e = {}) {
+  if (B.tool) {
+    const at = aimAt(p, B.tool);
+    if (!at) return;
     const def = CATALOG[B.tool];
-    const item = { id: newId(), type: def.type, kind: B.tool, x: at.x, y: 0, z: at.z, rot: r2(((B.rot % TAU) + TAU) % TAU) };
+    const item = { id: newId(), type: def.type, kind: B.tool, x: at.x, y: at.y || 0, z: at.z, rot: at.rot ?? wrapRot(B.rot) };
     const props = B.last[B.tool];
     if (props && Object.keys(props).length) item.props = { ...props };
     if (def.type === "cabinet" && !item.props) item.props = { ...def.props };
@@ -315,94 +377,226 @@ function click(p) {
     window.AceFX?.sound?.("tick");
     return;
   }
-  if (B.grab && at) { dropGrab(); return; }
-  select(itemAt(p));
+  if (B.grab) { dropGrab(); return; }
+  const id = itemAt(p);
+  if (e.altKey && id) { pickUp(id); return; }          // Alt+click: the eyedropper
+  select(id, false, e.shiftKey || B.addMode);
 }
 
 // ---- Selecting, moving, turning, deleting ----------------------------------------------------------------------------
-function select(id, keepPanel) {
-  B.sel = id && B.items.has(id) ? id : null;
+/** Select a thing. add: Shift+click style, add it to (or take it out of) the selection instead of starting afresh. */
+function select(id, keepPanel, add) {
+  id = id && B.items.has(id) ? id : null;
+  if (add && id) {
+    if (id === B.sel) { const rest = selIds().slice(1); B.sel = rest[0] || null; B.picked.delete(B.sel); }
+    else if (B.picked.has(id)) B.picked.delete(id);
+    else if (B.sel) B.picked.add(id);
+    else B.sel = id;
+  } else if (!add) {
+    B.sel = id;
+    B.picked.clear();
+  }
   drawHelpers();
   if (!keepPanel || !B.sel) drawSide();
-}
-function startGrab() {
-  if (!B.sel) return;
-  const item = B.items.get(B.sel);
-  if (B.holds[item.id] && B.holds[item.id] !== H.me().id) { H.toast(`${nameOf(B.holds[item.id])} is moving that.`); return; }
-  B.grab = { id: item.id, from: { ...item }, x: item.x, z: item.z, rot: item.rot, y: item.y };
-  document.body.classList.add("bm-placing");
   drawBar();
+}
+function selectAll(kind) {
+  const ids = [...B.items.values()].filter(i => !kind || i.kind === kind).map(i => i.id);
+  if (!ids.length) return;
+  B.sel = kind && B.sel && B.items.get(B.sel)?.kind === kind ? B.sel : ids[0];
+  B.picked = new Set(ids.filter(id => id !== B.sel));
+  drawHelpers(); drawSide(); drawBar();
+}
+/** The eyedropper: place more of this thing, with the same colours, size and turn. */
+function pickUp(id) {
+  const it = B.items.get(id);
+  if (!it) return;
+  if (it.kind === "mcbuild") { H.toast("Import another schematic to add another Minecraft build."); return; }
+  B.last[it.kind] = { ...(it.props || {}) };
+  B.rot = it.rot || 0;
+  setTool(it.kind);
+  H.toast(`Placing more ${CATALOG[it.kind]?.name || "things"} like that one. Esc to stop.`);
+}
+
+// Moving: every selected thing follows the pointer, keeping its place relative to the main pick (the pivot).
+// R turns the whole group around the pivot, [ ] lift it. B.grab = { ids, base: {id: item before}, x, z, dy, drot }.
+function startGrab() {
+  const ids = selIds();
+  if (!ids.length) return;
+  const busy = ids.find(id => B.holds[id] && B.holds[id] !== H.me().id);
+  if (busy) { H.toast(`${nameOf(B.holds[busy])} is moving that.`); return; }
+  const base = {};
+  for (const id of ids) base[id] = { ...B.items.get(id) };
+  const pivot = base[ids[0]];
+  B.grab = { ids, base, px: pivot.x, pz: pivot.z, x: pivot.x, z: pivot.z, dy: 0, drot: 0 };
+  document.body.classList.add("bm-placing");
+  drawGrid(); drawBar();
+}
+/** Where one moved thing is now, worked out from the grab. */
+function grabbed(id) {
+  const g = B.grab, b = g.base[id];
+  const ox = b.x - g.px, oz = b.z - g.pz, c = Math.cos(g.drot), s = Math.sin(g.drot);
+  const y = b.kind === "mcbuild" ? b.y + g.dy : Math.max(0, b.y + g.dy);
+  return { ...B.items.get(id), x: r2(g.x + ox * c + oz * s), z: r2(g.z - ox * s + oz * c), y: Math.min(20, r2(y)), rot: wrapRot(b.rot + g.drot) };
 }
 function cancelGrab() {
   const g = B.grab;
   B.grab = null;
   document.body.classList.remove("bm-placing");
+  drawGrid();
   if (!g) return;
-  const rec = reg()?.items.get(g.id);
-  if (rec && B.items.has(g.id)) place(rec, B.items.get(g.id), { building: true });
-  send({ k: "free", id: g.id });
+  for (const id of g.ids) {
+    const rec = reg()?.items.get(id);
+    if (rec && B.items.has(id)) place(rec, B.items.get(id), { building: true });
+    send({ k: "free", id });
+  }
   drawBar();
 }
 function dropGrab() {
   const g = B.grab;
   if (!g) return;
-  const item = { ...B.items.get(g.id), x: g.x, z: g.z, rot: r2(((g.rot % TAU) + TAU) % TAU), y: g.y };
+  const items = g.ids.filter(id => B.items.has(id)).map(grabbed);
   B.grab = null;
   document.body.classList.remove("bm-placing");
-  commit(item);
-  send({ k: "free", id: g.id });
+  drawGrid();
+  commitMany(items);
+  for (const id of g.ids) send({ k: "free", id });
   window.AceFX?.sound?.("tick");
 }
-function turn(dir, fine) {
-  const kind = B.tool || (B.sel && B.items.get(B.sel)?.kind);
-  const step = fine ? Math.PI / 12 : CATALOG[kind]?.wall ? Math.PI / 2 : Math.PI / 4;
-  if (B.tool) { B.rot += dir * step; return; }
-  if (B.grab) { B.grab.rot += dir * step; return; }
-  if (B.sel) { const it = B.items.get(B.sel); commit({ ...it, rot: r2((((it.rot + dir * step) % TAU) + TAU) % TAU) }); }
+/** The turn step: a quarter turn for walls, an eighth for the rest, 15° with the grid off. */
+function turnStep(kinds) { return !B.grid ? Math.PI / 12 : kinds.some(k => CATALOG[k]?.wall) ? Math.PI / 2 : Math.PI / 4; }
+function turn(dir) {
+  if (B.tool) { B.rot += dir * turnStep([B.tool]); return; }
+  if (B.grab) { B.grab.drot += dir * turnStep(B.grab.ids.map(id => B.items.get(id)?.kind)); return; }
+  const ids = selIds();
+  if (!ids.length) return;
+  const items = ids.map(id => B.items.get(id));
+  const a = dir * turnStep(items.map(i => i.kind));
+  // A group turns around its middle, like one piece; one thing just turns where it stands.
+  const cx = items.reduce((t, i) => t + i.x, 0) / items.length, cz = items.reduce((t, i) => t + i.z, 0) / items.length;
+  const c = Math.cos(a), s = Math.sin(a);
+  commitMany(items.map(i => {
+    const ox = i.x - cx, oz = i.z - cz;
+    return { ...i, x: r2(cx + ox * c + oz * s), z: r2(cz - ox * s + oz * c), rot: wrapRot(i.rot + a) };
+  }));
 }
 function raise(dir) {
-  const lo = id => (B.items.get(id)?.kind === "mcbuild" ? -250 : 0);      // a Minecraft build can sink into the floor
-  const st = id => (B.items.get(id)?.kind === "mcbuild" ? propsOf(B.items.get(id)).scale || 1 : 0.25);
-  if (B.grab) { B.grab.y = Math.max(lo(B.grab.id), Math.min(20, B.grab.y + dir * st(B.grab.id))); return; }
-  if (B.sel) { const it = B.items.get(B.sel); commit({ ...it, y: Math.max(lo(it.id), Math.min(20, r2(it.y + dir * st(it.id)))) }); }
+  const mc = id => B.items.get(id)?.kind === "mcbuild";
+  const st = id => (mc(id) ? propsOf(B.items.get(id)).scale || 1 : 0.25);
+  if (B.grab) { B.grab.lift = (B.grab.lift || 0) + dir * st(B.grab.ids[0]); return; }
+  commitMany(selIds().map(id => { const it = B.items.get(id); return { ...it, y: Math.max(mc(id) ? -250 : 0, Math.min(20, r2(it.y + dir * st(id)))) }; }));
 }
+/** Slide the selection one grid step (arrow keys), along whichever room axis is nearest the way the camera looks. */
+function nudge(fwd, right, big) {
+  const ids = selIds();
+  if (!ids.length) return;
+  const yaw = H.cam.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  const ax = Math.abs(fx) > Math.abs(fz) ? [Math.sign(fx), 0] : [0, Math.sign(fz)];   // "forward", squared to an axis
+  const rt = [-ax[1], ax[0]];                                                          // and "right" of it
+  const d = (B.grid || 0.1) * (big ? 4 : 1);
+  const dx = (ax[0] * fwd + rt[0] * right) * d, dz = (ax[1] * fwd + rt[1] * right) * d;
+  commitMany(ids.map(id => { const it = B.items.get(id); return { ...it, ...clampIn(it.x + dx, it.z + dz) }; }));
+}
+/** A copy of things with fresh ids, moved by (dx, dz). */
+const cloneItems = (items, dx, dz) => items.map(it => {
+  const c = { ...it, id: newId(), x: r2(it.x + dx), z: r2(it.z + dz) };
+  if (it.props) c.props = { ...it.props }; else delete c.props;
+  return c;
+});
 function copySel() {
-  if (!B.sel) return;
-  const it = B.items.get(B.sel);
-  const copy = { ...it, id: newId(), x: it.x + 1, z: it.z + 1, props: it.props ? { ...it.props } : undefined };
-  if (!copy.props) delete copy.props;
-  commit(copy);
-  select(copy.id);
+  const ids = selIds();
+  if (!ids.length) return;
+  const d = Math.max(1, B.grid);
+  const copies = cloneItems(ids.map(id => B.items.get(id)), d, d);
+  commitMany(copies);
+  B.sel = copies[0].id; B.picked = new Set(copies.slice(1).map(c => c.id));
+  drawHelpers(); drawSide();
   startGrab();
 }
-function delSel() { if (B.sel) { const id = B.sel; select(null); remove([id]); } }
+function delSel() { const ids = selIds(); if (ids.length) { select(null); remove(ids); } }
+
+// The clipboard (Ctrl+C / Ctrl+V) lives in the browser, so things copied in one build can be pasted into another.
+function copyToClip() {
+  const ids = selIds();
+  if (!ids.length) return false;
+  const items = ids.map(id => B.items.get(id)), p = items[0];
+  store.set("ace-hangout-clip", JSON.stringify(items.map(it => ({ ...it, x: r2(it.x - p.x), z: r2(it.z - p.z) }))));
+  H.toast(ids.length === 1 ? `Copied the ${CATALOG[p.kind]?.name || "thing"}.` : `Copied ${ids.length} things.`);
+  return true;
+}
+function pasteClip() {
+  let list;
+  try { list = JSON.parse(store.get("ace-hangout-clip") || "null"); } catch { list = null; }
+  if (!Array.isArray(list) || !list.length) { H.toast("Nothing copied yet. Select something and press Ctrl+C."); return; }
+  const at = (B.mouse && floorAt(B.mouse)) || clampIn(H.player.x, H.player.z);
+  const room = (B.view?.limits?.items || 900) - B.items.size;
+  if (room <= 0) { H.toast("This room is full."); return; }
+  const copies = cloneItems(list.slice(0, Math.min(200, room)), at.x, at.z).filter(i => CATALOG[i.kind]);
+  commitMany(copies);
+  B.sel = copies[0].id; B.picked = new Set(copies.slice(1).map(c => c.id));
+  drawHelpers(); drawSide();
+  startGrab();
+}
 
 // Every frame: ghosts and moving things follow the pointer, boxes follow what they outline.
-let lastSend = 0;
+let lastSend = 0, lastPos = 0;
 H.on("frame", (dt, t) => {
   if (!B.joined || H.area !== B.area) return;
   if (mobile && !B.mouse) B.mouse = new THREE.Vector2(0, -0.1);
-  const at = B.mouse ? floorAt(B.mouse) : null;
   const now = performance.now();
-  if (B.tool && B.ghost && at) {
-    const g = { type: CATALOG[B.tool].type, kind: B.tool, x: at.x, y: 0, z: at.z, rot: B.rot, props: B.last[B.tool] };
-    place(B.ghost, g, { building: true });
-    if (now - lastSend > 120) { lastSend = now; send({ k: "ghost", g: { ...g, rot: r2(((B.rot % TAU) + TAU) % TAU) } }); }
+  B.aim = null;
+  if (B.tool && B.ghost && B.mouse) {
+    const at = aimAt(B.mouse, B.tool);
+    if (at) {
+      const g = { type: CATALOG[B.tool].type, kind: B.tool, x: at.x, y: at.y || 0, z: at.z, rot: at.rot ?? B.rot, props: B.last[B.tool] };
+      place(B.ghost, g, { building: true });
+      B.aim = { ...g, on: at.on };
+      if (now - lastSend > 120) { lastSend = now; send({ k: "ghost", g: { ...g, rot: wrapRot(g.rot) } }); }
+    }
   }
-  if (B.grab && at) {
-    B.grab.x = at.x; B.grab.z = at.z;
-    const rec = reg()?.items.get(B.grab.id);
-    if (rec) place(rec, { ...B.items.get(B.grab.id), x: at.x, z: at.z, rot: B.grab.rot, y: B.grab.y }, { building: true });
-    if (now - lastSend > 90) { lastSend = now; send({ k: "drag", id: B.grab.id, x: at.x, y: B.grab.y, z: at.z, rot: B.grab.rot }); }
+  if (B.grab && B.mouse) {
+    const g = B.grab, one = g.ids.length === 1 ? B.items.get(g.ids[0]) : null;
+    // One thing on its own can be set on a table top or hung on a wall, like when placing it.
+    const at = one ? aimAt(B.mouse, one.kind, new Set(g.ids)) : floorAt(B.mouse);
+    if (at) {
+      g.x = at.x; g.z = at.z;
+      // Lifted with [ ]: on top of whatever surface it's over (one thing), or from where the group started.
+      g.dy = one && one.kind !== "mcbuild" && at.y != null ? at.y - g.base[one.id].y + (g.lift || 0) : g.lift || 0;
+      if (one && at.rot != null) g.drot = at.rot - g.base[one.id].rot;
+    }
+    const many = g.ids.length <= 12;                  // a big group only shows its pivot moving to the others
+    g.ids.forEach((id, i) => {
+      const rec = reg()?.items.get(id);
+      if (!rec || !B.items.has(id)) return;
+      const it = grabbed(id);
+      place(rec, it, { building: true });
+      if (i === 0) B.aim = { ...it, on: at?.on };
+      if ((many || i === 0) && now - lastSend > 90) send({ k: "drag", id, x: it.x, y: it.y, z: it.z, rot: it.rot });
+    });
+    if (now - lastSend > 90) lastSend = now;
   }
+  if (now - lastPos > 100) { lastPos = now; drawPos(); }
   for (const h of B.helpers.values()) h.update();
   if (spawnMark) spawnMark.children[0].material.opacity = 0.55 + Math.sin(t * 3) * 0.2;
 });
 
+/** The little readout over the build bar: where the thing is, how it's turned, what it's sitting on. */
+function drawPos() {
+  const el = $("bmPos");
+  if (!el) return;
+  const a = B.aim || (B.sel && !B.grab ? B.items.get(B.sel) : null);
+  if (!a) { el.hidden = true; return; }
+  const n = selIds().length;
+  const deg = Math.round(((a.rot || 0) * 180 / Math.PI) % 360);
+  el.hidden = false;
+  el.textContent = `x ${a.x.toFixed(2)}  z ${a.z.toFixed(2)}${a.y ? `  ↑ ${a.y.toFixed(2)} m` : ""}  ·  ${deg}°` +
+    (a.on ? `  ·  on ${a.on}` : "") + (n > 1 && !B.tool ? `  ·  ${n} selected` : "");
+}
+
 const helperMat = color => new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true });
 function drawHelpers() {
   const want = new Map();
-  if (B.sel) want.set(B.sel, "#40c057");
+  selIds().forEach((id, i) => want.set(id, i ? "#8ce99a" : "#40c057"));
   for (const [id, pid] of Object.entries(B.holds)) if (pid !== H.me().id) want.set(id, "#ffa94d");
   for (const [id, h] of B.helpers) if (!want.has(id) || h.userData.color !== want.get(id)) { H.scene.remove(h); h.geometry.dispose(); B.helpers.delete(id); }
   const g = reg();
@@ -417,6 +611,27 @@ function drawHelpers() {
     H.scene.add(h);
     B.helpers.set(id, h);
   }
+}
+
+// The floor grid: drawn while placing or moving, with lines where things snap to. Coarser on huge rooms so it
+// never draws more than about 300 lines each way.
+let gridLines = null;
+function drawGrid() {
+  const want = B.joined && H.area === B.area && B.grid && (B.tool || B.grab) ? `${B.meta.size}|${B.grid}` : "";
+  if (gridLines && gridLines.userData.key === want) return;
+  if (gridLines) { H.scene.remove(gridLines); gridLines.geometry.dispose(); gridLines.material.dispose(); gridLines = null; }
+  if (!want) return;
+  const [w, d] = B.meta.size, s = B.grid * Math.max(1, Math.ceil(Math.max(w, d) / B.grid / 300));
+  const pts = [];
+  for (let x = Math.ceil(-w / 2 / s) * s; x <= w / 2 + 1e-6; x += s) pts.push(x, 0, -d / 2, x, 0, d / 2);
+  for (let z = Math.ceil(-d / 2 / s) * s; z <= d / 2 + 1e-6; z += s) pts.push(-w / 2, 0, z, w / 2, 0, z);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+  gridLines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.16, depthWrite: false }));
+  gridLines.position.y = 0.02;
+  gridLines.renderOrder = 2;
+  gridLines.userData.key = want;
+  H.scene.add(gridLines);
 }
 setInterval(() => { if (B.joined) drawHelpers(); }, 500);
 
@@ -440,23 +655,47 @@ function drawSpawn() {
 }
 
 // ---- Keys ---------------------------------------------------------------------------------------------------------------
+// Studio-style shortcuts. Ctrl+Z / Ctrl+Y undo and redo, Ctrl+C / Ctrl+V copy and paste (even between builds),
+// Ctrl+D duplicate, Ctrl+A select everything, arrows slide the selection a grid step (Shift: four steps).
 const typing = () => { const a = document.activeElement; return a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable); };
+const building = () => B.joined && H.area === B.area && !typing() && !document.querySelector(".panel-wrap");
+const ARROWS = { arrowup: [1, 0], arrowdown: [-1, 0], arrowleft: [0, -1], arrowright: [0, 1] };
+// Arrows normally turn the camera (main.js). While something is selected they move it instead, so this listener runs
+// first (capture) and stops the Hangout's own one. Same for Shift (below).
 addEventListener("keydown", e => {
-  if (!B.joined || H.area !== B.area || typing() || document.querySelector(".panel-wrap")) return;
+  // Shift is shift lock in the Hangout, but here it's for Shift+click, Shift+R and Shift+arrows. Shift lock hides the
+  // pointer you build with anyway, so the Hangout doesn't see Shift while you're building.
+  if (e.key === "Shift" && building()) { e.stopImmediatePropagation(); return; }
+  const a = ARROWS[e.key.toLowerCase()];
+  if (!a || !building() || !B.sel || B.tool || B.grab || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  nudge(a[0], a[1], e.shiftKey);
+}, true);
+addEventListener("keydown", e => {
+  if (!building()) return;
   const k = e.key.toLowerCase();
   if (k === "escape") { if (B.tool) setTool(null); else if (B.grab) cancelGrab(); else select(null); return; }
-  if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); undo(); return; }
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (k === "r") turn(e.shiftKey ? -1 : 1, false);
-  else if (k === "q") turn(-1, false);
+  if (e.key === "?") { helpPanel(); return; }
+  if (e.ctrlKey || e.metaKey) {
+    if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+    else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); }
+    else if (k === "c" && B.sel) { e.preventDefault(); copyToClip(); }
+    else if (k === "v") { e.preventDefault(); pasteClip(); }
+    else if (k === "d" && B.sel) { e.preventDefault(); copySel(); }
+    else if (k === "a") { e.preventDefault(); setTool(null); selectAll(); }
+    return;
+  }
+  if (e.altKey) return;
+  if (k === "r") turn(e.shiftKey ? -1 : 1);
+  else if (k === "q") turn(-1);
   else if (k === "g") B.grab ? dropGrab() : startGrab();
   else if (k === "x" || k === "delete" || k === "backspace") { e.preventDefault(); delSel(); }
-  else if (k === "c") copySel();
+  else if (k === "c" && B.sel) copySel();
   else if (k === "pageup" || k === "]") raise(1);
   else if (k === "pagedown" || k === "[") raise(-1);
   else if (k === "b") toggleBar();
   else if (k === "v") overview();
-  else if (k === "tab") { e.preventDefault(); const i = TYPES.findIndex(([t]) => t === B.cat); B.cat = TYPES[(i + (e.shiftKey ? TYPES.length - 1 : 1)) % TYPES.length][0]; drawBar(); }
+  else if (k === "tab") { e.preventDefault(); B.find = ""; const i = TYPES.findIndex(([t]) => t === B.cat); B.cat = TYPES[(i + (e.shiftKey ? TYPES.length - 1 : 1)) % TYPES.length][0]; drawBar(); }
 });
 
 // ---- The build bar and side panel -----------------------------------------------------------------------------------------
@@ -467,15 +706,19 @@ bar.innerHTML = `
   <div class="bm-head">
     <div class="bm-title"><b id="bmTitle"></b><small id="bmStatus"></small></div>
     <button type="button" class="bm-btn" id="bmUndo" title="Undo (Ctrl+Z)">↶ Undo</button>
+    <button type="button" class="bm-btn" id="bmRedo" title="Redo (Ctrl+Y)">↷</button>
     <button type="button" class="bm-btn" id="bmView" title="Look down on the room (V)">Overview</button>
-    <button type="button" class="bm-btn" id="bmSnap" title="Snap to a half-metre grid">Grid</button>
+    <button type="button" class="bm-btn" id="bmSnap" title="Grid size: click to change">Grid</button>
     <button type="button" class="bm-btn" id="bmRoomBtn" title="Room settings">Room</button>
+    <button type="button" class="bm-btn" id="bmHelp" title="Every shortcut">?</button>
     <button type="button" class="bm-btn primary" id="bmSave" title="Save as a Hangout room">Save</button>
     <button type="button" class="bm-btn" id="bmHide" title="Hide the menu (B)">▾</button>
   </div>
-  <div class="bm-cats" id="bmCats"></div>
+  <div class="bm-catrow"><div class="bm-cats" id="bmCats"></div>
+    <input id="bmFind" class="bm-find" type="search" placeholder="Find…" maxlength="30" aria-label="Find something to place"></div>
   <div class="bm-items" id="bmItems"></div>
-  <p class="bm-hint" id="bmHint"></p>`;
+  <p class="bm-hint" id="bmHint"></p>
+  <div class="bm-pos" id="bmPos" hidden></div>`;
 document.body.appendChild(bar);
 const side = document.createElement("aside");
 side.className = "bm-side";
@@ -487,12 +730,26 @@ mini.onclick = () => toggleBar(true);
 document.body.appendChild(mini);
 
 bar.querySelector("#bmUndo").onclick = undo;
+bar.querySelector("#bmRedo").onclick = redo;
+bar.querySelector("#bmHelp").onclick = () => helpPanel();
+// The search box looks through every group at once; Esc empties it, Enter picks the first match.
+const findBox = bar.querySelector("#bmFind");
+findBox.addEventListener("input", () => { B.find = findBox.value.trim().toLowerCase(); drawBar(); });
+findBox.addEventListener("keydown", e => {
+  if (e.key === "Escape" || e.key === "Enter") e.stopPropagation();     // not the Hangout's Esc or open-chat on Enter
+  if (e.key === "Escape") { findBox.value = B.find = ""; findBox.blur(); drawBar(); }
+  if (e.key === "Enter") { const first = $("bmItems").querySelector("[data-kind]"); if (first) { setTool(first.dataset.kind); findBox.blur(); } }
+});
 bar.querySelector("#bmView").onclick = () => overview();
-bar.querySelector("#bmSnap").onclick = () => { B.snap = !B.snap; drawBar(); };
+bar.querySelector("#bmSnap").onclick = () => {
+  B.grid = GRID_STEPS[(GRID_STEPS.indexOf(B.grid) + 1) % GRID_STEPS.length];
+  store.set("ace-hangout-grid", String(B.grid));
+  drawGrid(); drawBar();
+};
 bar.querySelector("#bmRoomBtn").onclick = () => { select(null); setTool(null); drawSide(true); };
 bar.querySelector("#bmSave").onclick = () => saveDialog();
 bar.querySelector("#bmHide").onclick = () => toggleBar(false);
-bar.querySelector("#bmCats").addEventListener("click", e => { const b = e.target.closest("[data-cat]"); if (b) { B.cat = b.dataset.cat; drawBar(); } });
+bar.querySelector("#bmCats").addEventListener("click", e => { const b = e.target.closest("[data-cat]"); if (b) { B.cat = b.dataset.cat; B.find = findBox.value = ""; drawBar(); } });
 bar.querySelector("#bmItems").addEventListener("click", e => { const b = e.target.closest("[data-kind]"); if (b) setTool(B.tool === b.dataset.kind ? null : b.dataset.kind); });
 
 // A builder's view: no ceiling while building, and the camera can go up high to look down on the room.
@@ -527,17 +784,23 @@ function drawBar() {
   $("bmTitle").textContent = B.meta.name;
   const online = B.players.filter(p => p.online);
   status(`${B.items.size} things · ${online.length === 1 ? "just you" : online.map(p => p.name).join(", ")} · code ${B.code}`);
-  $("bmSnap").classList.toggle("on", B.snap);
+  $("bmSnap").classList.toggle("on", !!B.grid);
+  $("bmSnap").textContent = B.grid ? `Grid ${B.grid} m` : "Grid off";
   $("bmUndo").disabled = !B.view?.canUndo && !B.items.size;
-  $("bmCats").innerHTML = TYPES.map(([t, label]) => `<button type="button" class="bm-cat ${t === B.cat ? "on" : ""}" data-cat="${t}">${label}</button>`).join("");
-  if (B.cat === "import") drawImport();
-  else $("bmItems").innerHTML = Object.values(CATALOG).filter(c => c.type === B.cat).map(c =>
+  $("bmRedo").disabled = !B.view?.canRedo;
+  $("bmCats").innerHTML = TYPES.map(([t, label]) => `<button type="button" class="bm-cat ${t === B.cat && !B.find ? "on" : ""}" data-cat="${t}">${label}</button>`).join("");
+  const shown = B.find ? Object.values(CATALOG).filter(c => c.kind !== "mcbuild" && (c.name.toLowerCase().includes(B.find) || c.type.includes(B.find)))
+    : Object.values(CATALOG).filter(c => c.type === B.cat);
+  if (B.cat === "import" && !B.find) drawImport();
+  else if (!shown.length) $("bmItems").innerHTML = `<p class="muted bm-none">Nothing called "${esc(B.find)}".</p>`;
+  else $("bmItems").innerHTML = shown.map(c =>
     `<button type="button" class="bm-item ${B.tool === c.kind ? "on" : ""}" data-kind="${c.kind}" title="${esc(c.name)}">
       ${B.thumbs[c.kind] ? `<img src="${B.thumbs[c.kind]}" alt="">` : `<span class="ic">${c.icon}</span>`}<small>${esc(c.name)}</small></button>`).join("");
-  $("bmHint").innerHTML = B.tool ? (mobile ? `Tap the floor to place. <b>↻</b> turns it.` : `<b>Click</b> to place · <b>R</b> turn · <b>Esc</b> stop · walk with WASD`)
-    : B.grab ? (mobile ? `Tap where it should go.` : `<b>Click</b> to drop it · <b>R</b> turn · <b>[ ]</b> up/down · <b>Esc</b> cancel`)
-    : B.sel ? (mobile ? `Use the buttons on the right.` : `<b>G</b> move · <b>R</b> turn · <b>C</b> copy · <b>X</b> delete · <b>[ ]</b> up/down`)
-    : (mobile ? `Pick something above, or tap a thing to change it.` : `Pick something to place, or click a thing to change it. <b>Tab</b> next group · <b>B</b> hide`);
+  const n = selIds().length;
+  $("bmHint").innerHTML = B.tool ? (mobile ? `Tap the floor to place. <b>↻</b> turns it.` : `<b>Click</b> to place · <b>R</b> turn · point at a table top or a wall to put it there · <b>Esc</b> stop`)
+    : B.grab ? (mobile ? `Tap where it should go.` : `<b>Click</b> to drop ${n > 1 ? `all ${n}` : "it"} · <b>R</b> turn · <b>[ ]</b> up/down · <b>Esc</b> cancel`)
+    : B.sel ? (mobile ? `Use the buttons on the right.` : `<b>G</b> move · <b>arrows</b> nudge · <b>R</b> turn · <b>C</b> copy · <b>X</b> delete · <b>Shift+click</b> select more · <b>Alt+click</b> place more like it`)
+    : (mobile ? `Pick something above, or tap a thing to change it.` : `Pick something to place, or click a thing to change it. <b>Shift+click</b> several · <b>Ctrl+V</b> paste · <b>?</b> all keys`);
   if (mobile && (B.tool || B.grab)) $("bmHint").innerHTML += ` <button type="button" class="bm-btn" id="bmTurn">↻</button> <button type="button" class="bm-btn" id="bmStop">Done</button>`;
   $("bmTurn")?.addEventListener("click", () => turn(1));
   $("bmStop")?.addEventListener("click", () => { if (B.tool) setTool(null); else cancelGrab(); });
@@ -593,6 +856,38 @@ async function drawSide(roomPanel) {
     side.querySelector("#bsLeave").onclick = () => leave();
     return;
   }
+  const ids = selIds();
+  const TOOLS = `<div class="bm-tools">
+      <button type="button" class="bm-btn" data-a="move" title="Move (G)">✥ Move</button>
+      <button type="button" class="bm-btn" data-a="left" title="Turn left (Q)">↺</button>
+      <button type="button" class="bm-btn" data-a="right" title="Turn right (R)">↻</button>
+      <button type="button" class="bm-btn" data-a="up" title="Raise (])">▲</button>
+      <button type="button" class="bm-btn" data-a="down" title="Lower ([)">▼</button>
+      <button type="button" class="bm-btn" data-a="copy" title="Copy (C or Ctrl+D)">⧉ Copy</button>
+      <button type="button" class="bm-btn danger" data-a="del" title="Delete (X)">🗑 Delete</button>
+    </div>
+    <div class="bm-tools wide">
+      ${it.kind !== "mcbuild" && ids.length === 1 ? `<button type="button" class="bm-btn" data-a="more" title="Alt+click: place more like this one">＋ More like this</button>` : ""}
+      <button type="button" class="bm-btn" data-a="same" title="Select every ${esc(CATALOG[it.kind]?.name || "thing")} in the room">Select all like this</button>
+      ${mobile ? `<button type="button" class="bm-btn ${B.addMode ? "on" : ""}" data-a="add" title="Taps add to the selection">Select more</button>` : ""}
+    </div>`;
+  const wireTools = () => side.querySelectorAll(".bm-tools").forEach(t => t.addEventListener("click", e => {
+    const a = e.target.closest("[data-a]")?.dataset.a;
+    ({ move: startGrab, left: () => turn(-1), right: () => turn(1), up: () => raise(1), down: () => raise(-1), copy: copySel, del: delSel,
+      more: () => pickUp(B.sel), same: () => selectAll(B.items.get(B.sel)?.kind), add: () => { B.addMode = !B.addMode; drawSide(); } })[a]?.();
+  }));
+  if (ids.length > 1) {
+    // A group: the same tools work on all of them at once. Settings stay per thing (click one on its own to change it).
+    const kinds = {};
+    for (const id of ids) { const k = B.items.get(id).kind; kinds[k] = (kinds[k] || 0) + 1; }
+    side.innerHTML = `<header><h3>${ids.length} things</h3><button type="button" class="x" id="bsClose">✕</button></header>
+      ${TOOLS}
+      <p class="muted small">${Object.entries(kinds).map(([k, n]) => `${n} × ${esc(CATALOG[k]?.name || k)}`).join(" · ")}</p>
+      <p class="muted small">They move, turn and copy as one piece. Shift+click a thing to take it out of the group.</p>`;
+    side.querySelector("#bsClose").onclick = () => select(null);
+    wireTools();
+    return;
+  }
   const def = CATALOG[it.kind], P = propsOf(it);
   const held = B.holds[it.id] && B.holds[it.id] !== H.me().id;
   const fields = await Promise.all(def.edit.map(async f => {
@@ -613,20 +908,9 @@ async function drawSide(roomPanel) {
   if (B.sel !== it.id) return;
   side.innerHTML = `<header><h3>${def.icon} ${esc(def.name)}</h3><button type="button" class="x" id="bsClose">✕</button></header>
     ${held ? `<p class="bm-held">${esc(nameOf(B.holds[it.id]))} is moving this.</p>` : ""}
-    <div class="bm-tools">
-      <button type="button" class="bm-btn" data-a="move" title="Move (G)">✥ Move</button>
-      <button type="button" class="bm-btn" data-a="left" title="Turn left (Q)">↺</button>
-      <button type="button" class="bm-btn" data-a="right" title="Turn right (R)">↻</button>
-      <button type="button" class="bm-btn" data-a="up" title="Raise (])">▲</button>
-      <button type="button" class="bm-btn" data-a="down" title="Lower ([)">▼</button>
-      <button type="button" class="bm-btn" data-a="copy" title="Copy (C)">⧉ Copy</button>
-      <button type="button" class="bm-btn danger" data-a="del" title="Delete (X)">🗑 Delete</button>
-    </div>${fields.join("")}`;
+    ${TOOLS}${fields.join("")}`;
   side.querySelector("#bsClose").onclick = () => select(null);
-  side.querySelector(".bm-tools").addEventListener("click", e => {
-    const a = e.target.closest("[data-a]")?.dataset.a;
-    ({ move: startGrab, left: () => turn(-1), right: () => turn(1), up: () => raise(1), down: () => raise(-1), copy: copySel, del: delSel })[a]?.();
-  });
+  wireTools();
   let timer = 0;
   side.querySelectorAll("[data-f]").forEach(inp => {
     const f = inp.dataset.f;
@@ -746,6 +1030,23 @@ function onSaved(s) {
 }
 
 function undo() { B.socket?.emit("action", { type: "undo" }, r => { if (r?.error) H.toast(r.error); }); }
+function redo() { B.socket?.emit("action", { type: "redo" }, r => { if (r?.error) H.toast(r.error); }); }
+
+/** Every shortcut on one card (the ? button). */
+function helpPanel() {
+  const rows = [
+    ["Click", "place the picked thing, or select a thing"], ["Shift+click", "add a thing to the selection (or take it out)"],
+    ["Alt+click", "place more like that thing (same colour, size and turn)"], ["Ctrl+A", "select everything"],
+    ["G", "pick up the selection and move it; click to drop"], ["Arrows", "slide the selection one grid step (Shift: four)"],
+    ["R / Q", "turn (a quarter for walls, an eighth for the rest, 15° with the grid off)"], ["[ ]", "lower / raise"],
+    ["C or Ctrl+D", "duplicate"], ["Ctrl+C / Ctrl+V", "copy and paste, even into another build"], ["X / Delete", "delete"],
+    ["Ctrl+Z / Ctrl+Y", "undo / redo your own changes"], ["V", "look down on the room"], ["Tab", "next group of things"],
+    ["B", "hide the build menu"], ["Esc", "stop placing, drop the move, or clear the selection"],
+  ];
+  H.panel({ title: "Build mode keys", html: `<table class="bm-keys">${rows.map(([k, t]) => `<tr><th>${esc(k)}</th><td>${esc(t)}</td></tr>`).join("")}</table>
+    <p class="muted small">Point at a table top while placing a lamp, a plant or a trophy and it sits on top. Point a picture, banner,
+    neon sign or door at a wall and it hangs flat on it. The Grid button changes the snap size (0.5 m, 1 m, 0.25 m or off).</p>` });
+}
 
 function announce(force) {
   if (!force || !H.connected) return;
@@ -766,7 +1067,9 @@ function end() {
   dropGhost(B.ghost);
   for (const g of B.friendGhosts.values()) dropGhost(g.rec);
   for (const h of B.helpers.values()) H.scene.remove(h);
-  Object.assign(B, { socket: null, code: null, view: null, joined: false, tool: null, ghost: null, sel: null, grab: null, holds: {}, friendGhosts: new Map(), helpers: new Map(), ending: false });
+  Object.assign(B, { socket: null, code: null, view: null, joined: false, tool: null, ghost: null, sel: null, grab: null, holds: {}, friendGhosts: new Map(), helpers: new Map(), ending: false,
+    picked: new Set(), addMode: false, aim: null });
+  drawGrid();
   if (spawnMark) { spawnMark.parent?.remove(spawnMark); spawnMark = null; }
   overview(false);
   document.body.classList.remove("building", "bm-placing");

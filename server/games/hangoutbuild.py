@@ -41,6 +41,7 @@ MAX_ROOMS = 400
 MAX_NAME = 40
 MIN_SIZE, MAX_SIZE = 6, 160                       # metres across (big enough for a Minecraft build)
 MAX_UNDO = 80
+MAX_BATCH = 200                                    # things one edit may touch (a pasted or moved group)
 DRAFT_SAVE_AFTER = 4                               # seconds after the last edit
 DRAFT_KEEP_DAYS = 14
 
@@ -325,7 +326,7 @@ class HangoutBuild:
     def new_state(self, options=None):
         options = options or {}
         s = {"name": "New room", "base": None, "size": [16, 16], "theme": "lounge", "spawn": {"x": 0, "z": 4, "facing": math.pi},
-             "items": {}, "order": [], "undo": [], "holds": {}, "names": {}, "builders": [], "author": "",
+             "items": {}, "order": [], "undo": [], "redo": [], "holds": {}, "names": {}, "builders": [], "author": "",
              "log": [], "rev": 0, "saved": None, "dirty": False, "changed": 0.0, "draft": None}
         base = str(options.get("edit") or "")
         draft = str(options.get("draft") or "")
@@ -383,54 +384,68 @@ class HangoutBuild:
             del s["builders"][:-30]
         return name
 
-    # One edit, used by both relay (live edits) and handle (undo). Returns the message for everyone else.
-    def _apply(self, s, op, pid, record=True):
+    # One edit, used by live edits, undo and redo. Returns (message for everyone else, the edit that undoes it).
+    # Every edit hands back its own inverse, so undo and redo are the same thing run the other way: undoing pushes
+    # the inverse onto that builder's redo list, redoing pushes it back onto their undo list.
+    def _apply(self, s, op, pid):
         kind = op.get("k")
         if kind == "put":
             item = clean_item(op.get("item"), s["size"])
             if not item:
-                return None
+                return None, None
             old = s["items"].get(item["id"])
             if not old and len(s["items"]) >= MAX_ITEMS:
-                return None
+                return None, None
             s["items"][item["id"]] = item
             if not old:
                 s["order"].append(item["id"])
-            if record:
-                s["undo"].append({"by": pid, "op": {"k": "put", "item": old} if old else {"k": "del", "id": item["id"]}})
             self._changed(s)
-            return {"k": "put", "item": item}
+            return {"k": "put", "item": item}, ({"k": "put", "item": old} if old else {"k": "del", "ids": [item["id"]]})
         if kind == "del":
             ids = op.get("ids") if isinstance(op.get("ids"), list) else [op.get("id")]
             gone = []
-            for iid in ids[:200]:
+            for iid in ids[:MAX_BATCH]:
                 old = s["items"].pop(str(iid), None)
                 if old:
                     s["order"].remove(old["id"])
                     s["holds"].pop(old["id"], None)
                     gone.append(old)
             if not gone:
-                return None
-            if record:
-                s["undo"].append({"by": pid, "op": {"k": "putmany", "items": gone}})
+                return None, None
             self._changed(s)
-            return {"k": "del", "ids": [g["id"] for g in gone]}
-        if kind == "putmany":                      # undoing a delete, or pasting several at once
-            done = []
-            for raw in (op.get("items") or [])[:200]:
+            return {"k": "del", "ids": [g["id"] for g in gone]}, {"k": "putmany", "items": gone}
+        if kind == "putmany":                      # moving, turning or pasting several things at once (one undo step)
+            done, olds, new_ids = [], [], []
+            for raw in (op.get("items") or [])[:MAX_BATCH]:
                 item = clean_item(raw, s["size"])
                 if not item or (item["id"] not in s["items"] and len(s["items"]) >= MAX_ITEMS):
                     continue
-                if item["id"] not in s["items"]:
+                old = s["items"].get(item["id"])
+                if old:
+                    olds.append(old)
+                else:
                     s["order"].append(item["id"])
+                    new_ids.append(item["id"])
                 s["items"][item["id"]] = item
                 done.append(item)
             if not done:
-                return None
-            if record:
-                s["undo"].append({"by": pid, "op": {"k": "del", "ids": [i["id"] for i in done]}})
+                return None, None
             self._changed(s)
-            return {"k": "putmany", "items": done}
+            # Undo: take away the new ones and put the old versions of the moved ones back.
+            inv = [op_ for op_ in ({"k": "del", "ids": new_ids} if new_ids else None,
+                                   {"k": "putmany", "items": olds} if olds else None) if op_]
+            return {"k": "putmany", "items": done}, (inv[0] if len(inv) == 1 else {"k": "batch", "ops": inv})
+        if kind == "batch":                        # several of the above as one step (only made by the server)
+            outs, invs = [], []
+            for sub in (op.get("ops") or [])[:4]:
+                if isinstance(sub, dict) and sub.get("k") in ("put", "del", "putmany", "meta"):
+                    out, inv = self._apply(s, sub, pid)
+                    if out:
+                        outs.append(out)
+                        invs.insert(0, inv)        # undo in the opposite order
+            if not outs:
+                return None, None
+            return {"k": "batch", "ops": outs}, {"k": "batch", "ops": invs}
         if kind == "meta":
             before = {"name": s["name"], "size": list(s["size"]), "theme": s["theme"], "spawn": dict(s["spawn"])}
             if "name" in op:
@@ -443,12 +458,18 @@ class HangoutBuild:
                 s["spawn"] = clean_spawn(op.get("spawn"), s["size"])
             after = {"name": s["name"], "size": s["size"], "theme": s["theme"], "spawn": s["spawn"]}
             if after == before:
-                return None
-            if record:
-                s["undo"].append({"by": pid, "op": {"k": "meta", **before}})
+                return None, None
             self._changed(s)
-            return {"k": "meta", **after}
-        return None
+            return {"k": "meta", **after}, {"k": "meta", **before}
+        return None, None
+
+    def _remember(self, s, pid, inv, redo=False):
+        """Keep the edit that undoes (or, for redo=True, redoes) what pid just did."""
+        if not inv:
+            return
+        key = "redo" if redo else "undo"
+        s.setdefault(key, []).append({"by": pid, "op": inv})
+        del s[key][:-MAX_UNDO]
 
     # ---- Live edits ----------------------------------------------------------------------------
     def relay(self, room, pid, data):
@@ -456,9 +477,10 @@ class HangoutBuild:
         kind = data.get("k")
         if kind in ("put", "del", "putmany", "meta"):
             self._builder(room, s, pid)
-            out = self._apply(s, data, pid)
-            del s["undo"][:-MAX_UNDO]
+            out, inv = self._apply(s, data, pid)
             if out:
+                self._remember(s, pid, inv)
+                s["redo"] = [u for u in s.setdefault("redo", []) if u["by"] != pid]     # a new edit ends what you could redo
                 out["by"] = pid
                 out["rev"] = s["rev"]
             return out
@@ -488,12 +510,15 @@ class HangoutBuild:
         name = self._builder(room, s, pid)
         if action == "sync":                       # a fresh copy of the whole draft, just for whoever asked
             return {"draft": self._draft(s)}
-        if action == "undo":
-            mine = [i for i, u in enumerate(s["undo"]) if u["by"] == pid]
+        if action in ("undo", "redo"):
+            # Each builder undoes (and redoes) only their own edits, newest first.
+            from_key = action
+            mine = [i for i, u in enumerate(s.setdefault(from_key, [])) if u["by"] == pid]
             if not mine:
-                return "Nothing of yours to undo."
-            u = s["undo"].pop(mine[-1])
-            self._apply(s, u["op"], pid, record=False)
+                return f"Nothing of yours to {action}."
+            u = s[from_key].pop(mine[-1])
+            _, inv = self._apply(s, u["op"], pid)
+            self._remember(s, pid, inv, redo=action == "undo")
             return None
         if action == "clear":
             if not room.is_host(pid):
@@ -502,7 +527,7 @@ class HangoutBuild:
             if not gone:
                 return None
             s["items"], s["order"], s["holds"] = {}, [], {}
-            s["undo"].append({"by": pid, "op": {"k": "putmany", "items": gone}})
+            self._remember(s, pid, {"k": "putmany", "items": gone})
             self._log(s, f"{name} cleared the room.")
             self._changed(s)
             return None
@@ -565,7 +590,8 @@ class HangoutBuild:
         online = {p for p, v in room.players.items() if v["sids"]}
         return {"draft": self._draft(s), "holds": {k: v for k, v in s["holds"].items() if v in online},
                 "saved": s["saved"], "builders": s["builders"], "log": s["log"][-8:],
-                "canUndo": any(u["by"] == pid for u in s["undo"]), "limits": {"items": MAX_ITEMS, "size": [MIN_SIZE, MAX_SIZE]}}
+                "canUndo": any(u["by"] == pid for u in s["undo"]),
+                "canRedo": any(u["by"] == pid for u in s.get("redo", [])), "limits": {"items": MAX_ITEMS, "size": [MIN_SIZE, MAX_SIZE]}}
 
     # ---- Minecraft builds (server.py's /api/hangoutbuild/upload and /asset) ----------------------
     upload_limit = VOX_MAX_BYTES

@@ -460,7 +460,15 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 | Minecraft Import Room / garden | via `_vox.js` + `build/schematic.js` | |
 
 - Build mode: `build/build.js` (hammer button), `build/schematic.js` (.litematic/.nbt/.schem). Server: `games/hangoutbuild.py`.
-- `map/`: bird's-eye map of all rooms; Jerry serves it at /hangout_map (room editor).
+  Studio-style editing: surface snapping (`aimAt`: lamps/trophies sit on table tops, pictures/banners/neon/doors hang
+  flat on walls), Shift+click / Ctrl+A multi-select that moves, turns and copies as one piece, arrow-key nudge, grid
+  sizes 0.5/1/0.25 m/off (localStorage `ace-hangout-grid`, floor grid drawn while placing), Alt+click eyedropper,
+  Ctrl+C/V clipboard across builds (`ace-hangout-clip`), catalog search, position readout, "?" key card. Undo AND redo
+  per builder: every server edit returns its own inverse (`_apply`), group edits (`putmany`) are one step. While
+  building, Shift doesn't toggle shift lock and arrows nudge instead of turning (capture listeners in build.js).
+  Tests: `server/playtest/hangoutbuild_undo.py`, `server/playtest/hangout_build_browsers.js`.
+- `map/`: bird's-eye map of all rooms; Jerry serves it at /hangout_map (room editor). Ctrl+Z/Y undo, arrows nudge the
+  selected room, F fits all, overlapping rooms get a red outline; outdoor rooms' sky/hills/ground are hidden on the map.
 - `export/*.json`: every room as plain shapes for Roblox and Minecraft, made by `tools/hangout_map_export.mjs`
   (`tools/hangout_export_preview.mjs` draws one to check it).
 

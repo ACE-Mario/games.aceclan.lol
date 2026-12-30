@@ -107,3 +107,23 @@ body.touch .bm-mini { top: calc(max(10px, env(safe-area-inset-top)) + 56px); bot
 .bm-import p { margin: 0; font-size: 13px; line-height: 1.35; opacity: .9; }
 .bm-import .bm-busy { color: #ffd43b; font-weight: 600; }
 .bm-import a { color: #a78bfa; }
+
+/* Dec 29: search box beside the groups, the position readout, the shortcut card, a group's second row of tools. */
+.bm-catrow { display: flex; align-items: center; gap: 8px; }
+.bm-catrow .bm-cats { flex: 1; min-width: 0; }
+.bm-find { width: 120px; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .06); color: #fff; font: 500 13px/1 inherit; }
+.bm-find:focus { outline: none; border-color: #a78bfa; background: rgba(124, 58, 237, .18); width: 160px; }
+.bm-none { margin: 24px 6px; }
+.bm-pos { position: absolute; right: 14px; top: -30px; padding: 4px 10px; border-radius: 8px; background: rgba(14, 12, 24, .88);
+  border: 1px solid rgba(255, 255, 255, .12); font: 600 12px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: #d0cde0;
+  white-space: pre; pointer-events: none; }
+.bm-pos[hidden] { display: none; }
+.bm-side .bm-tools + .bm-tools { margin-top: -2px; }
+.bm-keys { border-collapse: collapse; width: 100%; font-size: 14px; }
+.bm-keys th { text-align: left; white-space: nowrap; padding: 4px 14px 4px 0; color: #ffd43b; font-weight: 700; vertical-align: top; }
+.bm-keys td { padding: 4px 0; color: #e6e3f0; }
+body.touch .bm-find { width: 84px; }
+body.touch .bm-pos { top: auto; bottom: -28px; }
+.bm-tools.wide { grid-template-columns: repeat(2, 1fr); }
+.bm-tools.wide .bm-btn { white-space: normal; height: auto; min-height: 32px; padding: 6px 8px; font-size: 12px !important; line-height: 1.15 !important; }
