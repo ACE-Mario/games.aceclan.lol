@@ -283,6 +283,13 @@ export function makeAudio() {
       const f = noise(ctx.currentTime, 0.14, 0.05, { type: "bandpass", f: 900, q: 1.5, a: 0.01, d: 0.08, s: 0.2, to: sfx });
       f.frequency.setValueAtTime(700, ctx.currentTime); f.frequency.exponentialRampToValueAtTime(2400, ctx.currentTime + 0.14);
     },
+    /** A soft two-note chime: someone said your name in chat. */
+    ping() {
+      if (!ctx || ctx.state !== "running") return;
+      const t = ctx.currentTime;
+      tone("sine", 880, t, 0.09, 0.12, { a: 0.005, d: 0.08, s: 0.3, r: 0.08, to: sfx });
+      tone("sine", 1320, t + 0.09, 0.14, 0.1, { a: 0.005, d: 0.1, s: 0.3, r: 0.12, to: sfx });
+    },
     tick(dt) { tickAmbience(dt); },
     // For rooms that make their own sounds (rooms/dungeon/sound.js): the audio context once it's running, the effects
     // and ambience volumes to play into, a second of white noise, and a way to take over the footsteps.

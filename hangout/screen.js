@@ -111,6 +111,8 @@ export class SharedScreen {
     this.inDiscord = !!(window.AceDiscord && window.AceDiscord.inDiscord);
     this.vol = Number(this.Live?.store?.get(VOL_KEY) ?? 0.8);
     if (!Number.isFinite(this.vol)) this.vol = 0.8;
+    this.duckF = 1;             // 0.4..1: the film dips while people near you talk (proximity voice), see duck()
+    this.duckSet = 1;           // the duck level last sent to the player (so we only touch it when it changes)
     this.cur = null;            // the queue item that's loaded
     this.sc = null;             // the server's screen state
     this.here = false;
@@ -141,6 +143,7 @@ export class SharedScreen {
       if (acc > 0.4) { acc = 0; this.sync(); this.drawBar(); }
       if (this.poster.dirty || (!this.cur && Math.floor(t) !== this.poster.sec)) { this.poster.sec = Math.floor(t); this.poster.draw(t); }
       this.ambient(dt);
+      this.duck(dt);
     });
   }
 
@@ -254,7 +257,7 @@ export class SharedScreen {
   }
   async loadVideo(item) {
     const v = this.videoEl();
-    v.volume = this.vol;
+    v.volume = this.out();
     this.vtex = new THREE.VideoTexture(v);
     this.vtex.colorSpace = THREE.SRGBColorSpace;
     this.vidMat = this.vidMat || new THREE.MeshBasicMaterial({ toneMapped: false });
@@ -324,7 +327,7 @@ export class SharedScreen {
         this.ytBox.querySelector("iframe")?.setAttribute("allow", "autoplay; encrypted-media");
       }
       if (this.cur !== item) return;
-      this.yt.setVolume(Math.round(this.vol * 100));
+      this.yt.setVolume(Math.round(this.out() * 100));
       if (this.vol === 0) this.yt.mute(); else this.yt.unMute();
       this.ytCuedAt = this.target();
       this.yt.cueVideoById({ videoId: item.src, startSeconds: this.ytCuedAt });
@@ -422,15 +425,34 @@ export class SharedScreen {
   }
   unmute() {
     this.soundBlocked = false;
-    if (this.video) { this.video.muted = false; this.video.volume = this.vol; if (this.cur && this.sc?.playing) this.video.play().catch(() => {}); }
-    if (this.yt && this.yt.unMute) { this.yt.unMute(); this.yt.setVolume(Math.round(this.vol * 100)); }
+    if (this.video) { this.video.muted = false; this.video.volume = this.out(); if (this.cur && this.sc?.playing) this.video.play().catch(() => {}); }
+    if (this.yt && this.yt.unMute) { this.yt.unMute(); this.yt.setVolume(Math.round(this.out() * 100)); }
     this.drawBar(true);
   }
   setVolume(v) {
     this.vol = Math.max(0, Math.min(1, v));
     this.Live?.store?.set(VOL_KEY, String(this.vol));
-    if (this.video) { this.video.volume = this.vol; if (this.vol > 0 && !this.soundBlocked) this.video.muted = false; }
-    if (this.yt && this.yt.setVolume) { this.yt.setVolume(Math.round(this.vol * 100)); if (this.vol === 0) this.yt.mute(); else this.yt.unMute(); }
+    if (this.video) { this.video.volume = this.out(); if (this.vol > 0 && !this.soundBlocked) this.video.muted = false; }
+    if (this.yt && this.yt.setVolume) { this.yt.setVolume(Math.round(this.out() * 100)); if (this.vol === 0) this.yt.mute(); else this.yt.unMute(); }
+  }
+  /** The volume the player really plays at: your slider times the talk dip. */
+  out() { return this.vol * this.duckF; }
+
+  // ---- Talking over the film -----------------------------------------------------------------------------------------
+  // Like a voice call app's "attenuation": while someone near you talks in proximity voice (or you do), the film drops to
+  // 40% within about a tenth of a second, and comes back up gently once the talking stops for a moment. Only with
+  // voice on and "Lower the Cinema film while people talk" ticked in Settings (on by default).
+  duck(dt) {
+    const v = window.hangout?.voice;
+    const talk = v && v.duckFilm && this.cur && this.sc?.playing ? v.loudest() : 0;
+    if (talk > 0.12) this.duckHold = 0.7;                          // keep it down through short pauses between words
+    else this.duckHold = Math.max(0, (this.duckHold || 0) - dt);
+    const want = this.duckHold > 0 ? 0.4 : 1;
+    this.duckF += (want - this.duckF) * Math.min(1, dt * (want < this.duckF ? 10 : 1.5));
+    if (Math.abs(this.duckF - this.duckSet) < 0.03 && !(want === 1 && this.duckF > 0.995 && this.duckSet !== 1)) return;
+    this.duckSet = want === 1 && this.duckF > 0.995 ? (this.duckF = 1) : this.duckF;
+    if (this.video && !this.video.muted) this.video.volume = this.out();
+    if (this.cur?.kind === "yt" && this.yt && this.yt.setVolume && this.vol > 0) this.yt.setVolume(Math.round(this.out() * 100));
   }
   /** Where the video really is on this computer (for pausing at the right spot). */
   localTime() {

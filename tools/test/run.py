@@ -184,6 +184,8 @@ TESTS = [
          "ACE Dice: follow the Coach for a whole game in a browser, review shows 100%", needs="server", timeout=600),
     Test("watch-cheer", {"pr"}, node("server/playtest/watch_cheer_browsers.js"),
          "a Watch-link spectator can Cheer in Ink Brawl (moves open to watchers)", needs="server"),
+    Test("hangout-voice", {"pr"}, node("server/playtest/hangout_voice_browsers.js"),
+         "Hangout: 2 browsers with fake mics: voice connects + redials, echo fix, push-to-talk, chat history/me/flood", needs="server", timeout=600),
     Test("inkbrawl-browsers", {"pr"}, node("server/playtest/inkbrawl_browsers.js"),
          "3 browsers + 2 bots play Ink Brawl: shapes, move pick, bracket, posters, Hall", needs="server", timeout=400),
     Test("deadair-browsers", {"pr"}, node("server/playtest/deadair_browsers.js"),
