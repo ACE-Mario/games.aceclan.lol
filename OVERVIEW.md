@@ -101,7 +101,13 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - crossword, mappin, squads, voices are currently in `hidden.json`
 
 **party/**
-- `sketch/`: Sketch & Guess (word packs, gallery with Watch it drawn replay). `sketch.py`
+- `sketch/`: Sketch & Guess (word packs, gallery with Watch it drawn replay). `sketch.py`. Dec 29: picks offer an easy, medium and
+  hard word (×1, ×1.25, ×1.5 points); difficulty comes from the shared word memory `server/saved/sketch_words.json` (times
+  drawn / seen / guessed, last drawn: real guess rate once 6 people saw it, else pack + length; words drawn in the last 10 days go
+  to the back of the pile), "hints" option (2 / none / lots) + the drawer's hint button (same cap), idle drawer skipped after 25 s,
+  near-miss tells the drawer, reveal card with times + points, end awards, gallery "Save all as one picture". Page: smoothed
+  curves (midpoint quadratics, coalesced pointer events), Redo (Ctrl+Y), type anywhere to guess. Tests:
+  `python server/playtest/sketch_rules.py`, `node server/playtest/sketch_browsers.js`
 - `relay/`: ACE Relay, drawings and guesses passed down a line (`pad.js` drawing pad). `relay.py`
 - `town/`: Town of ACE, Werewolf-style social deduction. `town.py` (bots reason only from what they could know: claims in chat, roles shown at death, trial votes)
 - `case/`: ACE Case Files, co-op detective (`cases.json`, 17 cases; No. 12-17 star ACE members as suspects, Adelaide settings;

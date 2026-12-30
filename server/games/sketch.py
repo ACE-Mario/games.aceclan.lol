@@ -23,14 +23,25 @@ State, besides base.py's (players kept by player id: it's late-join):
     chat                [{"name", "text", "kind", "to": None (everyone) or [pids]}]
     liked, gi           who liked this drawing, and its place in the gallery
     gallery, best, scores, winners, custom (the leader's own words, kept between games)
+    tier                the word's difficulty ("easy" / "medium" / "hard"): hard words score more (TIER_BONUS)
+    times               {pid: seconds} how long each right guess took (for the reveal card and the awards)
+    inked               has the drawer put anything on the paper yet? (an idle drawer's turn is skipped)
+    stats, awards       per-player totals for the end-of-game awards, then the awards themselves
 
-Page -> server: choose ({choice}), guess ({text}: a guess, or chat once you know the word), like, custom (the
-leader's words), gallery (after the game). Live "relay" messages carry the drawing. The view hides the word from
+Word memory (server/saved/sketch_words.json, shared by every room): how often each word was drawn, how many people
+saw it and how many got it, and when it was last drawn. It does two jobs: words drawn in the last RECENT_DAYS go to
+the back of the pile (so the same words don't come up night after night), and once enough people have seen a word
+its real guess rate decides how hard it is (before that, a guess from its pack and length).
+
+Page -> server: choose ({choice}), guess ({text}: a guess, or chat once you know the word), like, hint (the drawer
+shows one more letter), custom (the leader's words), gallery (after the game). Live "relay" messages carry the drawing. The view hides the word from
 everyone who hasn't guessed it (they get a mask), and chat between people who know the word goes only to them.
 """
+import json
 import os
 import random
 import re
+import threading
 import time
 
 from . import drawing
@@ -49,6 +60,81 @@ SPEED_POINTS = 400
 FIRST_BONUS = 50              # ...plus this for the first one to get it
 DRAWER_POINTS = 40            # the drawer, if anyone got it: 40 + 60 for each person who did
 DRAWER_PER_GUESS = 60
+IDLE_SECONDS = 25             # a drawer who hasn't put a single mark down by now has their turn skipped
+TIER_BONUS = {"easy": 1.0, "medium": 1.25, "hard": 1.5}   # points multiplier for guessers and drawer by word difficulty
+HINT_STYLES = {               # "hints" option: auto hints at these fractions of the clock, and the most letters given
+    "2": ((0.5, 0.75), 0.34),                         # (the drawer's own hint button stops at the same cap)
+    "0": ((), 0.34),                                  # no automatic hints; the drawer can still give some
+    "lots": ((0.3, 0.5, 0.65, 0.8), 0.5),
+}
+SCAN = 40                     # how far into the shuffled pile the word picker looks for an easy, a medium and a hard word
+
+# ---- Word memory (shared by every room, kept on disk) --------------------------------------------------------------
+SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+WORDS_FILE = os.environ.get("ACE_SKETCH_WORDS") or os.path.join(SITE, "server", "saved", "sketch_words.json")
+RECENT_DAYS = 10              # a word drawn this recently goes to the back of the pile
+RATE_AFTER = 6                # people who must have seen a word before its own guess rate sets its difficulty
+_words_lock = threading.Lock()
+_words_cache = None           # loaded once, then kept in memory and written back after every drawing
+
+
+def _memory():
+    """The word memory: {norm(word): {"d": times drawn, "s": guessers who saw it, "g": guessers who got it, "t": last drawn}}."""
+    global _words_cache
+    if _words_cache is None:
+        try:
+            with open(WORDS_FILE, encoding="utf-8") as f:
+                data = json.load(f)
+            _words_cache = data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            _words_cache = {}
+    return _words_cache
+
+
+def remember_word(word, saw, got, now=None):
+    """Note a finished drawing of `word`: `saw` people were guessing, `got` of them got it. Written straight to disk."""
+    key = norm(word)
+    if not key:
+        return
+    with _words_lock:
+        mem = _memory()
+        w = mem.setdefault(key, {"d": 0, "s": 0, "g": 0, "t": 0})
+        w["d"] += 1
+        w["s"] += max(0, int(saw))
+        w["g"] += max(0, min(int(saw), int(got)))
+        w["t"] = int(now or time.time())
+        try:
+            os.makedirs(os.path.dirname(WORDS_FILE), exist_ok=True)
+            tmp = WORDS_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(mem, f, separators=(",", ":"))
+            os.replace(tmp, WORDS_FILE)
+        except OSError:
+            pass                                        # a full or read-only disk only costs the memory, not the game
+
+
+def word_info(word, pack_hard=False):
+    """(tier, rate) for a word: rate = share of people who got it (None until RATE_AFTER have seen it).
+
+    Without enough plays the tier is a guess: the Hard mode pack is hard; longer words (8+ letters), several words and
+    names (champions/agents start with a capital) are medium; the rest easy."""
+    with _words_lock:
+        w = dict(_memory().get(norm(word)) or {})
+    if w.get("s", 0) >= RATE_AFTER:
+        rate = w["g"] / w["s"]
+        return ("easy" if rate >= 0.6 else "medium" if rate >= 0.3 else "hard"), round(rate, 2)
+    if pack_hard:
+        return "hard", None
+    if " " in word or len(norm(word)) >= 8 or word[:1].isupper():
+        return "medium", None
+    return "easy", None
+
+
+def drawn_lately(word, now=None):
+    """Was this word drawn in any room in the last RECENT_DAYS?"""
+    with _words_lock:
+        t = (_memory().get(norm(word)) or {}).get("t", 0)
+    return (now or time.time()) - t < RECENT_DAYS * 86400
 
 PACKS = {
     "everyday": ("Everyday things", """
@@ -207,6 +293,7 @@ class Sketch(SeatedGame):
                   ("agents", "VALORANT agents"), ("hard", "Hard mode"), ("custom", "Your own words")],
         "rounds": [("2", "2 rounds"), ("1", "1 round"), ("3", "3 rounds"), ("4", "4 rounds")],
         "time": [("80", "80 seconds to draw"), ("60", "60 seconds"), ("100", "100 seconds"), ("120", "120 seconds")],
+        "hints": [("2", "2 letter hints"), ("0", "No letter hints"), ("lots", "Lots of hints")],
     }
 
     # ---- State ------------------------------------------------------------------------------
@@ -253,12 +340,17 @@ class Sketch(SeatedGame):
         if len(pool) < 3:
             return "There aren't enough words in those packs (you need at least 3)."
         random.shuffle(pool)
+        now = time.time()
+        # Words any room drew lately go to the back of the pile, so they only come up once the fresh ones run out.
+        pool.sort(key=lambda w: drawn_lately(w, now))
+        hard = {w.replace("-", " ") for w in PACKS["hard"][1].split()} if "hard" in keys else set()
         s.update({
-            "pool": pool, "used": 0, "round": 1, "rounds": int(s["options"]["rounds"]),
+            "pool": pool, "used": 0, "hardWords": sorted(hard & set(pool)), "round": 1, "rounds": int(s["options"]["rounds"]),
             "limit": int(s["options"]["time"]), "turn": -1, "drawn": [],
             "scores": {pid: 0 for pid in s["seats"]}, "chat": [], "phase": "", "word": "",
             "choices": [], "guessed": {}, "strokes": [], "ink": 0, "until": 0, "shown": [],
-            "gallery": [], "likes": {}, "best": None,
+            "gallery": [], "likes": {}, "best": None, "tier": "", "times": {}, "inked": False,
+            "stats": {}, "awards": [], "hintStyle": s["options"].get("hints", "2"),
         })
         self._log(s, f"Sketch & Guess: {s['rounds']} round{'s' if s['rounds'] > 1 else ''}, "
                      f"{s['limit']} seconds a drawing. Get your pens ready!", "go")
@@ -301,33 +393,73 @@ class Sketch(SeatedGame):
         s["turn"] = nxt
         pid = s["seats"][nxt]
         s["drawn"].append(pid)
-        if s["used"] + CHOICES > len(s["pool"]):            # used every word: shuffle and go round again
-            random.shuffle(s["pool"])
-            s["used"] = 0
-        s["choices"] = s["pool"][s["used"]:s["used"] + CHOICES]
-        s["used"] += CHOICES
-        s.update({"phase": "choose", "until": now + CHOOSE_SECONDS, "word": "", "guessed": {},
-                  "strokes": [], "shown": [], "liked": [], "gi": None})
+        s["choices"] = self._pick_words(s)
+        s.update({"phase": "choose", "until": now + CHOOSE_SECONDS, "word": "", "guessed": {}, "times": {},
+                  "strokes": [], "shown": [], "liked": [], "gi": None, "tier": "", "inked": False})
         s["ink"] += 1
         self._say(s, f"{room.players[pid]['name']} is choosing a word.")
+
+    def _tiers(self, s, words):
+        """[(word, tier, rate)] for these words (see word_info)."""
+        hard = set(s.get("hardWords") or [])
+        return [(w, *word_info(w, w in hard)) for w in words]
+
+    def _pick_words(self, s):
+        """The drawer's three words: one easy, one medium and one hard when the next SCAN words of the pile have them,
+        otherwise just the next ones. Picked words leave the pile; when it runs low it's reshuffled from the start."""
+        pool = s["pool"]
+        if s["used"] + CHOICES > len(pool):                 # used every word: shuffle and go round again
+            random.shuffle(pool)
+            s["used"] = 0
+        ahead = pool[s["used"]:s["used"] + SCAN]
+        picks, tiers = [], {}
+        for w, tier, _ in self._tiers(s, ahead):
+            tiers.setdefault(tier, w)
+        picks = [tiers[t] for t in ("easy", "medium", "hard") if t in tiers]
+        for w in ahead:                                     # top up with the next words in the pile
+            if len(picks) >= CHOICES:
+                break
+            if w not in picks:
+                picks.append(w)
+        order = {"easy": 0, "medium": 1, "hard": 2}           # shown easy -> hard, left to right
+        picks.sort(key=lambda w: order[self._tiers(s, [w])[0][1]])
+        # Move the picks to the used end of the pile, keeping everything else in order.
+        rest = [w for w in ahead if w not in picks]
+        pool[s["used"]:s["used"] + len(ahead)] = picks + rest
+        s["used"] += len(picks)
+        return picks
 
     def _choose(self, room, s, i, now):
         """The drawer took word i (or the clock picked for them): start drawing."""
         s["word"] = s["choices"][i]
+        s["tier"] = self._tiers(s, [s["word"]])[0][1]
         s["choices"] = []
         s.update({"phase": "draw", "asked": now, "until": now + s["limit"]})
         self._say(s, f"{room.players[self._drawer(s)]['name']} is drawing!", "go")
 
-    def _reveal(self, room, s, now):
-        """The drawing's over: show the word, score the drawer and keep the picture for the gallery."""
+    def _stat(self, s, pid):
+        """This player's running totals for the awards."""
+        return s.setdefault("stats", {}).setdefault(pid, {"got": 0, "fast": None, "artGot": 0, "artSaw": 0, "hardGot": 0})
+
+    def _reveal(self, room, s, now, why=""):
+        """The drawing's over: show the word, score the drawer, keep the picture for the gallery, and note how the
+        word went in the word memory (only when the drawer actually drew something)."""
         drawer = self._drawer(s)
         n = len(s["guessed"])
+        bonus = TIER_BONUS.get(s.get("tier"), 1.0)
         if n and drawer:
-            gain = DRAWER_POINTS + DRAWER_PER_GUESS * n
+            gain = round((DRAWER_POINTS + DRAWER_PER_GUESS * n) * bonus)
             s["scores"][drawer] = s["scores"].get(drawer, 0) + gain
             s["drawerGain"] = gain
         else:
             s["drawerGain"] = 0
+        saw = [p for p in s["seats"] if p != drawer and self._here(room, p)] or list(s["guessed"])
+        saw = list(dict.fromkeys(saw + list(s["guessed"])))
+        if drawer and s.get("inked", bool(s.get("strokes"))):
+            st = self._stat(s, drawer)
+            st["artGot"] += n
+            st["artSaw"] += len(saw)
+            remember_word(s["word"], len(saw), n, now)
         s.update({"phase": "reveal", "until": now + REVEAL_SECONDS})
         if s["strokes"] and drawer:                      # keep it for the gallery at the end
             s["gallery"].append({"word": s["word"], "drawer": drawer,
@@ -336,7 +468,7 @@ class Sketch(SeatedGame):
                                  "got": n, "likes": len(s["liked"])})
             del s["gallery"][:-MAX_GALLERY]
             s["gi"] = len(s["gallery"]) - 1         # likes during the reveal go on this one, not an older drawing
-        self._say(s, f"The word was {s['word']}." + (f" {n} got it." if n else " Nobody got it."), "word")
+        self._say(s, (why + " " if why else "") + f"The word was {s['word']}." + (f" {n} got it." if n else " Nobody got it."), "word")
         self._log(s, f"{room.players.get(drawer, {}).get('name', '?')} drew \"{s['word']}\": "
                      f"{n} guessed it.", "good" if n else "")
 
@@ -350,6 +482,7 @@ class Sketch(SeatedGame):
                          "index": s["gallery"].index(top)}
             self._say(s, f"Best drawing: {top['name']}'s \"{top['word']}\" ({top['likes']} like"
                          f"{'s' if top['likes'] != 1 else ''}).", "word")
+        s["awards"] = self._awards(room, s)
         ranked = sorted(s["seats"], key=lambda p: -s["scores"].get(p, 0))
         top = s["scores"].get(ranked[0], 0) if ranked else 0
         winners = [p for p in ranked if s["scores"].get(p, 0) == top] if top > 0 else []
@@ -359,16 +492,57 @@ class Sketch(SeatedGame):
                     f"{names} {'win' if len(winners) > 1 else 'wins'} with {top} points!" if winners and top
                     else "Game over.")
 
+    def _awards(self, room, s):
+        """End-of-game awards from the players' totals: [{"key", "title", "name", "detail"}], only ones someone earned."""
+        name = lambda p: room.players.get(p, {}).get("name", "?")
+        stats = {p: v for p, v in (s.get("stats") or {}).items() if p in s["seats"]}
+        out = []
+        fast = [(v["fast"][0], p, v["fast"][1]) for p, v in stats.items() if v.get("fast")]
+        if fast:
+            secs, p, word = min(fast)
+            out.append({"key": "fast", "title": "Quickest guess", "name": name(p), "detail": f"{word} in {secs:.1f}s"})
+        sharp = [(v["got"], p) for p, v in stats.items() if v["got"]]
+        if sharp:
+            got, p = max(sharp, key=lambda x: (x[0], -s["seats"].index(x[1])))
+            out.append({"key": "sharp", "title": "Sharpest eye", "name": name(p), "detail": f"guessed {got} word{'s' if got != 1 else ''}"})
+        art = [(v["artGot"] / v["artSaw"], v["artGot"], p) for p, v in stats.items() if v["artSaw"] and v["artGot"]]
+        if art:
+            share, _, p = max(art, key=lambda x: (x[0], x[1]))
+            out.append({"key": "artist", "title": "Clearest artist", "name": name(p),
+                        "detail": f"{round(share * 100)}% of guessers got their drawings"})
+        hard = [(v["hardGot"], p) for p, v in stats.items() if v["hardGot"]]
+        if hard:
+            n, p = max(hard, key=lambda x: (x[0], -s["seats"].index(x[1])))
+            out.append({"key": "hard", "title": "Cracked the hard ones", "name": name(p), "detail": f"{n} hard word{'s' if n != 1 else ''} guessed"})
+        if s.get("best"):
+            b = s["best"]
+            out.append({"key": "liked", "title": "Most liked drawing", "name": b["name"], "detail": f"{b['word']} ({b['likes']} ❤)"})
+        return out
+
+    def _hint_cap(self, s):
+        """The most letters hints may show for this word (auto hints and the drawer's button together):
+        a share of its letters, and always at least two left hidden."""
+        letters = sum(1 for c in s["word"] if c.isalnum())
+        share = HINT_STYLES.get(s.get("hintStyle"), HINT_STYLES["2"])[1]
+        return max(0, min(round(letters * share), letters - 2))
+
+    def _show_letter(self, s):
+        """Turn one more hidden letter face up. False if the cap is reached."""
+        letters = [i for i, c in enumerate(s["word"]) if c.isalnum() and i not in s["shown"]]
+        if len(s["shown"]) >= self._hint_cap(s) or len(letters) <= 2:
+            return False
+        s["shown"].append(random.choice(letters))
+        return True
+
     def _hint_letters(self, s, now):
-        """Show a letter at half time and another at three-quarters (never the whole word)."""
+        """Automatic letter hints as the clock runs down (when they come depends on the "hints" option).
+        A hint the drawer already gave counts towards these, so the button never adds to the total."""
         if s["phase"] != "draw":
             return False
         gone = (now - s["asked"]) / s["limit"]
-        want = (gone >= 0.5) + (gone >= 0.75)
-        letters = [i for i, c in enumerate(s["word"]) if c.isalnum() and i not in s["shown"]]
-        if len(s["shown"]) < want and len(letters) > 2:
-            s["shown"].append(random.choice(letters))
-            return True
+        want = sum(gone >= f for f in HINT_STYLES.get(s.get("hintStyle"), HINT_STYLES["2"])[0])
+        if len(s["shown"]) < want:
+            return self._show_letter(s)
         return False
 
     def tick(self, room, now):
@@ -391,6 +565,11 @@ class Sketch(SeatedGame):
             return True
         if s["phase"] == "choose" and now >= s["until"]:
             self._choose(room, s, random.randrange(len(s["choices"])), now)
+            return True
+        if s["phase"] == "draw" and not s.get("inked", bool(s.get("strokes"))) and now - s["asked"] >= IDLE_SECONDS:
+            # Nothing on the paper after IDLE_SECONDS: they've wandered off (or frozen). Move on rather than make
+            # everyone stare at a blank page for the rest of the clock.
+            self._reveal(room, s, now, f"{room.players.get(drawer, {}).get('name', 'The drawer')} didn't draw anything, so that turn is skipped.")
             return True
         if s["phase"] == "draw":
             guessers = [p for p in s["seats"] if p != drawer and self._here(room, p)]
@@ -426,6 +605,14 @@ class Sketch(SeatedGame):
             self._choose(room, s, i, now)
             return None
 
+        if action == "hint":                             # the drawer turns one more letter face up
+            if pid != drawer or s["phase"] != "draw":
+                return "Only the drawer can give a hint."
+            if not self._show_letter(s):
+                return "No more hints for this word."
+            self._say(s, f"{name} gave a letter away.")
+            return None
+
         if action == "like":                             # a heart for the drawing on the board now
             if pid == drawer:
                 return "You can't like your own drawing."
@@ -456,8 +643,16 @@ class Sketch(SeatedGame):
             if same_word(text, s["word"]):
                 left = max(0.0, s["until"] - now)
                 pts = GUESS_POINTS + round(SPEED_POINTS * left / s["limit"]) + (FIRST_BONUS if not s["guessed"] else 0)
+                pts = round(pts * TIER_BONUS.get(s.get("tier"), 1.0))      # hard words are worth more
+                secs = round(now - s["asked"], 1)
                 s["guessed"][pid] = pts
+                s.setdefault("times", {})[pid] = secs
                 s["scores"][pid] = s["scores"].get(pid, 0) + pts
+                st = self._stat(s, pid)
+                st["got"] += 1
+                st["hardGot"] += s.get("tier") == "hard"
+                if not st["fast"] or secs < st["fast"][0]:
+                    st["fast"] = [secs, s["word"]]
                 self._say(s, f"{name} guessed the word!", "right")
                 return None
             if has_word(text, s["word"]):
@@ -468,6 +663,8 @@ class Sketch(SeatedGame):
             self._say(s, text, "chat", name)
             if len(norm(s["word"])) > 3 and one_off(norm(text), norm(s["word"])):
                 self._say(s, f"\"{text}\" is really close!", "close", to=[pid])
+                if drawer:                                   # the drawer likes to know they're nearly there
+                    self._say(s, f"{name} is really close!", "close", to=[drawer])
             return None
 
         return "Unknown action."
@@ -482,6 +679,8 @@ class Sketch(SeatedGame):
         out = drawing.apply(s["strokes"], data)
         if out is None:
             return None
+        if out["k"] in ("start", "shape", "fill"):
+            s["inked"] = True                       # they've put something down: no idle skip
         s["ink"] += 1                               # the drawing's version: a page whose last live piece doesn't match
                                                     # the room update's "ink" redraws from the update's strokes
         out["v"] = s["ink"]
@@ -536,5 +735,15 @@ class Sketch(SeatedGame):
             "board": board, "winners": s.get("winners", []), "iGuessed": pid in s["guessed"],
             "likes": len(s.get("liked", [])), "iLiked": pid in s.get("liked", []),
             "best": s.get("best"), "drawings": len(s.get("gallery", [])),
+            # The word's difficulty (from the word memory) for the drawer's choices and the word being drawn.
+            "pickTiers": [{"tier": t, "rate": r, "bonus": TIER_BONUS[t]} for _, t, r in self._tiers(s, s["choices"])]
+                         if pid == drawer and phase == "choose" else [],
+            "tier": s.get("tier") if phase in ("draw", "reveal") else "",
+            "hintsLeft": max(0, self._hint_cap(s) - len(s["shown"])) if pid == drawer and phase == "draw" else 0,
+            # Who got it, how fast and for how much: shown on the reveal card.
+            "got": [{"name": room.players.get(p, {}).get("name", "?"), "pts": s["guessed"][p], "secs": s.get("times", {}).get(p)}
+                    for p in sorted(s["guessed"], key=lambda p: s.get("times", {}).get(p, 999))] if phase == "reveal" else [],
+            "drawerGain": s.get("drawerGain", 0) if phase == "reveal" else 0,
+            "awards": s.get("awards", []) if phase == "done" else [],
             **mine,
         }
