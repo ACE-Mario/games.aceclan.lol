@@ -1,8 +1,10 @@
 # ACEdle champion list: the Region and Range clues in the Champion stage.
-# One line per champion:   Name | Regions | Range | Gender
+# One line per champion:   Name | Regions | Range | Gender | Positions
 #   Regions: main region first, then any others, split with commas.  e.g.  Sylas | Demacia, Freljord | Melee | Male
 #   Range:   Melee, Ranged or Both.
 #   Gender:  Male, Female or Other (things Riot's lore calls "it", or two beings like Kindred).
+#   Positions: the lanes they're usually played in, most played first: Top, Jungle, Middle, Bottom, Support.
+#            Left empty = not known yet (the Position clue then shows "?"). Used from puzzle #45 on.
 #   The release year comes from Riot's Universe site by itself.
 # Region names to use: Bandle City, Bilgewater, Demacia, Freljord, Ionia, Ixtal, Noxus, Piltover,
 #   Shadow Isles, Shurima, Targon, Void, Zaun, Runeterra (no home region).
@@ -10,176 +12,176 @@
 # Don't rename champions. New champions missing from here still work (main region only).
 # Lines starting with # are ignored. Save, then push the games site.
 
-Aatrox         | Runeterra | Melee | Male
-Ahri           | Ionia | Ranged | Female
-Akali          | Ionia | Melee | Female
-Akshan         | Shurima | Ranged | Male
-Alistar        | Runeterra, Noxus | Melee | Male
-Ambessa        | Noxus | Melee | Female
-Amumu          | Shurima, Runeterra | Melee | Male
-Anivia         | Freljord | Ranged | Female
-Annie          | Runeterra, Noxus | Ranged | Female
-Aphelios       | Targon | Ranged | Male
-Ashe           | Freljord | Ranged | Female
-Aurelion Sol   | Runeterra, Targon | Ranged | Male
-Aurora         | Freljord | Ranged | Female
-Azir           | Shurima | Ranged | Male
-Bard           | Runeterra | Ranged | Male
-Bel'Veth       | Void, Shurima | Melee | Female
-Blitzcrank     | Zaun | Melee | Male
-Brand          | Runeterra | Ranged | Male
-Braum          | Freljord | Melee | Male
-Briar          | Noxus | Melee | Female
-Caitlyn        | Piltover | Ranged | Female
-Camille        | Piltover | Melee | Female
-Cassiopeia     | Noxus, Shurima | Ranged | Female
-Cho'Gath       | Void | Melee | Other
-Corki          | Bandle City | Ranged | Male
-Darius         | Noxus | Melee | Male
-Diana          | Targon | Melee | Female
-Dr. Mundo      | Zaun | Melee | Male
-Draven         | Noxus | Ranged | Male
-Ekko           | Zaun | Melee | Male
-Elise          | Shadow Isles, Noxus | Both | Female
-Evelynn        | Runeterra | Melee | Female
-Ezreal         | Piltover | Ranged | Male
-Fiddlesticks   | Runeterra | Ranged | Other
-Fiora          | Demacia | Melee | Female
-Fizz           | Bilgewater | Melee | Male
-Galio          | Demacia | Melee | Male
-Gangplank      | Bilgewater | Melee | Male
-Garen          | Demacia | Melee | Male
-Gnar           | Freljord | Both | Male
-Gragas         | Freljord | Melee | Male
-Graves         | Bilgewater | Ranged | Male
-Gwen           | Shadow Isles | Melee | Female
-Hecarim        | Shadow Isles | Melee | Male
-Heimerdinger   | Piltover | Ranged | Male
-Hwei           | Ionia | Ranged | Male
-Illaoi         | Bilgewater | Melee | Female
-Irelia         | Ionia | Melee | Female
-Ivern          | Ionia | Ranged | Male
-Janna          | Zaun, Shurima | Ranged | Female
-Jarvan IV      | Demacia | Melee | Male
-Jax            | Runeterra, Icathia, Shurima | Melee | Male
-Jayce          | Piltover | Both | Male
-Jhin           | Ionia | Ranged | Male
-Jinx           | Zaun | Ranged | Female
-K'Sante        | Shurima | Melee | Male
-Kai'Sa         | Void, Shurima | Ranged | Female
-Kalista        | Shadow Isles | Ranged | Female
-Karma          | Ionia | Ranged | Female
-Karthus        | Shadow Isles | Ranged | Male
-Kassadin       | Void, Shurima | Melee | Male
-Katarina       | Noxus | Melee | Female
-Kayle          | Demacia, Targon | Both | Female
-Kayn           | Ionia | Melee | Male
-Kennen         | Ionia | Ranged | Male
-Kha'Zix        | Void | Melee | Male
-Kindred        | Runeterra | Ranged | Other
-Kled           | Noxus | Both | Male
-Kog'Maw        | Void | Ranged | Male
-LeBlanc        | Noxus | Ranged | Female
-Lee Sin        | Ionia | Melee | Male
-Leona          | Targon | Melee | Female
-Lillia         | Ionia | Ranged | Female
-Lissandra      | Freljord | Ranged | Female
+Aatrox         | Runeterra | Melee | Male | Top
+Ahri           | Ionia | Ranged | Female | Middle
+Akali          | Ionia | Melee | Female | Middle, Top
+Akshan         | Shurima | Ranged | Male | Middle, Top
+Alistar        | Runeterra, Noxus | Melee | Male | Support
+Ambessa        | Noxus | Melee | Female | Top
+Amumu          | Shurima, Runeterra | Melee | Male | Jungle, Support
+Anivia         | Freljord | Ranged | Female | Middle
+Annie          | Runeterra, Noxus | Ranged | Female | Middle, Support
+Aphelios       | Targon | Ranged | Male | Bottom
+Ashe           | Freljord | Ranged | Female | Bottom, Support
+Aurelion Sol   | Runeterra, Targon | Ranged | Male | Middle
+Aurora         | Freljord | Ranged | Female | Middle, Top
+Azir           | Shurima | Ranged | Male | Middle
+Bard           | Runeterra | Ranged | Male | Support
+Bel'Veth       | Void, Shurima | Melee | Female | Jungle
+Blitzcrank     | Zaun | Melee | Male | Support
+Brand          | Runeterra | Ranged | Male | Support, Jungle, Middle
+Braum          | Freljord | Melee | Male | Support
+Briar          | Noxus | Melee | Female | Jungle
+Caitlyn        | Piltover | Ranged | Female | Bottom
+Camille        | Piltover | Melee | Female | Top
+Cassiopeia     | Noxus, Shurima | Ranged | Female | Middle
+Cho'Gath       | Void | Melee | Other | Top
+Corki          | Bandle City | Ranged | Male | Middle
+Darius         | Noxus | Melee | Male | Top
+Diana          | Targon | Melee | Female | Jungle, Middle
+Dr. Mundo      | Zaun | Melee | Male | Top
+Draven         | Noxus | Ranged | Male | Bottom
+Ekko           | Zaun | Melee | Male | Jungle, Middle
+Elise          | Shadow Isles, Noxus | Both | Female | Jungle
+Evelynn        | Runeterra | Melee | Female | Jungle
+Ezreal         | Piltover | Ranged | Male | Bottom
+Fiddlesticks   | Runeterra | Ranged | Other | Jungle
+Fiora          | Demacia | Melee | Female | Top
+Fizz           | Bilgewater | Melee | Male | Middle
+Galio          | Demacia | Melee | Male | Middle, Support
+Gangplank      | Bilgewater | Melee | Male | Top
+Garen          | Demacia | Melee | Male | Top
+Gnar           | Freljord | Both | Male | Top
+Gragas         | Freljord | Melee | Male | Jungle, Top
+Graves         | Bilgewater | Ranged | Male | Jungle
+Gwen           | Shadow Isles | Melee | Female | Top
+Hecarim        | Shadow Isles | Melee | Male | Jungle
+Heimerdinger   | Piltover | Ranged | Male | Middle, Top, Support
+Hwei           | Ionia | Ranged | Male | Middle, Support
+Illaoi         | Bilgewater | Melee | Female | Top
+Irelia         | Ionia | Melee | Female | Top, Middle
+Ivern          | Ionia | Ranged | Male | Jungle
+Janna          | Zaun, Shurima | Ranged | Female | Support
+Jarvan IV      | Demacia | Melee | Male | Jungle
+Jax            | Runeterra, Icathia, Shurima | Melee | Male | Top, Jungle
+Jayce          | Piltover | Both | Male | Top, Middle
+Jhin           | Ionia | Ranged | Male | Bottom
+Jinx           | Zaun | Ranged | Female | Bottom
+K'Sante        | Shurima | Melee | Male | Top
+Kai'Sa         | Void, Shurima | Ranged | Female | Bottom
+Kalista        | Shadow Isles | Ranged | Female | Bottom
+Karma          | Ionia | Ranged | Female | Support, Middle
+Karthus        | Shadow Isles | Ranged | Male | Jungle
+Kassadin       | Void, Shurima | Melee | Male | Middle
+Katarina       | Noxus | Melee | Female | Middle
+Kayle          | Demacia, Targon | Both | Female | Top
+Kayn           | Ionia | Melee | Male | Jungle
+Kennen         | Ionia | Ranged | Male | Top
+Kha'Zix        | Void | Melee | Male | Jungle
+Kindred        | Runeterra | Ranged | Other | Jungle
+Kled           | Noxus | Both | Male | Top
+Kog'Maw        | Void | Ranged | Male | Bottom
+LeBlanc        | Noxus | Ranged | Female | Middle
+Lee Sin        | Ionia | Melee | Male | Jungle
+Leona          | Targon | Melee | Female | Support
+Lillia         | Ionia | Ranged | Female | Jungle
+Lissandra      | Freljord | Ranged | Female | Middle
 Locke          | Demacia | Melee | Male
-Lucian         | Runeterra, Shadow Isles | Ranged | Male
-Lulu           | Bandle City | Ranged | Female
-Lux            | Demacia | Ranged | Female
-Malphite       | Ixtal | Melee | Male
-Malzahar       | Void | Ranged | Male
-Maokai         | Shadow Isles | Melee | Male
-Master Yi      | Ionia | Melee | Male
-Mel            | Noxus, Piltover | Ranged | Female
-Milio          | Ixtal | Ranged | Male
-Miss Fortune   | Bilgewater | Ranged | Female
-Mordekaiser    | Noxus | Melee | Male
-Morgana        | Demacia, Targon | Ranged | Female
-Naafiri        | Shurima | Melee | Female
-Nami           | Runeterra | Ranged | Female
-Nasus          | Shurima | Melee | Male
-Nautilus       | Bilgewater | Melee | Male
-Neeko          | Ixtal | Ranged | Female
-Nidalee        | Ixtal | Both | Female
-Nilah          | Bilgewater | Melee | Female
-Nocturne       | Runeterra | Melee | Other
-Nunu & Willump | Freljord | Melee | Male
-Olaf           | Freljord | Melee | Male
-Orianna        | Piltover | Ranged | Female
-Ornn           | Freljord | Melee | Male
-Pantheon       | Targon | Melee | Male
-Poppy          | Demacia | Melee | Female
-Pyke           | Bilgewater | Melee | Male
-Qiyana         | Ixtal | Melee | Female
-Quinn          | Demacia | Ranged | Female
-Rakan          | Ionia | Ranged | Male
-Rammus         | Shurima | Melee | Male
-Rek'Sai        | Void, Shurima | Melee | Female
-Rell           | Noxus | Melee | Female
-Renata Glasc   | Zaun | Ranged | Female
-Renekton       | Shurima | Melee | Male
-Rengar         | Ixtal | Melee | Male
-Riven          | Noxus | Melee | Female
-Rumble         | Bandle City | Melee | Male
-Ryze           | Runeterra | Ranged | Male
-Samira         | Noxus | Ranged | Female
-Sejuani        | Freljord | Melee | Female
-Senna          | Runeterra, Shadow Isles, Thresh's Lantern | Ranged | Female
-Seraphine      | Piltover | Ranged | Female
-Sett           | Ionia | Melee | Male
-Shaco          | Runeterra | Melee | Male
-Shen           | Ionia | Melee | Male
-Shyvana        | Demacia | Melee | Female
-Singed         | Zaun | Melee | Male
-Sion           | Noxus | Melee | Male
-Sivir          | Shurima, Noxus | Ranged | Female
-Skarner        | Ixtal | Melee | Male
-Smolder        | Camavor | Ranged | Male
-Sona           | Demacia | Ranged | Female
-Soraka         | Targon | Ranged | Female
-Swain          | Noxus | Ranged | Male
-Sylas          | Demacia | Melee | Male
-Syndra         | Ionia | Ranged | Female
-Tahm Kench     | Runeterra | Melee | Male
-Taliyah        | Shurima | Ranged | Female
-Talon          | Noxus | Melee | Male
-Taric          | Targon | Melee | Male
-Teemo          | Bandle City | Ranged | Male
-Thresh         | Shadow Isles | Ranged | Male
-Tristana       | Bandle City | Ranged | Female
-Trundle        | Freljord | Melee | Male
-Tryndamere     | Freljord | Melee | Male
-Twisted Fate   | Bilgewater | Ranged | Male
-Twitch         | Zaun | Ranged | Male
-Udyr           | Freljord | Melee | Male
-Urgot          | Zaun | Ranged | Male
-Varus          | Ionia | Ranged | Male
-Vayne          | Demacia | Ranged | Female
-Veigar         | Bandle City, Demacia | Ranged | Male
-Vel'Koz        | Void | Ranged | Other
-Vex            | Shadow Isles | Ranged | Female
-Vi             | Piltover | Melee | Female
-Viego          | Shadow Isles | Melee | Male
-Viktor         | Zaun | Ranged | Male
-Vladimir       | Noxus, Camavor | Ranged | Male
-Volibear       | Freljord | Melee | Male
-Warwick        | Zaun | Melee | Male
-Wukong         | Ionia | Melee | Male
-Xayah          | Ionia | Ranged | Female
-Xerath         | Shurima | Ranged | Male
-Xin Zhao       | Demacia | Melee | Male
-Yasuo          | Ionia | Melee | Male
-Yone           | Ionia | Melee | Male
-Yorick         | Shadow Isles | Melee | Male
-Yunara         | Ionia | Ranged | Female
-Yuumi          | Bandle City | Ranged | Female
-Zaahen         | Runeterra | Melee | Male
-Zac            | Zaun | Melee | Male
-Zed            | Ionia | Melee | Male
-Zeri           | Zaun | Ranged | Female
-Ziggs          | Zaun | Ranged | Male
-Zilean         | Runeterra, Icathia, Shurima | Ranged | Male
-Zoe            | Targon | Ranged | Female
-Zyra           | Ixtal | Ranged | Female
+Lucian         | Runeterra, Shadow Isles | Ranged | Male | Bottom, Middle
+Lulu           | Bandle City | Ranged | Female | Support
+Lux            | Demacia | Ranged | Female | Support, Middle
+Malphite       | Ixtal | Melee | Male | Top
+Malzahar       | Void | Ranged | Male | Middle
+Maokai         | Shadow Isles | Melee | Male | Support, Jungle
+Master Yi      | Ionia | Melee | Male | Jungle
+Mel            | Noxus, Piltover | Ranged | Female | Middle
+Milio          | Ixtal | Ranged | Male | Support
+Miss Fortune   | Bilgewater | Ranged | Female | Bottom
+Mordekaiser    | Noxus | Melee | Male | Top
+Morgana        | Demacia, Targon | Ranged | Female | Support
+Naafiri        | Shurima | Melee | Female | Middle
+Nami           | Runeterra | Ranged | Female | Support
+Nasus          | Shurima | Melee | Male | Top
+Nautilus       | Bilgewater | Melee | Male | Support
+Neeko          | Ixtal | Ranged | Female | Middle, Support
+Nidalee        | Ixtal | Both | Female | Jungle
+Nilah          | Bilgewater | Melee | Female | Bottom
+Nocturne       | Runeterra | Melee | Other | Jungle
+Nunu & Willump | Freljord | Melee | Male | Jungle
+Olaf           | Freljord | Melee | Male | Top, Jungle
+Orianna        | Piltover | Ranged | Female | Middle
+Ornn           | Freljord | Melee | Male | Top
+Pantheon       | Targon | Melee | Male | Top, Support, Middle
+Poppy          | Demacia | Melee | Female | Top, Jungle, Support
+Pyke           | Bilgewater | Melee | Male | Support
+Qiyana         | Ixtal | Melee | Female | Middle, Jungle
+Quinn          | Demacia | Ranged | Female | Top
+Rakan          | Ionia | Ranged | Male | Support
+Rammus         | Shurima | Melee | Male | Jungle
+Rek'Sai        | Void, Shurima | Melee | Female | Jungle
+Rell           | Noxus | Melee | Female | Support
+Renata Glasc   | Zaun | Ranged | Female | Support
+Renekton       | Shurima | Melee | Male | Top
+Rengar         | Ixtal | Melee | Male | Jungle, Top
+Riven          | Noxus | Melee | Female | Top
+Rumble         | Bandle City | Melee | Male | Top
+Ryze           | Runeterra | Ranged | Male | Middle, Top
+Samira         | Noxus | Ranged | Female | Bottom
+Sejuani        | Freljord | Melee | Female | Jungle
+Senna          | Runeterra, Shadow Isles, Thresh's Lantern | Ranged | Female | Support, Bottom
+Seraphine      | Piltover | Ranged | Female | Support, Bottom
+Sett           | Ionia | Melee | Male | Top
+Shaco          | Runeterra | Melee | Male | Jungle
+Shen           | Ionia | Melee | Male | Top
+Shyvana        | Demacia | Melee | Female | Jungle
+Singed         | Zaun | Melee | Male | Top
+Sion           | Noxus | Melee | Male | Top
+Sivir          | Shurima, Noxus | Ranged | Female | Bottom
+Skarner        | Ixtal | Melee | Male | Jungle
+Smolder        | Camavor | Ranged | Male | Bottom
+Sona           | Demacia | Ranged | Female | Support
+Soraka         | Targon | Ranged | Female | Support
+Swain          | Noxus | Ranged | Male | Support, Middle
+Sylas          | Demacia | Melee | Male | Middle
+Syndra         | Ionia | Ranged | Female | Middle
+Tahm Kench     | Runeterra | Melee | Male | Top, Support
+Taliyah        | Shurima | Ranged | Female | Jungle, Middle
+Talon          | Noxus | Melee | Male | Middle, Jungle
+Taric          | Targon | Melee | Male | Support
+Teemo          | Bandle City | Ranged | Male | Top
+Thresh         | Shadow Isles | Ranged | Male | Support
+Tristana       | Bandle City | Ranged | Female | Bottom, Middle
+Trundle        | Freljord | Melee | Male | Top, Jungle
+Tryndamere     | Freljord | Melee | Male | Top
+Twisted Fate   | Bilgewater | Ranged | Male | Middle
+Twitch         | Zaun | Ranged | Male | Bottom
+Udyr           | Freljord | Melee | Male | Jungle
+Urgot          | Zaun | Ranged | Male | Top
+Varus          | Ionia | Ranged | Male | Bottom
+Vayne          | Demacia | Ranged | Female | Bottom, Top
+Veigar         | Bandle City, Demacia | Ranged | Male | Middle
+Vel'Koz        | Void | Ranged | Other | Support, Middle
+Vex            | Shadow Isles | Ranged | Female | Middle
+Vi             | Piltover | Melee | Female | Jungle
+Viego          | Shadow Isles | Melee | Male | Jungle
+Viktor         | Zaun | Ranged | Male | Middle
+Vladimir       | Noxus, Camavor | Ranged | Male | Middle, Top
+Volibear       | Freljord | Melee | Male | Top, Jungle
+Warwick        | Zaun | Melee | Male | Jungle
+Wukong         | Ionia | Melee | Male | Jungle, Top
+Xayah          | Ionia | Ranged | Female | Bottom
+Xerath         | Shurima | Ranged | Male | Support, Middle
+Xin Zhao       | Demacia | Melee | Male | Jungle
+Yasuo          | Ionia | Melee | Male | Middle, Top
+Yone           | Ionia | Melee | Male | Middle, Top
+Yorick         | Shadow Isles | Melee | Male | Top
+Yunara         | Ionia | Ranged | Female | Bottom
+Yuumi          | Bandle City | Ranged | Female | Support
+Zaahen         | Runeterra | Melee | Male | Top
+Zac            | Zaun | Melee | Male | Jungle
+Zed            | Ionia | Melee | Male | Middle
+Zeri           | Zaun | Ranged | Female | Bottom
+Ziggs          | Zaun | Ranged | Male | Bottom, Middle
+Zilean         | Runeterra, Icathia, Shurima | Ranged | Male | Support
+Zoe            | Targon | Ranged | Female | Middle
+Zyra           | Ixtal | Ranged | Female | Support

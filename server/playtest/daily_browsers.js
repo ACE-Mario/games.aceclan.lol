@@ -174,6 +174,32 @@ const GAMES = {
     p = await open(b, size, "acedle", { query: "?day=" + DAY, noData: true });
     await sleep(4000); await p.shot("23-no-data");
     await p.ctx.close();
+
+    // Dec 29 additions. The Champion stage's Position column (puzzle #45 on), with a miss, in colour-blind colours too.
+    const LANE_DAY = 46;
+    p = await open(b, size, "acedle", { query: "?day=" + LANE_DAY });
+    await p.waitForSelector("#stage .pick input", { timeout: 15000 });
+    if (!(await p.$$eval(".clues th", ths => ths.some(t => t.textContent === "Position")))) errors.push(`acedle ${size[0]}: no Position column on puzzle #${LANE_DAY}`);
+    await p.type("#stage .pick input", "Ahri"); await sleep(150); await p.keyboard.press("Enter"); await sleep(900);
+    await p.shot("30-lanes-miss");
+    await p.click(".cb-btn"); await sleep(300); await p.shot("31-colourblind");
+    await p.ctx.close();
+    // A finished stage says how the clan did on it (from the stand-in board's per-stage results).
+    p = await open(b, size, "acedle", { query: "?day=" + DAY, seed: solved(1) });
+    await p.waitForSelector("#stage .pick input", { timeout: 15000 });
+    await p.type("#stage .pick input", answers[1].answer); await sleep(150); await p.keyboard.press("Enter"); await sleep(1500);
+    const line = await p.$eval(".clan-line", e => e.textContent).catch(() => "");
+    if (!/Clan today/.test(line)) errors.push(`acedle ${size[0]}: no clan line after a stage ("${line}")`);
+    await p.shot("32-clan-line");
+    await p.ctx.close();
+    // Finish: clan hit rate per stage, where you stand, and yesterday's answers opened.
+    p = await open(b, size, "acedle", { query: "?day=" + DAY, seed: done });
+    await p.waitForSelector("#finish h2"); await sleep(1200);
+    if (!(await p.$eval("#clanSum", e => !e.hidden).catch(() => false))) errors.push(`acedle ${size[0]}: no clan summary on the finish screen`);
+    await p.click("#ydayTop summary");
+    await p.waitForSelector("#ydayTop .yday-list ul", { timeout: 15000 }).catch(() => errors.push(`acedle ${size[0]}: yesterday's answers didn't load`));
+    await p.full("33-finish-clan-yesterday");
+    await p.ctx.close();
   },
 };
 
