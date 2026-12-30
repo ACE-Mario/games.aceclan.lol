@@ -25,6 +25,7 @@
   const PEN_SIZES = [3, 6, 12, 24];
   const HL_SIZES = [14, 24, 40];
   const SHAPE_SIZES = [2, 4, 8];
+  const FILLABLE = ["rect", "ellipse", "diamond"];   // shapes that can be filled (lines and arrows can't)
   const TEXT_SIZES = [18, 24, 36, 56];
   const NOTE_SIZE = 20;
   const ZMIN = 0.1, ZMAX = 4;
@@ -329,8 +330,13 @@
     renderFrames();
     renderPanel();
     syncSelButtons();
+    syncTimer(s.timer || null);
+    syncVoteState(s);
+    $("unclearBtn").hidden = !s.canUnclear;
+    if (s.canUnclear && !canUnclearSeen) note("Board cleared. Changed your mind? \"Bring the board back\" is in the Board panel for 10 minutes.");
+    canUnclearSeen = !!s.canUnclear;
   }
-  let prevOpen = null, presenterSeen = null;
+  let prevOpen = null, presenterSeen = null, canUnclearSeen = false;
 
   // Keep the elements in the server's order (what's drawn last is on top), after "bring to front" and the like.
   function syncOrder(ids) {
@@ -350,6 +356,7 @@
 
   function onLive(m) {
     if (m.k === "cur") return showCursor(m);
+    if (m.k === "laser") { if (!hidden.has(m.by)) for (let i = 0; i + 1 < m.p.length; i += 2) laserPoint(m.by, m.p[i], m.p[i + 1]); return; }
     if (m.k === "view" || m.k === "summon") return gotView(m);
     if (m.k === "add") { if (!gone.has(m.item.id)) applyItem(m.item); renderPanel(); return; }
     if (m.k === "order") return reorder(m.ids, m.to);
@@ -376,6 +383,7 @@
       syncSelButtons();
     }
     else if (m.k === "del") { removeItem(m.id); renderPanel(); return; }
+    else if (m.k === "vote") { if (m.v.length) d.v = m.v; else delete d.v; paintVote(); }
     draw(it);
   }
 
@@ -421,7 +429,7 @@
       el.classList.add("bd-item", "bd-" + d.kind);
       // Dec 27: a sticky note or picture that turns up after the board has loaded pops onto the board
       // (style.css .bd-born); the class goes once the little animation is over.
-      if (!firstState && (d.kind === "note" || d.kind === "image")) {
+      if (!firstState && (d.bg || d.kind === "image")) {        // Dec 29 fix: notes are text with a bg, never kind "note"
         el.classList.add("bd-born");
         el.addEventListener("animationend", () => el.classList.remove("bd-born"), { once: true });
       }
@@ -479,6 +487,10 @@
       const rx = b.w / 2, ry = b.h / 2, cx = b.x + rx, cy = b.y + ry;
       return `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${b.w} 0a${rx} ${ry} 0 1 0 ${-b.w} 0Z`;
     }
+    if (d.shape === "diamond") {                         // Dec 29: the flowchart "decision" shape
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      return `M${cx} ${b.y}L${b.x + b.w} ${cy}L${cx} ${b.y + b.h}L${b.x} ${cy}Z`;
+    }
     let path = `M${d.x} ${d.y}L${d.x + d.w} ${d.y + d.h}`;
     if (d.shape === "arrow" && (d.w || d.h)) {
       const [a, tip, c] = arrowHead(d);
@@ -534,8 +546,7 @@
           x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]);
           y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]);
         }
-        path = `M${p[0]} ${p[1]}` + (p.length === 2 ? "l0.01 0" : "");     // a single tap: a dot
-        for (let i = 2; i < p.length; i += 2) path += `L${p[i]} ${p[i + 1]}`;
+        path = penPath(p);
         sw = d.w;
         x0 += d.x; x1 += d.x; y0 += d.y; y1 += d.y;          // a line's x, y is how far it was moved
       } else {
@@ -567,6 +578,18 @@
     }
     if (sel.size === 1 && sel.has(d.id)) placeHandle();
     if (!isLink(d)) drawLinks(d.id);
+    if (d.v || badges.has(d.id) || (state && state.vote)) syncBadge(it);
+  }
+  // Dec 29: pen lines are drawn as smooth curves through the middle of each pair of points (instead of
+  // straight pieces corner to corner), so quick handwriting looks like ink, not a polygon. The points sent
+  // and kept are unchanged; this is only how they're drawn (and the download reads the same path).
+  function penPath(p) {
+    const r = v => Math.round(v * 10) / 10;
+    if (p.length <= 2) return `M${p[0]} ${p[1]}l0.01 0`;              // a single tap: a dot
+    if (p.length <= 4) return `M${p[0]} ${p[1]}L${p[2]} ${p[3]}`;
+    let path = `M${p[0]} ${p[1]}`;
+    for (let i = 2; i < p.length - 2; i += 2) path += `Q${p[i]} ${p[i + 1]} ${r((p[i] + p[i + 2]) / 2)} ${r((p[i + 1] + p[i + 3]) / 2)}`;
+    return path + `L${p[p.length - 2]} ${p[p.length - 1]}`;
   }
   const isLight = c => {
     const n = parseInt(c.slice(1), 16);
@@ -592,6 +615,7 @@
     links.delete(id);
     for (const end of [it.d.a, it.d.b]) if (end && links.has(end)) links.get(end).delete(id);
     holds.delete(id);
+    if (badges.has(id)) { badges.get(id).remove(); badges.delete(id); }
     it.el.remove();
     items.delete(id);
     if (sel.delete(id)) selChanged();
@@ -972,7 +996,7 @@
     } else if (tool === "shape") {
       e.preventDefault();
       if (!roomFor("shape")) return;
-      const d = { id: newId(), kind: "shape", shape: shapeKind, x: pt.x, y: pt.y, w: 0, h: 0, c: ink, sw: shapeSize, fill: shapeFill && (shapeKind === "rect" || shapeKind === "ellipse") };
+      const d = { id: newId(), kind: "shape", shape: shapeKind, x: pt.x, y: pt.y, w: 0, h: 0, c: ink, sw: shapeSize, fill: shapeFill && FILLABLE.includes(shapeKind) };
       // A line or arrow started on something is joined to it (and to whatever it ends on).
       const from = isLink(d) ? linkTarget(e) : null;
       if (from) { d.a = from.d.id; const b = itemBox(from); d.x = Math.round(b.x + b.w / 2); d.y = Math.round(b.y + b.h / 2); }
@@ -986,6 +1010,11 @@
       items.get(d.id).draft = true;              // sent when the pointer comes up (a frame starts at its real size)
       busy.add(d.id);
       drag = { type: "frame", id: d.id, from: pt };
+    } else if (tool === "laser") {                  // Dec 29: a glowing trail everyone sees fade away, never kept
+      e.preventDefault();
+      drag = { type: "laser", queue: [pt.x, pt.y] };
+      laserPoint(me, pt.x, pt.y);
+      if (!sendTimer) sendTimer = setTimeout(flushLaser, 45);
     } else if (tool === "eraser") {
       e.preventDefault();
       drag = { type: "erase", erased: [] };
@@ -1012,7 +1041,8 @@
         for (const f of moving.filter(m => m.d.kind === "frame")) for (const m of insideFrame(f)) carried.add(m.d.id);
         const all = [...carried].map(i => items.get(i)).filter(m => m && canChange(m));
         all.forEach(m => busy.add(m.d.id));
-        drag = { type: "move", from: pt, moved: false, starts: new Map(all.map(m => [m.d.id, { x: m.d.x, y: m.d.y }])) };
+        drag = { type: "move", from: pt, moved: false, starts: new Map(all.map(m => [m.d.id, { x: m.d.x, y: m.d.y }])),
+          snap: snapSetup(all) };
       } else if (e.pointerType === "touch") {
         if (!e.shiftKey) setSel([]);
         startPan(e);                            // one finger on empty space moves the board
@@ -1023,6 +1053,89 @@
       }
     }
   });
+
+  // ---- Smart guides (Dec 29) -------------------------------------------------------------------
+  // While you move things, their edges and middles snap to the edges and middles of other things near
+  // them (within 6 screen pixels), and a thin line shows what they lined up with, like Miro and Figma.
+  // Hold Alt to move freely. Only things on screen count, so a huge board stays quick.
+  const SNAP_PX = 6;
+  const guideX = document.createElement("div"), guideY = document.createElement("div");
+  guideX.className = "bd-guide gx"; guideY.className = "bd-guide gy";
+  guideX.hidden = guideY.hidden = true;
+  world.append(guideX, guideY);
+  function snapSetup(moving) {
+    const ids = new Set(moving.map(m => m.d.id));
+    let box = null;                                          // the moving things' box together, where they started
+    for (const m of moving) {
+      const b = itemBox(m);
+      box = box ? { x0: Math.min(box.x0, b.x), y0: Math.min(box.y0, b.y), x1: Math.max(box.x1, b.x + b.w), y1: Math.max(box.y1, b.y + b.h) }
+        : { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h };
+    }
+    if (!box) return null;
+    const v = viewRect(), xs = [], ys = [];
+    for (const it of items.values()) {
+      if (ids.has(it.d.id) || it.draft || it.el.style.display === "none" || isLink(it.d) || it.d.kind === "pen") continue;
+      const b = itemBox(it);
+      if (b.x > v.x + v.w || b.x + b.w < v.x || b.y > v.y + v.h || b.y + b.h < v.y) continue;
+      xs.push([b.x, b], [b.x + b.w / 2, b], [b.x + b.w, b]);
+      ys.push([b.y, b], [b.y + b.h / 2, b], [b.y + b.h, b]);
+    }
+    return { box, xs, ys };
+  }
+  function snapMove(sn, dx, dy, off) {
+    if (!sn || off || (!sn.xs.length && !sn.ys.length)) { showGuides(null, null); return [dx, dy]; }
+    const lim = SNAP_PX / cam.z, b = sn.box;
+    const pick = (mine, list) => {
+      let best = null;
+      for (const m of mine) for (const [v, from] of list) {
+        const gap = v - m;
+        if (Math.abs(gap) <= lim && (!best || Math.abs(gap) < Math.abs(best.gap))) best = { gap, v, from };
+      }
+      return best;
+    };
+    const w = b.x1 - b.x0, h = b.y1 - b.y0;
+    const sx = pick([b.x0 + dx, b.x0 + dx + w / 2, b.x1 + dx], sn.xs);
+    const sy = pick([b.y0 + dy, b.y0 + dy + h / 2, b.y1 + dy], sn.ys);
+    if (sx) dx += sx.gap;
+    if (sy) dy += sy.gap;
+    // The guide runs from the moved things to the thing they lined up with.
+    const mx = { y0: b.y0 + dy, y1: b.y1 + dy }, my = { x0: b.x0 + dx, x1: b.x1 + dx };
+    showGuides(sx && { at: sx.v, from: Math.min(mx.y0, sx.from.y), to: Math.max(mx.y1, sx.from.y + sx.from.h) },
+               sy && { at: sy.v, from: Math.min(my.x0, sy.from.x), to: Math.max(my.x1, sy.from.x + sy.from.w) });
+    return [Math.round(dx), Math.round(dy)];
+  }
+  function showGuides(gx, gy) {
+    guideX.hidden = !gx; guideY.hidden = !gy;
+    if (gx) Object.assign(guideX.style, { left: gx.at + "px", top: gx.from - 20 + "px", height: gx.to - gx.from + 40 + "px" });
+    if (gy) Object.assign(guideY.style, { top: gy.at + "px", left: gy.from - 20 + "px", width: gy.to - gy.from + 40 + "px" });
+  }
+
+  // ---- Nudge with the arrow keys (Dec 29) -------------------------------------------------------
+  // Arrow keys move the selected things 1 point (Shift: 10), carrying what's inside a selected frame.
+  // A run of presses is one undo step, finished half a second after the last press.
+  let nudgeRun = null;
+  function nudge(dx, dy) {
+    const moving = ownSel();
+    if (!moving.length) return false;
+    const carried = new Set(moving.map(m => m.d.id));
+    for (const f of moving.filter(m => m.d.kind === "frame")) for (const m of insideFrame(f)) carried.add(m.d.id);
+    const all = [...carried].map(i => items.get(i)).filter(m => m && canChange(m) && !isLink(m.d));
+    if (!nudgeRun) nudgeRun = { starts: new Map(), timer: 0 };
+    for (const m of all) {
+      if (!nudgeRun.starts.has(m.d.id)) nudgeRun.starts.set(m.d.id, { x: m.d.x, y: m.d.y });
+      m.d.x += dx; m.d.y += dy;
+      draw(m);
+      sendMove(m.d);
+    }
+    clearTimeout(nudgeRun.timer);
+    nudgeRun.timer = setTimeout(() => {
+      const list = [];
+      for (const [id, from] of nudgeRun.starts) { const m = items.get(id); if (m) list.push({ t: "move", id, from, to: { x: m.d.x, y: m.d.y } }); }
+      nudgeRun = null;
+      if (list.length) record(list.length === 1 ? list[0] : { t: "many", list });
+    }, 500);
+    return true;
+  }
 
   // What's inside a frame: things whose box sits wholly inside it (lines joined at both ends follow by themselves).
   function insideFrame(f) {
@@ -1083,6 +1196,14 @@
       erase(itemAt(document.elementFromPoint(e.clientX, e.clientY)));
       return;
     }
+    if (drag.type === "laser") {
+      for (const q of (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).map(toBoard)) {
+        drag.queue.push(q.x, q.y);
+        laserPoint(me, q.x, q.y);
+      }
+      if (!sendTimer) sendTimer = setTimeout(flushLaser, 45);
+      return;
+    }
     if (drag.type === "box") {
       const { sx, sy } = screenPt(e);
       const x = Math.min(sx, drag.sx), y = Math.min(sy, drag.sy), w = Math.abs(sx - drag.sx), h = Math.abs(sy - drag.sy);
@@ -1093,9 +1214,10 @@
     }
     const pt = toBoard(e);
     if (drag.type === "move") {
-      const dx = pt.x - drag.from.x, dy = pt.y - drag.from.y;
+      let dx = pt.x - drag.from.x, dy = pt.y - drag.from.y;
       if (!drag.moved && Math.hypot(dx, dy) * cam.z < 3) return;
       drag.moved = true;
+      [dx, dy] = snapMove(drag.snap, dx, dy, e.altKey);
       for (const [id, st] of drag.starts) {
         const it = items.get(id);
         if (!it) continue;
@@ -1162,6 +1284,11 @@
     }
   });
 
+  function flushLaser() {
+    sendTimer = 0;
+    if (!drag || drag.type !== "laser" || !drag.queue.length) return;
+    while (drag.queue.length) live({ k: "laser", p: drag.queue.splice(0, 120) });
+  }
   function flushPen() {
     sendTimer = 0;
     if (!drag || drag.type !== "pen" || !drag.queue.length) return;
@@ -1174,7 +1301,7 @@
   }
   // Rectangles and circles are kept with left/top first once they're finished.
   function tidyShape(d) {
-    if (d.shape !== "rect" && d.shape !== "ellipse") return;
+    if (!FILLABLE.includes(d.shape)) return;
     const b = shapeBox(d);
     Object.assign(d, b);
   }
@@ -1183,7 +1310,9 @@
     clearTimeout(sendTimer);
     sendTimer = 0;
     const it = drag.id ? items.get(drag.id) : null;
-    if (drag.type === "pen") {
+    if (drag.type === "laser") {
+      flushLaser();
+    } else if (drag.type === "pen") {
       flushPen();
       if (it) record({ t: "add", d: snapshot(it) });
     } else if (drag.type === "shape" && it) {
@@ -1206,7 +1335,7 @@
         return;
       }
       if (Math.abs(it.d.w) < 4 && Math.abs(it.d.h) < 4) {              // a click, not a drag: make a default size
-        const def = { rect: [160, 100], ellipse: [140, 100], line: [160, 0], arrow: [160, 0] }[it.d.shape];
+        const def = { rect: [160, 100], ellipse: [140, 100], diamond: [140, 110], line: [160, 0], arrow: [160, 0] }[it.d.shape];
         it.d.w = def[0]; it.d.h = def[1];
       }
       tidyShape(it.d);
@@ -1231,6 +1360,7 @@
       setTimeout(() => editFrameTitle(d.id), 0);
       return;
     } else if (drag.type === "move") {
+      showGuides(null, null);
       flushMove();
       if (drag.moved) {
         const list = [];
@@ -2148,6 +2278,7 @@
   const SHAPE_ICONS = {
     rect: ['Box', '<svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>'],
     ellipse: ['Circle', '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg>'],
+    diamond: ['Diamond (a flowchart choice)', '<svg viewBox="0 0 24 24"><path d="M12 3l9 9-9 9-9-9z"/></svg>'],
     line: ['Line', '<svg viewBox="0 0 24 24"><path d="M5 19L19 5"/></svg>'],
     arrow: ['Arrow', '<svg viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></svg>'],
   };
@@ -2179,7 +2310,7 @@
     else if (tool === "hl") sizeButtons(HL_SIZES, hlSize, "Highlighter size", (i, v) => { i.className = "bar"; i.style.height = Math.round(v / 2.2) + "px"; }, v => { hlSize = v; });
     else if (tool === "shape") {
       for (const [k, [name, icon]] of Object.entries(SHAPE_ICONS)) box.append(button("tb", name, icon, k === shapeKind, () => { shapeKind = k; syncToolbar(); }));
-      if (shapeKind === "rect" || shapeKind === "ellipse") {
+      if (FILLABLE.includes(shapeKind)) {
         box.append(button("tb", shapeFill ? "Filled (click for outline only)" : "Outline only (click to fill)",
           `<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" ${shapeFill ? 'fill="currentColor" fill-opacity=".35"' : ""}/></svg>`,
           shapeFill, () => { shapeFill = !shapeFill; syncToolbar(); }));
@@ -2248,7 +2379,13 @@
     if (e.key === " ") { spaceDown = true; viewport.classList.add("can-pan"); e.preventDefault(); return; }
     if (presenting !== null && ["ArrowRight", "ArrowDown", "PageDown"].includes(e.key)) { e.preventDefault(); presentStep(presenting + 1); return; }
     if (presenting !== null && ["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); presentStep(presenting - 1); return; }
-    const keys = { v: "select", t: "text", n: "note", p: "pen", h: "hl", s: "shape", f: "frame", e: "eraser" };
+    const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (arrows[e.key] && sel.size) {
+      const step = e.shiftKey ? 10 : 1;
+      if (nudge(arrows[e.key][0] * step, arrows[e.key][1] * step)) e.preventDefault();
+      return;
+    }
+    const keys = { v: "select", t: "text", n: "note", p: "pen", h: "hl", s: "shape", f: "frame", e: "eraser", l: "laser" };
     if (keys[k]) { setTool(keys[k]); return; }
     if ((e.key === "Delete" || e.key === "Backspace") && sel.size) {
       e.preventDefault();
@@ -2431,6 +2568,274 @@
     b.classList.add("armed");
     return false;
   }
+
+  // ---- Laser pointer (Dec 29) ------------------------------------------------------------------
+  // Each person's laser is a glowing line through their last few points; points older than LASER_MS fade
+  // out and drop off, so the trail follows the pointer like a real laser on a screen. Pieces of the trail
+  // come in as "laser" live messages (passed on by the server, never kept). One svg holds every trail.
+  const LASER_MS = 900;
+  const laserLayer = svgEl("svg", "bd-laser");
+  laserLayer.setAttribute("width", "1"); laserLayer.setAttribute("height", "1");
+  world.append(laserLayer);
+  const lasers = new Map();            // player id -> { pts: [[x, y, time]], glow, core }
+  let laserFrame = 0;
+  function laserPoint(pid, x, y) {
+    let L = lasers.get(pid);
+    if (!L) {
+      const glow = svgEl("path", "lz-glow"), core = svgEl("path", "lz-core"), dot = svgEl("circle", "lz-dot");
+      laserLayer.append(glow, core, dot);
+      L = { pts: [], glow, core, dot };
+      lasers.set(pid, L);
+    }
+    const c = playerColour(pid);
+    L.glow.setAttribute("stroke", c);
+    L.dot.setAttribute("fill", c);
+    L.pts.push([x, y, performance.now()]);
+    if (!laserFrame) laserFrame = requestAnimationFrame(drawLasers);
+  }
+  function drawLasers(now) {
+    laserFrame = 0;
+    let any = false;
+    for (const [pid, L] of lasers) {
+      while (L.pts.length && now - L.pts[0][2] > LASER_MS) L.pts.shift();
+      if (!L.pts.length) { L.glow.remove(); L.core.remove(); L.dot.remove(); lasers.delete(pid); continue; }
+      any = true;
+      const d = "M" + L.pts.map(p => p[0] + " " + p[1]).join("L");
+      L.glow.setAttribute("d", d);
+      L.core.setAttribute("d", d);
+      const [x, y, t] = L.pts[L.pts.length - 1];
+      L.dot.setAttribute("cx", x); L.dot.setAttribute("cy", y);
+      L.dot.setAttribute("r", 7 / cam.z);
+      L.dot.style.opacity = Math.max(0, 1 - (now - t) / LASER_MS);
+      // Thinner towards the old end would need one path per piece; a fade of the whole trail reads fine.
+      const age = (now - L.pts[0][2]) / LASER_MS;
+      L.glow.style.opacity = L.core.style.opacity = String(Math.max(0.45, 1 - age * 0.5));
+    }
+    if (any) laserFrame = requestAnimationFrame(drawLasers);
+  }
+
+  // ---- Timer (Dec 29) ---------------------------------------------------------------------------
+  // A countdown anyone can start (Timer chip, top left). The server keeps when it ends and sends each
+  // browser the seconds left, so every screen counts down from its own clock. At zero everyone hears a
+  // chime and sees "Time's up" for a few seconds.
+  const TIMER_PRESETS = [1, 3, 5, 10, 15, 25];
+  let timerEnd = 0, timerKey = "", timerTick = 0, timerUpUntil = 0;
+  function syncTimer(t) {
+    const key = t ? t.by + ":" + t.secs : "";
+    if (!t) {
+      if (timerEnd && Date.now() < timerEnd - 1000) note("The timer was stopped.");
+      timerEnd = 0;
+    } else {
+      const end = Date.now() + t.left * 1000;
+      if (key !== timerKey || Math.abs(end - timerEnd) > 1500) timerEnd = end;   // ignore small network wobble
+      if (key !== timerKey && t.by !== me && t.left > 1) note(`${playerName(t.by)} started a ${fmtTime(t.secs)} timer.`);
+    }
+    timerKey = key;
+    paintTimer();
+    clearInterval(timerTick);
+    if (timerEnd) timerTick = setInterval(paintTimer, 250);
+  }
+  const fmtTime = secs => {
+    secs = Math.max(0, Math.ceil(secs));
+    const h = Math.floor(secs / 3600), m = Math.floor(secs / 60) % 60, s = secs % 60;
+    return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+  };
+  function paintTimer() {
+    const b = $("timerBtn"), now = Date.now();
+    if (timerEnd && now >= timerEnd) {                        // just ran out
+      timerEnd = 0;
+      clearInterval(timerTick);
+      timerUpUntil = now + 6000;
+      FX.sound("chime");
+      note("Time's up!");
+      setTimeout(paintTimer, 6100);
+    }
+    const up = now < timerUpUntil;
+    const left = timerEnd ? (timerEnd - now) / 1000 : 0;
+    $("timerText").textContent = up ? "Time's up" : timerEnd ? fmtTime(left) : "Timer";
+    b.classList.toggle("running", !!timerEnd);
+    b.classList.toggle("ending", !!timerEnd && left <= 10);
+    b.classList.toggle("up", up);
+    $("timerRunning").hidden = !timerEnd;
+  }
+  function startTimer(mins) {
+    setTimerPop(false);
+    action("timer", { secs: Math.round(mins * 60) });
+  }
+  function setTimerPop(open) {
+    $("timerPop").hidden = !open;
+    $("timerBtn").setAttribute("aria-expanded", String(open));
+    if (open) { setFramesPop(false); setVotePop(false); }
+  }
+  for (const m of TIMER_PRESETS) $("timerPresets").append(button("btn small-btn", `Start a ${m} minute timer`, m + " min", false, () => startTimer(m)));
+  $("timerForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const m = Math.round(+$("timerMins").value);
+    if (!(m >= 1 && m <= 120)) return note("Pick 1 to 120 minutes.");
+    startTimer(m);
+  });
+  $("timerAdd").addEventListener("click", () => action("timer", { add: true }));
+  $("timerStop").addEventListener("click", () => { setTimerPop(false); action("timer", { secs: 0 }); });
+  $("timerBtn").addEventListener("click", () => setTimerPop($("timerPop").hidden));
+
+  // ---- Dot voting (Dec 29) ----------------------------------------------------------------------
+  // Someone starts a vote (Vote chip) with 1, 3, 5 or 10 dots each. While it's open every sticky note and
+  // picture has a round + button on its corner: press it to put one of your dots there, the − takes one back.
+  // You only see your own dots while voting (so nobody just follows the crowd; this is done in the page, the
+  // dots themselves are on each item as "v"), and when the vote ends everyone sees the totals and a list of
+  // the winners to jump to. Badges are their own elements in the world (a text box's element holds only its
+  // text), kept on the item's top-right corner by draw().
+  const badges = new Map();              // item id -> badge element
+  let voteSeen = null, unvotedSeen = null;
+  const votable = it => !!it && !it.draft && (it.d.kind === "image" || (it.d.kind === "text" && !!it.d.bg));
+  const myDots = () => [...items.values()].reduce((n, it) => n + (it.d.v || []).filter(p => p === me).length, 0);
+  function syncBadge(it) {
+    const id = it.d.id, v = it.d.v || [], open = !!(state && state.vote);
+    const show = votable(it) && it.el.style.display !== "none" && (open || v.length);
+    let b = badges.get(id);
+    if (!show) { if (b) { b.remove(); badges.delete(id); } return; }
+    if (!b) {
+      b = document.createElement("div");
+      b.className = "bd-vote";
+      b.innerHTML = '<button type="button" class="vt-minus" aria-label="Take back one of your dots">−</button><b></b><button type="button" class="vt-plus" aria-label="Put a dot here">+</button>';
+      b.querySelector(".vt-plus").addEventListener("click", () => castVote(id, true));
+      b.querySelector(".vt-minus").addEventListener("click", () => castVote(id, false));
+      b.addEventListener("pointerdown", e => e.stopPropagation());     // pressing it mustn't start a drag
+      b.addEventListener("dblclick", e => e.stopPropagation());
+      world.insertBefore(b, handle);
+      badges.set(id, b);
+    }
+    const box = itemBox(it);
+    b.style.left = box.x + box.w + "px";
+    b.style.top = box.y + "px";
+    const mine = v.filter(p => p === me).length;
+    b.classList.toggle("open", open);
+    b.classList.toggle("mine", mine > 0);
+    b.querySelector("b").textContent = open ? (mine ? "●".repeat(Math.min(mine, 5)) + (mine > 5 ? "+" : "") : "") : String(v.length);
+    b.title = open ? (mine ? `Your dots here: ${mine}` : "Put one of your dots here") : `${v.length} dot${v.length === 1 ? "" : "s"}`;
+    b.querySelector(".vt-minus").hidden = !open || !mine;
+    b.querySelector(".vt-plus").hidden = !open;
+  }
+  function castVote(id, on) {
+    const it = items.get(id);
+    if (!it || !state || !state.vote) return;
+    const v = it.d.v || (it.d.v = []);
+    if (on) {
+      if (myDots() >= state.vote.dots) return note(`You've used all ${state.vote.dots} of your dots. Take one back with − to move it.`);
+      v.push(me);
+      FX.sound("chip");
+    } else {
+      const i = v.indexOf(me);
+      if (i < 0) return;
+      v.splice(i, 1);
+    }
+    if (!v.length) delete it.d.v;
+    live({ k: "vote", id, on: !!on });
+    syncBadge(it);
+    paintVote();
+  }
+  function syncVoteState(s) {
+    const was = voteSeen;
+    voteSeen = s.vote || null;
+    const key = v => v ? v.by + ":" + v.started : "";
+    if (key(was) !== key(voteSeen)) {
+      if (voteSeen && voteSeen.fresh) for (const it of items.values()) delete it.d.v;      // a fresh vote: old dots off
+      if (voteSeen && voteSeen.by !== me) note(`${playerName(voteSeen.by)} started a vote: you have ${voteSeen.dots} dot${voteSeen.dots === 1 ? "" : "s"}.`);
+      if (!voteSeen && was) { setVotePop(true); FX.sound("ding"); }                         // the vote ended: show the winners
+      for (const it of items.values()) syncBadge(it);
+    }
+    if (s.unvoted && s.unvoted !== unvotedSeen) {                                           // someone took the dots off
+      if (unvotedSeen !== null) for (const it of items.values()) { delete it.d.v; syncBadge(it); }
+      unvotedSeen = s.unvoted;
+    } else if (unvotedSeen === null) unvotedSeen = s.unvoted || 0;
+    paintVote();
+  }
+  function paintVote() {
+    const v = state && state.vote;
+    $("voteBar").hidden = !v;
+    $("voteBtn").classList.toggle("on", !!v);
+    if (v) {
+      const left = Math.max(0, v.dots - myDots());
+      $("voteLeft").innerHTML = "";
+      for (let i = 0; i < v.dots; i++) { const d = document.createElement("i"); d.className = i < left ? "left" : ""; $("voteLeft").append(d); }
+      $("voteLeft").title = `${left} of ${v.dots} dots left`;
+      $("voteWho").textContent = left ? `${left} dot${left === 1 ? "" : "s"} left: press + on the notes you like` : "All your dots are down";
+      $("voteEnd").hidden = !(v.by === me || state.isHost);
+    }
+    if (!$("votePop").hidden) renderVotePop();
+  }
+  function renderVotePop() {
+    const v = state && state.vote;
+    // While a vote is open the pop just says so (the bar has the controls); afterwards it lists the winners.
+    const ranked = [...items.values()].filter(it => votable(it) && (it.d.v || []).length && it.el.style.display !== "none")
+      .sort((a, b) => b.d.v.length - a.d.v.length);
+    const after = !v && ranked.length > 0;
+    $("voteSetup").hidden = after || !!v;
+    $("voteAfter").hidden = !after && !v;
+    const ol = $("voteList");
+    ol.innerHTML = "";
+    if (v) { $("voteNone").hidden = false; $("voteNone").textContent = "A vote is on. The totals show when it ends."; }
+    else $("voteNone").hidden = true;
+    if (!v) for (const it of ranked.slice(0, 10)) {
+      const li = document.createElement("li");
+      const what = it.d.kind === "image" ? "Picture" : (it.d.text || "").split("\n")[0].slice(0, 60) || "Note";
+      const go = button("fr-go", "Go to it", "", false, () => {
+        setVotePop(false);
+        userCam();
+        const b = itemBox(it);
+        showRect({ x: b.x - 120, y: b.y - 120, w: b.w + 240, h: b.h + 240 });
+        setTool("select");
+        if (canChange(it)) setSel([it.d.id]);
+      });
+      const n = document.createElement("i");
+      n.textContent = it.d.v.length;
+      n.style.setProperty("--fc", it.d.bg ? "#5b5648" : "#6f5ce0");
+      const t = document.createElement("span");
+      t.textContent = what;
+      go.append(n, t);
+      li.append(go);
+      ol.append(li);
+    }
+    $("voteClear").hidden = !!v;
+    $("voteAgain").hidden = !!v;
+  }
+  function setVotePop(open) {
+    $("votePop").hidden = !open;
+    $("voteBtn").setAttribute("aria-expanded", String(open));
+    if (open) { setFramesPop(false); setTimerPop(false); renderVotePop(); }
+  }
+  let voteDots = 3;
+  for (const n of [1, 3, 5, 10]) {
+    const b = button("btn small-btn" + (n === voteDots ? " on" : ""), `${n} dot${n === 1 ? "" : "s"} each`, String(n), false, () => {
+      voteDots = n;
+      $("voteDots").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    });
+    $("voteDots").append(b);
+  }
+  $("voteStart").addEventListener("click", () => {
+    const n = [...items.values()].filter(votable).length;
+    if (!n) return note("Add some sticky notes (or pictures) to vote on first.");
+    setVotePop(false);
+    action("vote_start", { dots: voteDots, fresh: $("voteFresh").checked });
+  });
+  $("voteAgain").addEventListener("click", () => { $("voteSetup").hidden = false; $("voteAfter").hidden = true; });
+  $("voteClear").addEventListener("click", () => {
+    if (!confirmTwice("voteClear", "Press again to take every dot off")) return;
+    for (const it of items.values()) { delete it.d.v; syncBadge(it); }
+    action("vote_clear");
+    renderVotePop();
+  });
+  $("voteEnd").addEventListener("click", () => action("vote_end"));
+  $("voteBtn").addEventListener("click", () => setVotePop($("votePop").hidden));
+  document.addEventListener("pointerdown", e => {
+    if (!e.target.closest("#timerPop, #timerBtn")) setTimerPop(false);
+    if (!e.target.closest("#votePop, #voteBtn")) setVotePop(false);
+  });
+
+  // ---- Bring a cleared board back (Dec 29) --------------------------------------------------------
+  // "Clear board" used to be for good. Now the server keeps what was there for 10 minutes and the leader
+  // gets a button (in the Board panel, and in the note straight after) to put it all back.
+  $("unclearBtn").addEventListener("click", () => action("unclear"));
 
   setTool("select");
   syncUndo();

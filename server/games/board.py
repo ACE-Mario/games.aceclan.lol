@@ -6,7 +6,12 @@ areas that carry what's inside them), and paste or drop pictures anywhere on the
 sees it as it happens. On an open board (the default) everyone can move, change and delete anything;
 the board's maker can switch it to "only your own things", and then the leader can still delete
 anyone's. Locked things can't be moved, changed or deleted until someone unlocks them. The leader can
-clear the whole board. Hiding someone's writing (the eye button) happens in each viewer's browser,
+clear the whole board, and bring it back for a few minutes afterwards (a cleared board is kept in memory).
+
+Dec 29 additions: a shared countdown timer anyone can start (timer action, kept in the state as when it ends),
+dot voting on sticky notes and pictures (vote_start / vote_end actions, then "vote" live messages; each note
+keeps "v", the ids of the people who voted for it, one id per dot), a laser pointer (live "laser" trails, passed
+on and never kept, like cursors) and diamond shapes for flowcharts. Hiding someone's writing (the eye button) happens in each viewer's browser,
 so the server doesn't need to know about it.
 
 Changes travel as small "live" messages (see relay below), not the full room update, so a line
@@ -39,9 +44,13 @@ MAX_IMAGE_TOTAL = 30_000_000      # all the pictures on one board together
 MAX_STROKE = 6000                 # numbers in one pen line (x, y, x, y, ...)
 MAX_CHUNK = 400                   # numbers in one live piece of a line
 TEXT_SIZES = (14, 18, 20, 24, 36, 56, 80)
-SHAPES = ("rect", "ellipse", "line", "arrow")
+SHAPES = ("rect", "ellipse", "diamond", "line", "arrow")
 KINDS = ("text", "image", "pen", "shape", "frame")
 MAX_TITLE = 80                    # characters in a frame's title
+MAX_TIMER = 2 * 60 * 60           # longest countdown, in seconds (2 hours: a long revision block)
+VOTE_DOTS = (1, 3, 5, 10)         # how many dots each person gets in a vote
+UNCLEAR_FOR = 10 * 60             # seconds a cleared board can still be brought back
+MAX_LASER = 120                   # numbers (x, y, ...) in one piece of a laser trail
 
 SAVE_DIR = os.environ.get("ACE_BOARD_DIR") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "saved", "boards")
 SAVE_AFTER = 3                    # seconds after a change before the board is written to disk
@@ -207,6 +216,9 @@ class Board:
         name = clean_name((options or {}).get("name"))
         return {"items": {}, "names": {}, "synced": {}, "ink": 0, "log": [], "board": name, "slug": slug_of(name),
                 "owner": None, "open": True, "presenter": None, "created": int(time.time()), "deleted": False,
+                "timer": None,                                # {"ends", "secs", "by"} while a countdown runs
+                "vote": None,                                 # {"dots", "by", "started"} while a vote is open
+                "cleared": None,                              # {"items", "at", "by"}: the board just before "Clear board"
                 "dirty": True, "changed": 0.0}               # a new board is saved straight away, so it shows in the list
 
     def default_seat(self, room):
@@ -246,6 +258,14 @@ class Board:
     def tick(self, room, now):
         s = room.state
         told = False
+        t = s.get("timer")
+        if t and now >= t["ends"] + 5:                # every browser has shown "Time's up" by itself; tidy it away
+            s["timer"] = None
+            told = True
+        c = s.get("cleared")
+        if c and now - c["at"] > UNCLEAR_FOR:          # too late to bring a cleared board back: let it go
+            s["cleared"] = None
+            told = True
         if not s.get("owner") and room.host:
             s["owner"] = room.host                    # whoever made the board (one brought back keeps its maker)
             told = True                               # so their page shows the Delete board button
@@ -308,9 +328,71 @@ class Board:
         if action == "clear_all":
             if not room.is_host(pid):
                 return "Only the leader can clear the whole board."
+            if s["items"]:                            # kept for a few minutes, so a mis-click can be undone
+                s["cleared"] = {"items": dict(s["items"]), "ink": s["ink"], "at": time.time(), "by": pid}
             s["items"].clear()
             s["ink"] = 0
             self._log(s, f"{name} cleared the board.", "admin")
+            self._changed(s)
+            return None
+        if action == "unclear":                       # bring back the board the leader just cleared
+            c = s.get("cleared")
+            if not room.is_host(pid):
+                return "Only the leader can bring the board back."
+            if not c:
+                return "It's too late to bring that board back."
+            back = {k: v for k, v in c["items"].items() if k not in s["items"]}
+            s["items"] = {**back, **s["items"]}               # the old things go underneath anything added since
+            s["ink"] += sum(len(i["p"]) for i in back.values() if i["kind"] == "pen")
+            s["cleared"] = None
+            s["synced"].clear()                               # everyone needs the whole board again
+            self._log(s, f"{name} brought the board back.", "admin")
+            self._changed(s)
+            return None
+        if action == "timer":                         # start (secs), add a minute (add), or stop (secs 0) the countdown
+            now = time.time()
+            t = s.get("timer")
+            if data.get("add") and t and t["ends"] > now:
+                t["ends"] = min(now + MAX_TIMER, t["ends"] + 60)
+                t["secs"] = min(MAX_TIMER, t["secs"] + 60)
+                return None
+            secs = num(data.get("secs"), 0, MAX_TIMER)
+            if not secs:
+                if t:
+                    self._log(s, f"{name} stopped the timer.")
+                s["timer"] = None
+                return None
+            if secs < 10:
+                return "A timer needs at least 10 seconds."
+            s["timer"] = {"ends": now + secs, "secs": secs, "by": pid}
+            mins = secs // 60
+            self._log(s, f"{name} started a {mins} minute timer." if secs % 60 == 0 else f"{name} started a timer.")
+            return None
+        if action == "vote_start":                    # open a dot vote: everyone gets this many dots for notes and pictures
+            dots = num(data.get("dots"), 1, 10)
+            if dots not in VOTE_DOTS:
+                return "Pick 1, 3, 5 or 10 dots each."
+            if data.get("fresh"):                     # start from nothing (otherwise last vote's dots stay)
+                for it in s["items"].values():
+                    it.pop("v", None)
+            s["vote"] = {"dots": dots, "by": pid, "started": int(time.time()), "fresh": bool(data.get("fresh"))}
+            self._log(s, f"{name} started a vote: {dots} dot{'s' if dots != 1 else ''} each.")
+            self._changed(s)
+            return None
+        if action == "vote_end":
+            if not s.get("vote"):
+                return None
+            if pid != s["vote"]["by"] and not room.is_host(pid):
+                return "Only the person who started the vote (or the leader) can end it."
+            s["vote"] = None
+            self._log(s, f"{name} ended the vote.")
+            return None
+        if action == "vote_clear":                    # take every dot off the board
+            if s.get("vote"):
+                return "End the vote first."
+            for it in s["items"].values():
+                it.pop("v", None)
+            s["unvoted"] = time.time()                # browsers see this change and take the dots off too
             self._changed(s)
             return None
         if action == "set_open":                      # who can change things: everyone, or only their own
@@ -388,7 +470,7 @@ class Board:
             if shape not in SHAPES or w is None or h is None or sw is None:
                 return None
             item = {**base, "shape": shape, "w": w, "h": h, "c": colour(d.get("c")), "sw": sw,
-                    "fill": bool(d.get("fill")) and shape in ("rect", "ellipse")}
+                    "fill": bool(d.get("fill")) and shape in ("rect", "ellipse", "diamond")}
             if shape in ("line", "arrow"):            # a connector: each end can be joined to another thing
                 for end in ("a", "b"):
                     ref = str(d.get(end) or "")
@@ -425,6 +507,12 @@ class Board:
             self._changed(s)
             return {"k": "add", "item": item}
 
+        if kind == "laser":                           # a piece of a laser pointer trail: passed on, never kept
+            p = data.get("p")
+            if not isinstance(p, list) or len(p) > MAX_LASER:
+                return None
+            p = points(p)
+            return {"k": "laser", "by": pid, "p": p} if p else None
         if kind in ("view", "summon"):                # where someone is looking (for following them): passed on, never kept
             x, y = num(data.get("x"), -FAR, FAR), num(data.get("y"), -FAR, FAR)
             w, h = num(data.get("w"), 1, FAR), num(data.get("h"), 1, FAR)
@@ -451,6 +539,24 @@ class Board:
             return None
         if kind in ("hold", "free"):                  # "I'm typing in this" (a courtesy shown to the others)
             return {"k": kind, "id": it["id"], "by": pid}
+        if kind == "vote":                            # add (on) or take back (off) one of your dots
+            vote = s.get("vote")
+            if not vote or not (it["kind"] == "image" or (it["kind"] == "text" and "bg" in it)):
+                return None                           # votes go on sticky notes and pictures, while a vote is open
+            dots = it.setdefault("v", [])
+            if data.get("on"):
+                used = sum(i.get("v", []).count(pid) for i in s["items"].values())
+                if used >= vote["dots"]:
+                    return None
+                dots.append(pid)
+            elif pid in dots:
+                dots.remove(pid)
+            else:
+                return None
+            if not dots:
+                it.pop("v")
+            self._changed(s)
+            return {"k": "vote", "id": it["id"], "v": list(it.get("v", []))}
         if kind == "lock":
             if not (s.get("open", True) or it["by"] == pid or room.is_host(pid)):
                 return None
@@ -531,6 +637,12 @@ class Board:
             "board": {"name": s["board"], "slug": s["slug"]}, "isOwner": pid == s.get("owner"),
             "deleted": bool(s.get("deleted")), "open": s.get("open", True),
             "presenter": s.get("presenter") if (room.players.get(s.get("presenter")) or {}).get("sids") else None,
+            # The timer as seconds left (each browser counts down from when it got this, so clocks needn't agree).
+            "timer": ({"left": round(s["timer"]["ends"] - time.time(), 2), "secs": s["timer"]["secs"], "by": s["timer"]["by"]}
+                      if s.get("timer") else None),
+            "vote": s.get("vote"),
+            "unvoted": s.get("unvoted"),
+            "canUnclear": bool(s.get("cleared")) and room.is_host(pid),
             "ids": list(s["items"]),
             "colours": {p: n for n, p in enumerate(room.players)},     # player colour = order they arrived
             # People whose things are on the board but who aren't in the room (a board brought back from disk).

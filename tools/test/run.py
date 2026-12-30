@@ -199,6 +199,8 @@ TESTS = [
          "Ace Agents: tap twice, spymaster plan, clue rule, recap, series, rematch, own words, one-screen recap", needs="server"),
     Test("case-files-browsers", {"pr"}, node("server/playtest/casefiles_browsers.js"),
          "3 browsers open, play and solve every Case Files case", needs="server", timeout=1200),
+    Test("board-browsers", {"pr"}, node("server/playtest/board_browsers.js"),
+         "ACE Board with 2 browsers: notes, smart guides, nudge, laser, timer, dot vote, clear + bring back", needs="server", timeout=300),
     Test("micdrop-browsers", {"pr"}, node("server/playtest/micdrop_browsers.js"),
          "3 browsers play Mic Drop: rhyme chips, unsaved drafts still performed, fire flames, awards", needs="server", timeout=600),
     Test("town-browsers", {"pr"}, node("server/playtest/town_browsers.js"),
