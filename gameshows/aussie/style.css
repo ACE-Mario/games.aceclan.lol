@@ -23,3 +23,50 @@
 .sq .rec.w { color: var(--red); }
 .studybar label { display: inline-flex; gap: 6px; align-items: center; }
 .studylist.hide .sq .ans { display: none; }
+
+/* ---- Dec 29 deep pass: readiness panel, daily practice, flashcards, flags, review screen ---- */
+.aussie .mode.smart { border-color: rgba(62, 207, 99, .45); }
+.ready { display: flex; flex-direction: column; gap: 10px; }
+.ready-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ready-top > div:first-child { display: flex; flex-direction: column; gap: 2px; }
+.ready .due { color: var(--gold); }
+.chance { display: flex; flex-direction: column; align-items: center; min-width: 84px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); cursor: help; }
+.chance b { font-family: var(--display); font-size: 1.7rem; line-height: 1; }
+.chance span { font-size: .75rem; color: var(--muted); }
+.chance.hi b { color: #3ecf63; } .chance.mid b { color: var(--gold); } .chance.lo b { color: var(--red); }
+.parts-bars { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 16px; }
+.pbar { display: grid; grid-template-columns: 7.5em 1fr 3.5em; align-items: center; gap: 8px; font-size: .85rem; }
+.pbar small { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pbar .bar i.seen { background: rgba(255, 255, 255, .18); }
+.pbar.val span { color: var(--gold); }
+.testday input[type=date] { background: var(--bg2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font: inherit; margin-left: 6px; color-scheme: dark; }
+.readopt { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+.valbtn { border-color: rgba(255, 200, 60, .5); }
+.where { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tools { display: inline-flex; gap: 2px; }
+.icon.flag { color: var(--muted); }
+.icon.flag.on { color: var(--gold); opacity: 1; animation: none; }
+.dot.flagged { box-shadow: inset 0 -3px 0 var(--gold); }
+.reviewcard .big { font-family: var(--display); font-size: 1.4rem; margin: 0; }
+.reviewcard p { margin: 0; }
+.legend { margin-left: 8px; display: inline-flex; align-items: center; gap: 4px; }
+.legend .dot { width: 14px; height: 14px; display: inline-block; cursor: default; }
+.partsum { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-size: .92rem; }
+.miss.ok { opacity: .8; }
+.allq summary { cursor: pointer; color: var(--muted); margin: 4px 0 8px; }
+/* flashcards */
+.flash {
+  display: flex; flex-direction: column; gap: 14px; justify-content: center; min-height: 240px; text-align: center;
+  font: inherit; color: var(--text); cursor: pointer; border: 1px solid var(--line); transition: transform .25s, border-color .2s;
+}
+.flash:hover { border-color: var(--accent); }
+.flash .where { justify-content: center; }
+.flash .q { font-size: 1.4rem; }
+.flash.flipped { border-color: #2f9e44; }
+.flash .ans { font-size: 1.3rem; font-weight: 700; color: #3ecf63; }
+.flash .ref { color: var(--muted); font-style: italic; font-size: .92rem; }
+@media (max-width: 600px) {
+  .parts-bars { grid-template-columns: 1fr; }
+  .flash { min-height: 200px; }
+  .flash .q { font-size: 1.15rem; }
+}

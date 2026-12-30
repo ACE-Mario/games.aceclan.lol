@@ -295,10 +295,16 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   uscis.gov/citizenship/testupdates when they change. `until` on a question = the date its "now" answer goes stale
   (Speaker: 2027-01-03), after which the page asks players to check the new name
 - `aussie/`: Australian Citizenship Test, solo practice, no server (works offline; layout borrows `../civics/style.css`):
-  timed test like the real one (20 questions incl. 5 Australian values, 45 min, pass = all 5 values right + 75%),
-  every question, one booklet part, practise misses, study list. `questions.js` = 277 multiple-choice questions written
-  from the testable section of the booklet "Our Common Bond" (CC BY 4.0; no official question bank exists), each with
-  the booklet line (`ref`) that proves the answer. Every answer must be stated in the booklet
+  timed test like the real one (20 questions incl. 5 Australian values, 45 min, pass = all 5 values right + 75%; flag
+  with F, check screen before finishing, per-part results), Daily practice (spaced repetition: box 0-5, `GAPS` days,
+  box 3+ = learnt, always 5+ values questions), Flashcards (weakest first), every question, one booklet part,
+  practise misses, study list (filters: missed / due / new / learnt). Home "How ready you are" panel: learnt per part,
+  pass chance (Monte Carlo of real-format tests from each question's box), test day + daily target. Read aloud (R,
+  browser speech, en-AU voice). `questions.js` = 277 multiple-choice questions written from the testable section of
+  the booklet "Our Common Bond" (CC BY 4.0; no official question bank exists), each with the booklet line (`ref`)
+  that proves the answer. Every answer must be stated in the booklet. Wrong answers are written to be believable and
+  about as long as the right one (`check.js` fails if the right answer is the longest choice in over 55%).
+  Tests: `node gameshows/aussie/check.js` (quick), `node server/playtest/aussie_browsers.js` (static server on 8790)
 
 **cards-and-boards/**
 - `casino/`: ACE Casino, play money only: blackjack, roulette, money wheel, baccarat, craps, hold'em, slots, video
