@@ -266,7 +266,12 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   per-seat question copies in `s.hidden`) and rig/bet on the minigames; ends with the Sign-Off race (two-choice questions,
   living start nearer, a ghost who exits first wins). Host voice: `voice/lines.json` + `voice/howto.json` (captions always;
   recorded `voice/<id>.ogg` from the Voice Booth play through `shared/voicelines.js`). `deadair.js` page,
-  `deadair.py` (balance numbers at the top, checked with bot sims)
+  `deadair.py` (balance numbers at the top, checked with bot sims). Dec 29 additions: ~560 questions, asked ones dealt
+  last next game (`server/saved/deadair_seen.json`, resets once the bank is used up); fifth minigame Call Sign (run shown
+  only for `CALL_SHOW` s via `extra_view`); "back on air" rescue once a show if everyone dies in the first half; the last
+  door (one step from the exit = four answers, per-seat `hidden.fq`); stolen lives (a ghost who draws level with or passes
+  a living player who missed swaps life with them); Watch-link listeners answer along (`listen`, watchers=True) and the
+  reveal shows how they did; show log card at the end (`pub.log`). Test: `node server/playtest/deadair_browsers.js`
 - `yearbook/`: Yearbook, "who in this room is most likely to..." (Game Kit, rounds): each prompt everyone secretly votes who fits,
   bets 1-3 chips on who the room will pick most (+100/chip right incl. ties, -50/chip wrong, +50 called it alone, last prompt
   doubled); being picked scores nothing. Split room (3+ votes, nobody above 1) = no title, bets handed back. Options: Your own

@@ -12,6 +12,10 @@
 //           Scripts: voice/lines.json (game moments) and voice/howto.json (the spoken How to play, howto-1...).
 //   cues  - the page notices what changed since the last update (a new question, someone ghosted...) and asks the
 //           host to say the matching line. Only on a change, so redraws never repeat a line.
+//
+// Dec 29 pass: watchers answer along as "listeners", Call Sign (the fifth Static Room game), the last door (four
+// answers one step from the exit), stolen lives in the Sign-Off, the once-a-show "back on air" rescue, a Stop
+// button on the spoken How to play, your own result on every reveal, and the show log card at the end.
 (() => {
   "use strict";
   const { h } = AceKit;
@@ -32,7 +36,7 @@
 
     // Both scripts, for the captions. A missing file just means fewer captions.
     for (const file of ["voice/lines.json", "voice/howto.json"]) {
-      fetch(file + "?v=20261227b").then(r => r.json()).then(list => {
+      fetch(file + "?v=20261229").then(r => r.json()).then(list => {
         for (const l of list) lines[l.id] = l.text;
       }).catch(() => { /* no script: the host just stays quiet */ });
     }
@@ -104,7 +108,15 @@
 
   // The how-to-play explainer, read by the host (seven lines in voice/howto.json).
   const HOWTO = ["howto-1", "howto-2", "howto-3", "howto-4", "howto-5", "howto-6", "howto-7"];
-  const howtoButton = () => h("button", { type: "button", class: "btn da-howto", onclick: () => Host.run(HOWTO) }, "▶ How to play (the host explains)");
+  // One button that starts the explainer and, while it runs, stops it (nobody should have to sit through it twice).
+  const howtoButton = () => {
+    const b = h("button", { type: "button", class: "btn da-howto" });
+    const label = () => { b.textContent = Host.busy() ? "■ Stop the host" : "▶ How to play (the host explains)"; };
+    b.onclick = () => { if (Host.busy()) Host.stop(); else Host.run(HOWTO); label(); };
+    label();
+    const tick = setInterval(() => { if (!b.isConnected) clearInterval(tick); else label(); }, 500);
+    return b;
+  };
 
   // ===================================================================================================
   // Cues: say the right line when something new happens
@@ -124,7 +136,9 @@
 
     if (now.over && !was.over) {
       const winners = [].concat(s.winner == null ? [] : s.winner);
-      const ghostWon = winners.length && winners.every(i => (pub.ghosts || []).includes(i));
+      // "risen" = won from the dead: a ghost at the exit, or someone who stole a life on the way (server sets it)
+      const risen = (pub.final && pub.final.risen) || [];
+      const ghostWon = winners.length && winners.every(i => (pub.ghosts || []).includes(i) || risen.includes(i));
       Host.say(ghostWon ? "win_ghost" : "win_alive", true);
       Host.say("goodnight");
       return;
@@ -143,11 +157,13 @@
     if (now.phase === "static" && was.phase !== "static" && pub.static) {
       const k = pub.static.kind;
       Host.say("mini_" + k, true);
+      if (k === "call") return;                    // Call Sign is about remembering: no second line over the run
       if (pub.static.ghosts.length) Host.say(k === "dial" ? "mini_dial_ghosts" : k === "lines" ? "mini_lines_ghosts" : "mini_bet");
     }
     if (now.phase === "aftermath" && was.phase === "static" && pub.static && pub.static.result) {
       const lost = pub.static.result.lost.length;
-      if (!lost) Host.say(["escaped_1", "escaped_2"], true);
+      if (pub.static.result.rescue) Host.say("back_on_air", true);
+      else if (!lost) Host.say(["escaped_1", "escaped_2"], true);
       else if (was.ghosts === 0) Host.say("first_ghost", true);
       else Host.say(lost > 1 ? "ghosted_4" : ["ghosted_1", "ghosted_2", "ghosted_3"], true);
     }
@@ -155,10 +171,12 @@
       const alive = s.seats.length - (pub.ghosts || []).length;
       Host.say(alive === 0 ? "signoff_dead" : alive === 1 ? "signoff_alone" : "signoff_1", true);
       Host.say("signoff_2");
+    } else if (now.phase === "finalshow" && was.phase === "final" && pub.final.last && (pub.final.last.steals || []).length) {
+      Host.say(["steal_1", "steal_2"], true);
     } else if (now.phase === "final" && now.finalN !== was.finalN) {
       const close = Object.values(pub.final.pos).some(p => p === 1);
       // Between Sign-Off questions only say something if the last line has finished (they come fast)
-      if (!Host.busy()) Host.say(close ? "near_exit" : ["final_q_1", "final_q_2"]);
+      if (!Host.busy()) Host.say(close ? ["near_exit", "last_door"] : ["final_q_1", "final_q_2"]);
     }
   }
 
@@ -199,12 +217,30 @@
   // ===================================================================================================
   let haunt = null;                 // the living player this ghost means to haunt (kept between redraws)
 
+  // Listeners: people watching without a seat answer along. The server only keeps a count, so this page remembers
+  // what this listener picked (by question) to light the button up.
+  let heard = { key: "", pick: null };
+  const listenKey = s => s.phase + ":" + (s.pub.qno || 0) + ":" + (s.pub.final ? s.pub.final.n : 0);
+  const myListen = s => (heard.key === listenKey(s) ? heard.pick : null);
+  function listen(s, ui, pick) {
+    heard = { key: listenKey(s), pick };
+    ui.send("listen", { pick });
+  }
+
+  /** "Listeners at home: 3 of 4 right" (null when nobody watching answered). */
+  function listenersLine(l, night) {
+    if (!l || !l.n) return null;
+    const all = night && night.answers ? ` (${Math.round(100 * night.right / night.answers)}% right all night)` : "";
+    return h("p", { class: "da-listeners" }, "📻 Listeners at home: ", h("b", {}, `${l.right} of ${l.n}`), " got it" + all + ".");
+  }
+
   function drawQuestion(s, ui) {
     const pub = s.pub, me = ui.seat, ghost = me != null && isGhost(s, me);
     const q = ui.watching ? s.watchQ : (ui.me && ui.me.q);
     if (!q) return h("p", { class: "muted" }, "Tuning in...");
     const curse = me != null ? (pub.curses || {})[me] : null;
-    const mine = s.myAnswer;
+    // A listener's pick looks like a player's own answer here, so the buttons lock the same way.
+    const mine = ui.watching ? (myListen(s) == null ? null : { pick: myListen(s) }) : s.myAnswer;
     const locked = mine != null;
     const rushDead = s.rushLeft === 0;
 
@@ -234,15 +270,32 @@
 
     parts.push(h("div", { class: "da-answers" }, q.choices.map((c, i) =>
       h("button", { type: "button", class: "da-answer" + (locked && mine.pick === i ? " on" : ""),
-        disabled: ui.watching || locked || rushDead,
-        onclick: () => ui.send("answer", ghost ? { pick: i, target: haunt } : { pick: i }) },
+        disabled: locked || rushDead,
+        onclick: () => (ui.watching ? listen(s, ui, i) : ui.send("answer", ghost ? { pick: i, target: haunt } : { pick: i })) },
       h("i", {}, LETTERS[i]), h("span", {}, c)))));
 
     if (locked) parts.push(h("p", { class: "da-sent" }, `Locked in: ${LETTERS[mine.pick]}.` +
       (ghost && mine.target != null ? ` Haunting ${ui.name(mine.target)} if you're right.` : "")));
     else if (ghost) parts.push(h("p", { class: "muted" }, "You're a ghost: right answers score 300 and haunt someone next question."));
+    else if (ui.watching) parts.push(h("p", { class: "muted" }, "You're listening at home: answer along, and the reveal shows how the listeners did."));
     parts.push(waiting(s, ui));
     return h("section", { class: "da-card" }, parts);
+  }
+
+  /** One line at the top of the reveal about YOU: right and how much, or where you're headed. */
+  function myResult(s, ui, r) {
+    if (ui.watching) {
+      const p = myListen({ ...s, phase: "question" });
+      if (p == null) return null;
+      return h("p", { class: "da-mine " + (p === r.right ? "good" : "bad") }, p === r.right ? "You got it, listener." : "Wrong, listener. Lucky you're only listening.");
+    }
+    const mine = r.picks.find(p => p.seat === ui.seat);
+    if (!mine) return null;
+    let text, good = mine.right;
+    if (mine.ghost) text = mine.right ? `Right. +${mine.gain}` + (r.curses && Object.values(r.curses).some(c => c.by === ui.seat) ? " and your haunt lands next question." : ".") : "Wrong. Nothing for the dead this time.";
+    else if (mine.right) text = `Right! +${mine.gain}`;
+    else text = mine.pick == null ? "No answer. Into the Static Room you go." : "Wrong. Into the Static Room you go.";
+    return h("p", { class: "da-mine " + (good ? "good" : "bad") }, text);
   }
 
   function drawReveal(s, ui) {
@@ -250,6 +303,7 @@
     if (!r) return null;
     const by = i => r.picks.filter(p => p.pick === i);
     return h("section", { class: "da-card" },
+      myResult(s, ui, r),
       h("span", { class: "ace-eyebrow" }, `Question ${s.pub.qno} of ${s.pub.rounds}`),
       h("h2", { class: "da-qtext" }, r.text),
       h("div", { class: "da-answers reveal" }, r.choices.map((c, i) =>
@@ -261,7 +315,8 @@
       r.sent.length ? h("p", { class: "da-bad" }, "Into the Static Room: " + AceKit.list(r.sent.map(ui.name)))
         : h("p", { class: "da-good" }, "Every living player got it."),
       Object.entries(r.curses || {}).map(([t, c]) =>
-        h("p", { class: "da-cursed" }, `👻 ${ui.name(c.by)} will haunt ${ui.name(+t)} next question.`)));
+        h("p", { class: "da-cursed" }, `👻 ${ui.name(c.by)} will haunt ${ui.name(+t)} next question.`)),
+      listenersLine(r.listeners, s.pub.listeners));
   }
 
   // ===================================================================================================
@@ -272,7 +327,67 @@
     lines: "Pick a channel. Jammed by a ghost, or picked by someone else too, and you're gone.",
     count: "Count the symbol and type how many. Exactly right or you're gone.",
     odd: "One cell is different. Tap it.",
+    call: "A call sign flashes up for a few seconds. Remember it, then tap it back in the same order.",
   };
+
+  // Call Sign: the taps so far (kept between redraws, reset for each new Static Room).
+  let call = { key: "", taps: [] };
+  let callTimer = null;
+
+  /** Call Sign's board: the run while it's showing, then a five-symbol keypad for the players in the room. */
+  function drawCall(s, ui, b, playing, done, res) {
+    const out = [];
+    const key = s.round + ":" + (s.pub.qno || 0);
+    if (call.key !== key) call = { key, taps: [] };
+    if (s.callSign) {
+      // Showing now. The server stops sending the run after a few seconds, but a quiet room may send no update,
+      // so the page also hides it on its own timer and redraws.
+      const run = h("div", { class: "da-callsign" }, s.callSign.map(k => h("span", {}, b.symbols[k])));
+      out.push(run, h("p", { class: "muted" }, "Remember it..."));
+      clearTimeout(callTimer);
+      callTimer = setTimeout(() => { run.classList.add("gone"); run.textContent = "▒ ▒ ▒ ▒ ▒"; }, Math.max(0, s.callLeft * 1000));
+      return out;
+    }
+    if (res) {
+      out.push(h("p", {}, "It was:"), h("div", { class: "da-callsign small" }, (b.answer || []).map(k => h("span", {}, b.symbols[k]))));
+      const plays = res.plays || {};
+      out.push(h("ul", { class: "da-calls" }, b.players.map(i => {
+        const got = plays[i];
+        return h("li", {}, h("b", {}, ui.name(i) + ": "), got ? got.map(k => b.symbols[k]).join(" ") : "nothing");
+      })));
+      return out;
+    }
+    if (!playing) {
+      out.push(h("div", { class: "da-callsign gone" }, "▒ ▒ ▒ ▒ ▒"));
+      return out;
+    }
+    if (done) {
+      out.push(h("p", { class: "da-sent" }, "Locked in: " + s.myAnswer.value.map(k => b.symbols[k]).join(" ")));
+      return out;
+    }
+    const taps = call.taps;
+    out.push(h("div", { class: "da-callsign entry" }, Array.from({ length: b.length }, (x, i) =>
+      h("span", { class: i < taps.length ? "" : "empty" }, i < taps.length ? b.symbols[taps[i]] : "_"))));
+    const pad = h("div", { class: "da-keypad" }, b.symbols.map((sym, k) => h("button", { type: "button", class: "da-key",
+      onclick: () => {
+        if (call.taps.length >= b.length) return;
+        call.taps.push(k);
+        if (call.taps.length === b.length) ui.send("play", { seq: call.taps.slice() });
+        redrawEntry();
+      } }, sym)),
+      h("button", { type: "button", class: "da-key back", title: "Undo the last tap", onclick: () => { call.taps.pop(); redrawEntry(); } }, "⌫"));
+    out.push(pad);
+    // Tapping shouldn't wait for a server update to show: redraw just the entry row in place.
+    function redrawEntry() {
+      const row = pad.previousSibling;
+      if (!row) return;
+      [...row.children].forEach((el, i) => {
+        el.textContent = i < call.taps.length ? b.symbols[call.taps[i]] : "_";
+        el.className = i < call.taps.length ? "" : "empty";
+      });
+    }
+    return out;
+  }
 
   function drawStatic(s, ui) {
     const b = s.pub.static;
@@ -309,6 +424,8 @@
           : ui.field("count-" + s.round + "-" + b.row.length, { move: "play", type: "number", placeholder: "How many?", button: "Lock it in" }));
       }
       if (res) parts.push(h("p", {}, "There were ", h("b", {}, String(b.answer)), "."));
+    } else if (b.kind === "call") {
+      parts.push(...drawCall(s, ui, b, playing, done, res));
     } else if (b.kind === "odd") {
       parts.push(h("div", { class: "da-grid" }, b.grid.map((c, i) =>
         h("button", { type: "button", class: ["da-cell", done && s.myAnswer.value === i && "on", res && i === b.answer && "right"].filter(Boolean).join(" "),
@@ -316,7 +433,7 @@
     }
 
     // Ghosts bet on who drops in the two skill games.
-    if (rigging && !res && (b.kind === "count" || b.kind === "odd")) {
+    if (rigging && !res && (b.kind === "count" || b.kind === "odd" || b.kind === "call")) {
       parts.push(h("div", { class: "da-haunt" }, h("span", {}, "Bet on who drops (+300):"),
         b.players.map(i => h("button", { type: "button", class: "da-chip" + (done && s.myAnswer.target === i ? " on" : ""),
           disabled: done, onclick: () => ui.send("rig", { target: i }) }, ui.name(i)))));
@@ -325,7 +442,8 @@
 
     if (res) {
       const why = { froze: "froze", "dead dial": "picked the dead dial", jammed: "got jammed", "crossed lines": "crossed lines", wrong: "got it wrong" };
-      parts.push(res.lost.length
+      if (res.rescue) parts.push(h("p", { class: "da-rescue" }, "📻 Everyone died this early? The station pulls you all back on air, points kept. That only happens once a show."));
+      else parts.push(res.lost.length
         ? h("p", { class: "da-bad" }, res.lost.map(i => `${ui.name(i)} ${why[res.why[i]] || "lost"}`).join(". ") + ". Ghosts now.")
         : h("p", { class: "da-good" }, "Everyone made it out."));
     } else parts.push(waiting(s, ui));
@@ -338,7 +456,7 @@
   function drawFinal(s, ui) {
     const f = s.pub.final;
     if (!f) return null;
-    const far = Math.max(...Object.values(f.start));
+    const far = f.far || Math.max(...Object.values(f.start));
     const order = s.seats.map((x, i) => i).sort((a, b) => f.pos[a] - f.pos[b] || isGhost(s, a) - isGhost(s, b));
     const moved = f.last ? f.last.moved : [];
     const track = h("ol", { class: "da-track" }, order.map(i =>
@@ -354,19 +472,62 @@
 
     const parts = [h("span", { class: "ace-eyebrow" }, `Sign-Off · question ${f.n} of up to ${f.max}`), track];
     if (f.q && !s.over) {
+      // The last door: one step from the exit, your copy has all four answers (sent to you alone as me.fq).
+      const door = !ui.watching && ui.me && ui.me.fq;
+      const atDoor = ui.seat != null && (f.door || []).includes(ui.seat);
+      const choices = door ? ui.me.fq.choices : f.q.choices;
+      const right = s.phase === "finalshow" && f.last ? (atDoor ? f.last.right4 : f.last.right) : null;
       parts.push(h("h2", { class: "da-qtext" }, f.q.text));
+      if (door) parts.push(h("p", { class: "da-door" }, "🚪 The last door: one step from the exit, so you get all four answers. Get it right and you're out."));
       if (s.phase === "final") parts.push(ui.clock());
-      const mine = s.myAnswer;
-      parts.push(h("div", { class: "da-answers two" }, f.q.choices.map((c, i) =>
-        h("button", { type: "button", class: ["da-answer", mine && mine.pick === i && "on", s.phase === "finalshow" && f.last && f.last.right === i && "right"].filter(Boolean).join(" "),
-          disabled: ui.watching || s.phase !== "final" || mine != null, onclick: () => ui.send("final", { pick: i }) },
+      const mine = ui.watching ? (myListen(s) == null ? null : { pick: myListen(s) }) : s.myAnswer;
+      parts.push(h("div", { class: "da-answers" + (choices.length === 2 ? " two" : "") }, choices.map((c, i) =>
+        h("button", { type: "button", class: ["da-answer", mine && mine.pick === i && "on", right === i && "right"].filter(Boolean).join(" "),
+          disabled: s.phase !== "final" || mine != null,
+          onclick: () => (ui.watching ? listen(s, ui, i) : ui.send("final", { pick: i })) },
         h("i", {}, LETTERS[i]), h("span", {}, c)))));
       if (s.phase === "final") parts.push(waiting(s, ui));
-      if (s.phase === "finalshow") parts.push(h("p", { class: moved.length ? "da-good" : "muted" },
-        (moved.length ? "A step closer: " + AceKit.list(moved.map(ui.name)) + ". " : "Nobody moved forward. ") +
-        ((f.last && f.last.slipped || []).length ? "Slipped back: " + AceKit.list(f.last.slipped.map(ui.name)) + "." : "")));
+      if (s.phase === "finalshow" && f.last) {
+        parts.push(h("p", { class: moved.length ? "da-good" : "muted" },
+          (moved.length ? "A step closer: " + AceKit.list(moved.map(ui.name)) + ". " : "Nobody moved forward. ") +
+          ((f.last.slipped || []).length ? "Slipped back: " + AceKit.list(f.last.slipped.map(ui.name)) + "." : "")));
+        for (const [g, v] of f.last.steals || []) {
+          parts.push(h("p", { class: "da-steal" }, `👻 ${ui.name(g)} caught ${ui.name(v)} on the stairs and stole their life. ` +
+            `${ui.name(g)} is alive again; ${ui.name(v)} is a ghost now.`));
+        }
+        parts.push(listenersLine(f.last.listeners, null));
+      }
     }
+    if (s.over) parts.push(showLog(s, ui));
     return h("section", { class: "da-card final" }, parts);
+  }
+
+  /** The end-of-show card: everyone's night in numbers (from the server's show log). */
+  function showLog(s, ui) {
+    const log = s.pub.log;
+    if (!log) return null;
+    const rows = s.seats.map((x, i) => i).sort((a, b) => s.scores[b] - s.scores[a]);
+    const died = i => (log[i].ghosted ? `Q${log[i].ghosted}` : isGhost(s, i) ? "Sign-Off" : "Never");
+    // A few awards, only when someone actually earned them.
+    const best = (key, label) => {
+      const top = Math.max(...log.map(l => l[key] || 0));
+      if (!top) return null;
+      const who = rows.filter(i => log[i][key] === top);
+      return h("li", {}, h("b", {}, label + ": "), AceKit.list(who.map(ui.name)) + ` (${top})`);
+    };
+    const listened = s.pub.listeners && s.pub.listeners.answers
+      ? h("p", { class: "da-listeners" }, `📻 The listeners at home got ${Math.round(100 * s.pub.listeners.right / s.pub.listeners.answers)}% right.`) : null;
+    return h("div", { class: "da-log" },
+      h("h3", {}, "Tonight's show log"),
+      h("table", {},
+        h("thead", {}, h("tr", {}, ["", "Points", "Right", "Died", "Escapes", "Haunts", "Rigs", "Lives stolen"].map(c => h("th", {}, c)))),
+        h("tbody", {}, rows.map(i => h("tr", { class: i === ui.seat ? "you" : "" },
+          h("td", {}, (isGhost(s, i) ? "👻 " : "") + ui.name(i)), h("td", {}, String(s.scores[i])),
+          h("td", {}, String(log[i].right)), h("td", {}, died(i)), h("td", {}, String(log[i].escapes)),
+          h("td", {}, String(log[i].haunts)), h("td", {}, String(log[i].rigs)), h("td", {}, String(log[i].steals)))))),
+      h("ul", { class: "da-awards" },
+        best("haunts", "Best haunter"), best("rigs", "Static Room fixer"), best("escapes", "Escape artist"), best("steals", "Life thief")),
+      listened);
   }
 
   // ===================================================================================================
@@ -376,7 +537,7 @@
     if (s.over) return;
     const me = ui.seat, ghost = me != null && isGhost(s, me), pub = s.pub;
     const yours = me != null && (s.must || []).includes(me) && s.myAnswer == null && (s.waitingOn || []).includes(me);
-    const sub = ghost ? "You're a ghost" : me == null ? "Watching" : "Alive";
+    const sub = ghost ? "You're a ghost" : me == null ? "Listening at home" : "Alive";
     const T = {
       question: [yours ? (ghost ? "Answer and haunt" : "Answer now") : "Answers are in", sub],
       reveal: ["The answer", sub],

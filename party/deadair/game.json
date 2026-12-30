@@ -13,11 +13,13 @@
              "final": "Sign-Off", "finalshow": "Sign-Off"},
   "rules": [
     "Everyone answers the same question with four answers on their own phone. Right = <b>500</b>, plus up to <b>500</b> more for being quick.",
-    "Wrong, or no answer, and you're dragged into the <b>Static Room</b> for a quick minigame: Dead Dial, Crossed Lines, Count the Clicks or Odd Signal. Win it and you're back (+200). Lose it and you're a <b>ghost</b>.",
+    "Wrong, or no answer, and you're dragged into the <b>Static Room</b> for a quick minigame: Dead Dial, Crossed Lines, Count the Clicks, Odd Signal or Call Sign. Win it and you're back (+200). Lose it and you're a <b>ghost</b>.",
     "Ghosts keep answering. A ghost who's right scores <b>300</b> and haunts a living player next question: <b>Blackout</b> (no question, only answers), <b>Garble</b> (answers half static) or <b>Rush</b> (8 seconds less). If the haunted player gets it wrong, the ghost gets <b>250</b>.",
     "Ghosts also run the Static Room: they pick the dead dial and jam the lines (<b>300</b> for each player it catches), or bet on who drops in the skill games (<b>300</b>).",
     "When the questions run out, or only one living player is left, it's the <b>Sign-Off</b>: everyone races to the exit with two-choice questions, one step per right answer. The living start 6 steps away (the leader 5), ghosts 7 (the best ghost 6). A living player who misses slips back a step (never past where they started); ghosts don't slip.",
-    "First to the exit wins. A ghost who gets there first comes back to life and wins. If several get there at once, the living beat the ghosts, then most points wins."
+    "One step from the exit is the <b>last door</b>: you get all four answers instead of two. And if a ghost moves onto the step of a living player who just missed, the ghost <b>steals their life</b>: they swap places.",
+    "First to the exit wins. A ghost who gets there first comes back to life and wins. If several get there at once, the living beat the ghosts, then most points wins.",
+    "If everyone dies in the first half of the show, the station brings you all <b>back on air</b> (points kept). Once a show. People watching can answer along as <b>listeners</b>; the reveal shows how they did."
   ],
   "made_with": "gamekit 2026-12-27"
 }

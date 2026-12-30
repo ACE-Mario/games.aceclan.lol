@@ -1,7 +1,9 @@
 # Dead Air questions: question | right answer | wrong | wrong | wrong
 # Edit freely while the server runs; the next question reads the new file. Lines starting with # are skipped.
 # The Sign-Off uses the same bank with only two choices (the right answer and one wrong), so every wrong answer
-# should be believable on its own. Plain general knowledge only.
+# should be believable on its own. A player one step from the exit gets all four answers (the last door).
+# Plain general knowledge only. Questions asked in earlier games are dealt last (server/saved/deadair_seen.json),
+# so the bigger this file, the longer a group goes without a repeat.
 
 # ---- Science and nature ----
 Which planet is known as the Red Planet? | Mars | Venus | Jupiter | Mercury
@@ -88,7 +90,7 @@ The Great Wall was built in which country? | China | Mongolia | Japan | India
 Who was the first President of the United States? | George Washington | Abraham Lincoln | Thomas Jefferson | John Adams
 Which empire was ruled by Julius Caesar? | Roman | Greek | Ottoman | Persian
 In which year did humans first land on the Moon? | 1969 | 1965 | 1972 | 1959
-Which famous ruler was nicknamed the Maid of Orleans? | Joan of Arc | Marie Antoinette | Catherine the Great | Elizabeth I
+Which French heroine was nicknamed the Maid of Orleans? | Joan of Arc | Marie Antoinette | Catherine the Great | Elizabeth I
 What were the soldiers of ancient Japan called? | Samurai | Ninja | Shogun | Daimyo
 Who invented the telephone (patented in 1876)? | Alexander Graham Bell | Thomas Edison | Nikola Tesla | Guglielmo Marconi
 Which city was buried by Mount Vesuvius in 79 AD? | Pompeii | Athens | Carthage | Troy
@@ -154,7 +156,7 @@ Which composer kept writing music after going deaf? | Beethoven | Mozart | Bach 
 What is a haiku? | A short poem | A dance | A sword | A painting style
 The Odyssey is an ancient poem from which country? | Greece | Italy | Egypt | Persia
 What do you call a word that means the opposite of another? | Antonym | Synonym | Homonym | Pronoun
-Which famous tower leans in the city of Pisa? | Leaning Tower | Bell Tower of Venice | Eiffel Tower | Big Ben
+In which Italian city is the famous leaning bell tower? | Pisa | Venice | Florence | Milan
 Who wrote Pride and Prejudice? | Jane Austen | Emily Bronte | Mary Shelley | Virginia Woolf
 What is the art of folding paper called? | Origami | Ikebana | Kirigami weaving | Bonsai
 Who sculpted the statue David in Florence? | Michelangelo | Donatello | Bernini | Rodin
@@ -181,3 +183,415 @@ How many degrees are in a right angle? | 90 | 180 | 45 | 60
 What comes next: 2, 4, 8, 16 ...? | 32 | 24 | 20 | 18
 How many minutes are in three hours? | 180 | 150 | 200 | 120
 Which number is a prime? | 17 | 21 | 27 | 15
+
+# ======== Dec 29: the bank grows (no repeats until every question has been asked) ========
+
+# ---- Science and nature (more) ----
+What is the chemical symbol for iron? | Fe | Ir | In | I
+What is the chemical symbol for sodium? | Na | So | Sd | S
+What is the chemical symbol for silver? | Ag | Si | Sv | Sl
+Which gas do we breathe out much more of than we breathe in? | Carbon dioxide | Hydrogen | Helium | Neon
+What is the largest bone in the human body? | Femur | Spine | Skull | Tibia
+What is the smallest bone in the human body? | Stapes (in the ear) | Little toe bone | Kneecap | Collarbone
+How many chambers does the human heart have? | 4 | 2 | 3 | 6
+Which planet is closest to the Sun? | Mercury | Venus | Mars | Earth
+Which planet is famous for its Great Red Spot? | Jupiter | Mars | Saturn | Neptune
+What is the name of Earth's natural satellite? | The Moon | Phobos | Titan | Europa
+Which part of the eye controls how much light gets in? | Iris | Lens | Retina | Cornea
+What do caterpillars turn into? | Butterflies or moths | Beetles | Dragonflies | Bees
+What is the fastest bird in a dive? | Peregrine falcon | Golden eagle | Swift | Albatross
+What is the tallest animal in the world? | Giraffe | Elephant | Ostrich | Moose
+Which animal has black and white stripes and lives in Africa? | Zebra | Okapi | Tapir | Skunk
+What do pandas mostly eat? | Bamboo | Fish | Berries | Grass seeds
+What is a group of lions called? | A pride | A pack | A herd | A troop
+What is a baby goat called? | Kid | Calf | Foal | Lamb
+What is a baby horse called? | Foal | Cub | Kit | Joey
+Which sea creature has eight arms? | Octopus | Starfish | Jellyfish | Crab
+How many arms does a typical starfish have? | 5 | 4 | 6 | 8
+Which is the largest living bird? | Ostrich | Emu | Albatross | Condor
+Which mammal lays eggs? | Platypus | Kangaroo | Koala | Wombat
+Which animal is known as the ship of the desert? | Camel | Horse | Elephant | Donkey
+What kind of animal is a salamander? | Amphibian | Reptile | Mammal | Fish
+Frogs start life as what? | Tadpoles | Larvae | Pups | Chicks
+What colour is a polar bear's skin under its fur? | Black | White | Pink | Grey
+Which planet is the hottest in our solar system? | Venus | Mercury | Mars | Jupiter
+What do we call molten rock once it reaches the surface? | Lava | Magma | Basalt | Ash
+What do we call molten rock under the ground? | Magma | Lava | Obsidian | Pumice
+What is the study of earthquakes called? | Seismology | Geology | Meteorology | Volcanology
+What is the name for a scientist who studies weather? | Meteorologist | Geologist | Astronomer | Botanist
+What is the name for a scientist who studies plants? | Botanist | Zoologist | Chemist | Ecologist
+Which vitamin does sunlight help your body make? | Vitamin D | Vitamin C | Vitamin A | Vitamin B12
+What carries oxygen in red blood cells? | Haemoglobin | Plasma | Insulin | Collagen
+Which organ cleans the blood and makes urine? | Kidneys | Liver | Lungs | Stomach
+Where in the body is the cornea? | The eye | The ear | The heart | The knee
+What is the hottest layer of the Earth? | Inner core | Outer core | Mantle | Crust
+How many planets are in our solar system? | 8 | 9 | 7 | 10
+Which dwarf planet was a full planet until 2006? | Pluto | Ceres | Eris | Makemake
+What is a light-year a measure of? | Distance | Time | Brightness | Speed
+What is the speed of light, roughly? | 300,000 km per second | 300 km per second | 30,000 km per hour | 3 million km per second
+Which element has the chemical symbol O? | Oxygen | Osmium | Gold | Oganesson
+Which element has atomic number 1? | Hydrogen | Helium | Oxygen | Carbon
+Which is the most common element in the universe? | Hydrogen | Helium | Oxygen | Carbon
+What is dry ice made of? | Frozen carbon dioxide | Frozen nitrogen | Frozen water | Frozen oxygen
+What does a thermometer measure? | Temperature | Air pressure | Humidity | Wind speed
+What does a barometer measure? | Air pressure | Temperature | Rainfall | Wind speed
+What kind of energy does a solar panel use? | Sunlight | Wind | Heat from the ground | Tides
+What is the boiling point of water in Kelvin, roughly? | 373 | 273 | 100 | 212
+At what Celsius temperature is it as cold as -40 Fahrenheit? | -40 | -32 | 0 | -273
+Which shark is the biggest fish in the sea? | Whale shark | Great white shark | Hammerhead shark | Tiger shark
+What do bats use to find their way in the dark? | Echolocation | Smell | Night vision | Magnetism
+Which tree do acorns come from? | Oak | Maple | Pine | Elm
+What is the largest type of penguin? | Emperor penguin | King penguin | Little penguin | Adelie penguin
+Which planet has a moon called Titan? | Saturn | Jupiter | Uranus | Neptune
+Which part of the cell holds most of its DNA? | Nucleus | Membrane | Ribosome | Cytoplasm
+What does DNA stand for? | Deoxyribonucleic acid | Dinitrogen acid | Dual nucleic acid | Dynamic natural acid
+What is the most common blood type? | O positive | A negative | AB positive | B negative
+How many lungs do people have? | 2 | 1 | 3 | 4
+Which gas gives balloons their float? | Helium | Oxygen | Nitrogen | Carbon dioxide
+What is the name of the galaxy we live in? | The Milky Way | Andromeda | Triangulum | Whirlpool
+What is the name of the force that slows things sliding against each other? | Friction | Gravity | Magnetism | Inertia
+Which animal is the largest land animal? | African elephant | Hippo | Rhino | Giraffe
+What does a herbivore eat? | Plants | Meat | Insects | Fish
+Which insect makes a buzzing sound and can sting only once? | Honeybee | Wasp | Hornet | Mosquito
+Which bird cannot fly and lives in Antarctica? | Penguin | Kiwi | Puffin | Albatross
+Which country is the kiwi bird from? | New Zealand | Australia | South Africa | Chile
+
+# ---- Geography (more) ----
+What is the capital of Portugal? | Lisbon | Porto | Madrid | Seville
+What is the capital of Greece? | Athens | Sparta | Thessaloniki | Corinth
+What is the capital of Norway? | Oslo | Bergen | Stockholm | Helsinki
+What is the capital of Sweden? | Stockholm | Oslo | Gothenburg | Copenhagen
+What is the capital of Denmark? | Copenhagen | Aarhus | Oslo | Amsterdam
+What is the capital of Finland? | Helsinki | Tallinn | Turku | Oslo
+What is the capital of the Netherlands? | Amsterdam | Rotterdam | The Hague | Utrecht
+What is the capital of Belgium? | Brussels | Antwerp | Bruges | Amsterdam
+What is the capital of Switzerland? | Bern | Zurich | Geneva | Basel
+What is the capital of Austria? | Vienna | Salzburg | Munich | Prague
+What is the capital of Poland? | Warsaw | Krakow | Prague | Gdansk
+What is the capital of Hungary? | Budapest | Bucharest | Vienna | Belgrade
+What is the capital of the Czech Republic? | Prague | Brno | Bratislava | Vienna
+What is the capital of Turkey? | Ankara | Istanbul | Izmir | Antalya
+What is the capital of Russia? | Moscow | Saint Petersburg | Kyiv | Minsk
+What is the capital of China? | Beijing | Shanghai | Hong Kong | Guangzhou
+What is the capital of India? | New Delhi | Mumbai | Kolkata | Bangalore
+What is the capital of Thailand? | Bangkok | Phuket | Chiang Mai | Hanoi
+What is the capital of Vietnam? | Hanoi | Ho Chi Minh City | Da Nang | Bangkok
+What is the capital of Indonesia? | Jakarta | Bali | Surabaya | Manila
+What is the capital of the Philippines? | Manila | Cebu | Davao | Jakarta
+What is the capital of Argentina? | Buenos Aires | Cordoba | Santiago | Montevideo
+What is the capital of Brazil? | Brasilia | Rio de Janeiro | Sao Paulo | Salvador
+What is the capital of Chile? | Santiago | Valparaiso | Lima | Buenos Aires
+What is the capital of Peru? | Lima | Cusco | Quito | Bogota
+What is the capital of Mexico? | Mexico City | Cancun | Guadalajara | Monterrey
+What is the capital of the United States? | Washington, D.C. | New York | Philadelphia | Boston
+What is the capital of Kenya? | Nairobi | Mombasa | Addis Ababa | Kampala
+What is the capital of South Africa's government (where parliament sits)? | Cape Town | Johannesburg | Durban | Soweto
+What is the capital of Nigeria? | Abuja | Lagos | Accra | Kano
+What is the capital of Scotland? | Edinburgh | Glasgow | Aberdeen | Dundee
+What is the capital of Wales? | Cardiff | Swansea | Newport | Bangor
+Which is the longest river in South America? | Amazon | Parana | Orinoco | Magdalena
+Which is the longest river in Europe? | Volga | Danube | Rhine | Seine
+Which river flows through Paris? | Seine | Loire | Rhone | Thames
+Which river flows through Cairo? | Nile | Tigris | Congo | Euphrates
+Which is the highest mountain in Africa? | Kilimanjaro | Mount Kenya | Atlas | Table Mountain
+Which is the deepest ocean trench? | Mariana Trench | Java Trench | Puerto Rico Trench | Tonga Trench
+Which is the coldest continent? | Antarctica | Europe | Asia | North America
+Which is the largest continent? | Asia | Africa | North America | Europe
+Which is the smallest continent? | Australia | Europe | Antarctica | South America
+Which country has the most time zones (counting overseas land)? | France | Russia | United States | China
+Which country is both in Europe and Asia and has Istanbul? | Turkey | Greece | Iran | Georgia
+Which city is known as the City of Light? | Paris | Rome | Las Vegas | Vienna
+In which city is the Colosseum? | Rome | Athens | Naples | Istanbul
+In which city is the Sagrada Familia? | Barcelona | Madrid | Lisbon | Seville
+In which city is the Taj Mahal? | Agra | New Delhi | Mumbai | Jaipur
+In which country are the Angkor Wat temples? | Cambodia | Thailand | Laos | Vietnam
+In which country is the city of Petra, carved into rock? | Jordan | Egypt | Israel | Syria
+Which country has the city of Kyoto? | Japan | China | South Korea | Taiwan
+Which country is home to Mount Fuji? | Japan | China | Nepal | South Korea
+Which sea lies between Europe and Africa? | Mediterranean Sea | Red Sea | Black Sea | Caspian Sea
+Which canal joins the Atlantic and Pacific Oceans? | Panama Canal | Suez Canal | Kiel Canal | Corinth Canal
+Which canal joins the Mediterranean and the Red Sea? | Suez Canal | Panama Canal | Kiel Canal | Erie Canal
+What is the largest lake in Africa? | Lake Victoria | Lake Tanganyika | Lake Chad | Lake Malawi
+Which is the largest US state by area? | Alaska | Texas | California | Montana
+Which US state is called the Sunshine State? | Florida | California | Arizona | Hawaii
+Which city is the largest in Australia by population? | Sydney | Melbourne | Brisbane | Perth
+Which Australian city is the capital of Victoria? | Melbourne | Geelong | Ballarat | Sydney
+Which Australian city is the capital of South Australia? | Adelaide | Darwin | Perth | Hobart
+Which Australian city is the capital of Western Australia? | Perth | Broome | Fremantle | Darwin
+Which Australian city is the capital of Tasmania? | Hobart | Launceston | Devonport | Burnie
+Which country has the flag with a red circle on white? | Japan | South Korea | Bangladesh | China
+Which country's flag has a cedar tree on it? | Lebanon | Canada | Cyprus | Morocco
+Which country is called the Land of the Rising Sun? | Japan | China | Thailand | South Korea
+Which of these countries does the Sahara NOT reach? | South Africa | Algeria | Libya | Egypt
+Which waterfall sits on the border of Canada and the USA? | Niagara Falls | Victoria Falls | Angel Falls | Iguazu Falls
+Which is the tallest waterfall in the world? | Angel Falls | Niagara Falls | Victoria Falls | Iguazu Falls
+Which country has the longest coastline? | Canada | Russia | Australia | Norway
+Which ocean is the Bermuda Triangle in? | Atlantic | Pacific | Indian | Arctic
+Which country do Inuit people mostly live in today? | Canada | Brazil | Mongolia | Finland
+Which country has the city of Casablanca? | Morocco | Egypt | Tunisia | Algeria
+Which line divides the Earth into north and south halves? | The equator | The Prime Meridian | The Tropic of Cancer | The Arctic Circle
+
+# ---- History (more) ----
+In which year did World War I begin? | 1914 | 1918 | 1905 | 1939
+Who was the British Prime Minister for most of World War II? | Winston Churchill | Neville Chamberlain | Clement Attlee | Margaret Thatcher
+Which country did Napoleon Bonaparte lead? | France | Spain | Italy | Austria
+Where was Napoleon finally exiled? | Saint Helena | Elba | Corsica | Malta
+Who was the first Emperor of Rome? | Augustus | Julius Caesar | Nero | Caligula
+Which civilisation built Machu Picchu? | The Inca | The Aztecs | The Maya | The Olmecs
+Which ancient wonder stood in Alexandria? | The Lighthouse | The Hanging Gardens | The Colossus | The Mausoleum
+Who was the Egyptian boy king whose tomb was found in 1922? | Tutankhamun | Ramesses II | Cleopatra | Khufu
+In which country did the Industrial Revolution begin? | Britain | France | Germany | United States
+Which famous queen of Egypt allied with Mark Antony? | Cleopatra | Nefertiti | Hatshepsut | Boudica
+Which year did Christopher Columbus first reach the Americas? | 1492 | 1588 | 1066 | 1776
+In which year did the United States declare independence? | 1776 | 1789 | 1812 | 1865
+Who was US President during the American Civil War? | Abraham Lincoln | George Washington | Ulysses S. Grant | Thomas Jefferson
+In which year did the Battle of Hastings take place? | 1066 | 1215 | 1415 | 966
+What did the Magna Carta, signed in 1215, limit? | The King's power | The Church's land | Trade with France | Taxes on wool
+Which disease was called the Black Death? | Plague | Smallpox | Cholera | Typhus
+Who was the first person in space? | Yuri Gagarin | Neil Armstrong | Buzz Aldrin | John Glenn
+Which country first put a woman in space? | Soviet Union | United States | China | France
+Which was the first country to give women the vote nationally? | New Zealand | United Kingdom | United States | Finland
+In which year did the Berlin Wall fall? | 1989 | 1991 | 1979 | 1961
+In which year did the Soviet Union break up? | 1991 | 1989 | 1985 | 1995
+Who led India's non-violent fight for independence? | Mahatma Gandhi | Jawaharlal Nehru | Indira Gandhi | Subhas Bose
+Which South African leader was freed from prison in 1990? | Nelson Mandela | Desmond Tutu | F. W. de Klerk | Steve Biko
+Who was the longest-reigning British monarch? | Elizabeth II | Victoria | George III | Henry VIII
+Which English king had six wives? | Henry VIII | Henry V | Richard III | Edward I
+Which warrior queen led a revolt against the Romans in Britain? | Boudica | Cleopatra | Zenobia | Matilda
+Which people sailed in longships and raided Europe? | The Vikings | The Normans | The Celts | The Goths
+Which city was the capital of the Byzantine Empire? | Constantinople | Rome | Athens | Alexandria
+Which wall did the Romans build across northern England? | Hadrian's Wall | Antonine Wall | Offa's Dyke | The Great Wall
+Who were the two brothers who made the first powered plane flight? | The Wright brothers | The Montgolfier brothers | The Grimm brothers | The Lumiere brothers
+In which year did the first powered plane fly? | 1903 | 1883 | 1919 | 1927
+Who discovered penicillin? | Alexander Fleming | Louis Pasteur | Joseph Lister | Edward Jenner
+Who came up with the theory of evolution by natural selection? | Charles Darwin | Isaac Newton | Gregor Mendel | Galileo
+Which scientist is famous for the laws of motion and gravity? | Isaac Newton | Albert Einstein | Galileo | Nikola Tesla
+Which explorer is credited with reaching the South Pole first? | Roald Amundsen | Robert Falcon Scott | Ernest Shackleton | Edmund Hillary
+Who were the first two people confirmed to reach the top of Everest? | Hillary and Tenzing | Mallory and Irvine | Messner and Habeler | Scott and Oates
+Which ancient city did the Greeks enter with a wooden horse? | Troy | Sparta | Athens | Carthage
+Which country was ruled by the tsars? | Russia | Poland | Germany | Turkey
+Which Chinese dynasty built most of today's Great Wall? | Ming | Qin | Han | Tang
+Who painted the ceiling of the Sistine Chapel? | Michelangelo | Raphael | Leonardo da Vinci | Donatello
+Who printed books with movable type in Europe around 1450? | Johannes Gutenberg | William Caxton | Martin Luther | Galileo
+Which empire did Genghis Khan found? | The Mongol Empire | The Ottoman Empire | The Persian Empire | The Mughal Empire
+Which country did the Aztecs live in? | Mexico | Peru | Brazil | Guatemala
+Which ship carried the Pilgrims to America in 1620? | Mayflower | Santa Maria | Endeavour | Beagle
+Which captain mapped the east coast of Australia in 1770? | James Cook | Abel Tasman | Matthew Flinders | William Bligh
+In which year did the First Fleet arrive in Sydney? | 1788 | 1770 | 1801 | 1851
+In which year did Australia become one country (Federation)? | 1901 | 1788 | 1851 | 1927
+Which famous ship did Charles Darwin sail on? | HMS Beagle | HMS Endeavour | HMS Victory | Mayflower
+Which famous nurse was called the Lady with the Lamp? | Florence Nightingale | Mary Seacole | Edith Cavell | Clara Barton
+Which ancient Greek wrote about a lost island called Atlantis? | Plato | Homer | Aristotle | Socrates
+Which ancient wonder is still standing today? | The Great Pyramid of Giza | The Colossus of Rhodes | The Hanging Gardens | The Lighthouse of Alexandria
+
+# ---- Food and everyday life (more) ----
+Which country does paella come from? | Spain | Italy | Mexico | Portugal
+Which country do tacos come from? | Mexico | Spain | Argentina | Cuba
+Which country does kimchi come from? | Korea | Japan | China | Thailand
+What is the main ingredient of a traditional omelette? | Eggs | Flour | Potato | Milk
+What is tofu made from? | Soybeans | Rice | Chickpeas | Wheat
+Which grain is used to make risotto? | Rice | Barley | Wheat | Oats
+What gives bread its rise? | Yeast | Salt | Sugar | Butter
+Which fruit is dried to make a prune? | Plum | Grape | Apricot | Fig
+Which fruit is dried to make a raisin? | Grape | Plum | Cherry | Cranberry
+Which vegetable makes people cry when chopped? | Onion | Carrot | Garlic | Leek
+Which drink is made from fermented grapes? | Wine | Beer | Cider | Vodka
+Which drink is made from apples? | Cider | Perry | Mead | Sake
+What is mead made from? | Honey | Rice | Apples | Barley
+What is the Japanese drink sake made from? | Rice | Barley | Potatoes | Plums
+Which nut grows underground? | Peanut | Walnut | Cashew | Almond
+What kind of food is brie? | Cheese | Bread | Sausage | Wine
+What is a crumpet's best-known feature? | Holes on top | A jam filling | A sugar crust | A hard shell
+Which colour is a ripe lime usually sold as? | Green | Yellow | Orange | Red
+Which fruit is known as the king of fruits in Southeast Asia? | Durian | Mango | Pineapple | Papaya
+Which pasta is shaped like little ears? | Orecchiette | Penne | Fusilli | Farfalle
+Which pasta's name means little butterflies (bow ties)? | Farfalle | Rigatoni | Linguine | Gnocchi
+What is the main ingredient of a traditional pesto? | Basil | Spinach | Parsley | Mint
+Which spice gives curry its yellow colour? | Turmeric | Paprika | Cumin | Cinnamon
+What are dried chickpeas, ground and fried in balls, called? | Falafel | Hummus | Tahini | Kebab
+How many teaspoons are in a tablespoon? | 3 | 2 | 4 | 5
+How many grams are in a kilogram? | 1,000 | 100 | 10,000 | 500
+How many millilitres are in a litre? | 1,000 | 100 | 500 | 10,000
+How many centimetres are in a metre? | 100 | 10 | 1,000 | 50
+How many days are in a non-leap year? | 365 | 364 | 360 | 366
+Which month has the fewest days? | February | April | June | November
+Which day comes after Thursday? | Friday | Wednesday | Saturday | Monday
+How many sides does a 50-cent coin in Australia have? | 12 | 10 | 8 | 7
+What do you call a tool for cutting paper with two blades? | Scissors | Stapler | Ruler | Hole punch
+What is the frozen form of water called? | Ice | Steam | Frost | Dew
+What is the colour of an emerald? | Green | Blue | Red | Purple
+What is the colour of a ruby? | Red | Green | Blue | Yellow
+What colour is a sapphire usually? | Blue | Red | Green | Yellow
+What do you call the yellow part of an egg? | Yolk | White | Shell | Albumen
+Which is the hottest chilli of these? | Carolina Reaper | Jalapeno | Poblano | Banana pepper
+What do you call a baby's first teeth? | Milk teeth | Wisdom teeth | Molars | Canines
+How many wisdom teeth do most adults have (at most)? | 4 | 2 | 6 | 8
+What does a cobbler fix? | Shoes | Clocks | Watches | Hats
+What does a florist sell? | Flowers | Fish | Fruit | Furniture
+Which coffee drink is espresso topped with lots of steamed milk foam? | Cappuccino | Americano | Ristretto | Affogato
+Which dessert is Italian for pick me up? | Tiramisu | Panna cotta | Gelato | Cannoli
+Which country is famous for the dish poutine? | Canada | France | Belgium | United States
+
+# ---- Sport and games (more) ----
+How many players are on a rugby union team on the field? | 15 | 13 | 11 | 12
+How many players are on a rugby league team on the field? | 13 | 15 | 11 | 12
+How many players are on a cricket team on the field? | 11 | 9 | 12 | 10
+How many players are on an Australian rules football team on the field? | 18 | 15 | 16 | 22
+How many players are on a volleyball team on court? | 6 | 5 | 7 | 8
+How many players are on an ice hockey team on the ice (with the goalie)? | 6 | 5 | 7 | 11
+How many holes are on a standard golf course? | 18 | 9 | 12 | 24
+How many minutes is a standard soccer match (not counting extra time)? | 90 | 80 | 60 | 100
+In cricket, how many balls are in a standard over? | 6 | 5 | 8 | 4
+In which sport do you score a hat-trick by scoring three goals? | Soccer | Tennis | Golf | Swimming
+In which sport would you perform a slam dunk? | Basketball | Volleyball | Tennis | Netball
+In which sport would you use a puck? | Ice hockey | Lacrosse | Polo | Curling
+Which sport uses stones swept across ice? | Curling | Bowls | Bobsleigh | Biathlon
+How often are the Summer Olympics usually held? | Every 4 years | Every 2 years | Every 3 years | Every 5 years
+Which city hosted the 2012 Summer Olympics? | London | Beijing | Rio de Janeiro | Athens
+Which city hosted the 2008 Summer Olympics? | Beijing | London | Sydney | Athens
+Which city will host the 2032 Summer Olympics? | Brisbane | Paris | Los Angeles | Madrid
+Which country invented the sport of judo? | Japan | China | Korea | Thailand
+What colour belt is the highest grade in most karate styles? | Black | Red | Brown | White
+In snooker, which ball is worth the most? | Black | Pink | Blue | Red
+In tennis, what is it called when the score is 40-40? | Deuce | Love | Advantage | Let
+How many sets must a man win to take a Grand Slam tennis match? | 3 | 2 | 4 | 5
+What do you call a score of three under par on one golf hole? | Albatross | Eagle | Birdie | Condor
+In chess, which piece moves in an L shape? | Knight | Bishop | Rook | Queen
+In chess, what is it called when the king is attacked and can't escape? | Checkmate | Stalemate | Castling | En passant
+How many dots are on a standard six-sided die in total? | 21 | 18 | 24 | 36
+What do the opposite faces of a standard die always add up to? | 7 | 6 | 8 | 12
+In poker, which hand is higher? | Full house | Flush | Straight | Three of a kind
+How many tiles are in a standard Scrabble-style English set? | 100 | 98 | 120 | 144
+How many pieces does each player start with in chess? | 16 | 12 | 18 | 20
+How many pieces does each player start with in checkers (draughts)? | 12 | 16 | 10 | 15
+In which sport is the Tour de France? | Cycling | Running | Motor racing | Sailing
+What is the shape of a rugby ball? | Oval | Round | Square | Cone
+In which sport would you see a scrum? | Rugby | Cricket | Hockey | Baseball
+Which sport has the positions pitcher and catcher? | Baseball | Cricket | Hockey | Tennis
+Which country won the first ever FIFA World Cup in 1930? | Uruguay | Brazil | Italy | Argentina
+How many players does a netball team have on court? | 7 | 5 | 6 | 9
+Which swimming stroke is usually the fastest? | Freestyle | Butterfly | Breaststroke | Backstroke
+How long is an Olympic swimming pool? | 50 metres | 25 metres | 100 metres | 75 metres
+What sport is played at the Melbourne Cup? | Horse racing | Cricket | Tennis | Sailing
+
+# ---- Arts, words and entertainment (more) ----
+Who wrote Hamlet? | William Shakespeare | Christopher Marlowe | Charles Dickens | Geoffrey Chaucer
+Who wrote Oliver Twist? | Charles Dickens | Mark Twain | Jane Austen | Thomas Hardy
+Who wrote 1984? | George Orwell | Aldous Huxley | H. G. Wells | Ray Bradbury
+Who wrote Frankenstein? | Mary Shelley | Bram Stoker | Emily Bronte | Edgar Allan Poe
+Who wrote Dracula? | Bram Stoker | Mary Shelley | Oscar Wilde | Robert Louis Stevenson
+Who wrote The Adventures of Tom Sawyer? | Mark Twain | Charles Dickens | Herman Melville | Jack London
+Who wrote Moby-Dick? | Herman Melville | Mark Twain | Ernest Hemingway | Jules Verne
+Who wrote Twenty Thousand Leagues Under the Seas? | Jules Verne | H. G. Wells | Arthur Conan Doyle | Victor Hugo
+Who wrote Les Miserables? | Victor Hugo | Alexandre Dumas | Gustave Flaubert | Emile Zola
+Who wrote The Raven? | Edgar Allan Poe | Walt Whitman | Emily Dickinson | Robert Frost
+Which painter cut off part of his own ear? | Vincent van Gogh | Pablo Picasso | Claude Monet | Salvador Dali
+Which artist is famous for melting clocks? | Salvador Dali | Pablo Picasso | Andy Warhol | Rene Magritte
+Which artist painted water lilies again and again? | Claude Monet | Edgar Degas | Paul Cezanne | Henri Matisse
+Which artist is famous for soup can prints? | Andy Warhol | Roy Lichtenstein | Jackson Pollock | Keith Haring
+Who painted The Scream? | Edvard Munch | Gustav Klimt | Vincent van Gogh | Egon Schiele
+Who painted Girl with a Pearl Earring? | Johannes Vermeer | Rembrandt | Rubens | Titian
+In which city is the Louvre museum? | Paris | London | Madrid | Rome
+How many keys are white on a standard 88-key piano? | 52 | 36 | 44 | 64
+How many strings does a violin have? | 4 | 5 | 6 | 3
+Which instrument is the largest in the string family? | Double bass | Cello | Viola | Harp
+Which woodwind instrument is usually played sideways? | Flute | Clarinet | Oboe | Bassoon
+How many lines are in a sonnet? | 14 | 12 | 16 | 10
+How many lines are in a limerick? | 5 | 4 | 6 | 8
+What do you call the pattern of syllables 5-7-5? | Haiku | Sonnet | Limerick | Ode
+What is a word that sounds like its meaning, like buzz or boom? | Onomatopoeia | Alliteration | Metaphor | Simile
+What is it called when words start with the same sound, like big brown bear? | Alliteration | Rhyme | Pun | Irony
+What do you call a comparison using like or as? | Simile | Metaphor | Idiom | Hyperbole
+What is the plural of goose? | Geese | Gooses | Goosen | Geeses
+What is the plural of cactus (the classic form)? | Cacti | Cactum | Cactae | Cactis
+Which letter is the most used in written English? | E | A | T | S
+How many letters are in the English alphabet? | 26 | 24 | 28 | 25
+Which language has the most native speakers? | Mandarin Chinese | English | Spanish | Hindi
+What language is spoken in Brazil? | Portuguese | Spanish | Brazilian | French
+What is the main language of Argentina? | Spanish | Portuguese | Italian | English
+In which country was the opera singer Luciano Pavarotti born? | Italy | Spain | Greece | France
+What is the name of the fairy in Peter Pan? | Tinker Bell | Wendy | Tiger Lily | Nana
+In the fairy tale, what did Cinderella leave behind at the ball? | A glass slipper | A glove | A necklace | A ring
+In the fairy tale, who climbed a beanstalk? | Jack | Hansel | Peter | Tom Thumb
+Which writer created the detective Hercule Poirot? | Agatha Christie | Arthur Conan Doyle | Dorothy L. Sayers | Raymond Chandler
+Which ballet features a nutcracker that comes to life? | The Nutcracker | Swan Lake | Giselle | Coppelia
+Which composer wrote The Four Seasons? | Vivaldi | Bach | Mozart | Handel
+Which composer was a child star who wrote The Magic Flute? | Mozart | Haydn | Beethoven | Schubert
+What do you call a person who writes the words of songs? | Lyricist | Composer | Conductor | Arranger
+What is the name of the shiny statue given at the Academy Awards? | Oscar | Emmy | Grammy | Tony
+What does a conductor hold to lead an orchestra? | A baton | A bow | A pick | A wand
+What is a group of four musicians called? | Quartet | Trio | Quintet | Duet
+
+# ---- Numbers and odd facts (more) ----
+What is 12 times 12? | 144 | 124 | 142 | 132
+What is 25 times 4? | 100 | 90 | 125 | 104
+What is 1,000 divided by 8? | 125 | 120 | 150 | 112
+What is 3 cubed? | 27 | 9 | 18 | 81
+What is 2 to the power of 10? | 1,024 | 1,000 | 512 | 2,048
+What is a quarter of 360? | 90 | 120 | 60 | 80
+What is the Roman numeral for 100? | C | M | D | L
+What is the Roman numeral for 1,000? | M | C | D | K
+What is the Roman numeral for 500? | D | C | L | M
+What is MMXX in numbers? | 2020 | 2002 | 1020 | 2200
+How many sides does a pentagon have? | 5 | 6 | 4 | 7
+How many sides does a decagon have? | 10 | 12 | 8 | 9
+How many degrees do the angles in a triangle add up to? | 180 | 360 | 90 | 270
+How many degrees are in a full circle? | 360 | 180 | 300 | 400
+How many faces does a cube have? | 6 | 8 | 4 | 12
+How many edges does a cube have? | 12 | 8 | 6 | 10
+How many corners does a cube have? | 8 | 6 | 12 | 4
+What is the next prime number after 7? | 11 | 9 | 13 | 10
+What is pi to two decimal places? | 3.14 | 3.41 | 3.12 | 3.16
+How many zeros are in one billion? | 9 | 6 | 12 | 8
+How many years are in a millennium? | 1,000 | 100 | 10,000 | 500
+How many years are in a decade? | 10 | 5 | 12 | 100
+How many weeks are in a year? | 52 | 48 | 50 | 54
+How many minutes are in a whole week? | 10,080 | 1,440 | 8,640 | 12,000
+How many hours are in a whole day? | 24 | 12 | 20 | 36
+What is 10% of 90? | 9 | 10 | 90 | 0.9
+What is half of a half? | A quarter | A third | An eighth | A sixth
+What is 7 plus 8 times 2? | 23 | 30 | 22 | 25
+What is the only even prime number? | 2 | 4 | 0 | 6
+What comes next: 1, 1, 2, 3, 5, 8 ...? | 13 | 11 | 12 | 16
+What comes next: 1, 4, 9, 16 ...? | 25 | 20 | 24 | 32
+What comes next: 3, 6, 12, 24 ...? | 48 | 36 | 30 | 42
+How many legs do three spiders and two ants have together? | 36 | 30 | 34 | 40
+What is the number on the opposite side of 1 on a standard die? | 6 | 2 | 5 | 4
+How many hearts are on the nine of hearts (the big pips)? | 9 | 8 | 10 | 7
+In a standard deck, how many cards are red? | 26 | 13 | 24 | 30
+How many kings are in a standard deck of cards? | 4 | 2 | 8 | 1
+How many sides do two triangles and a square have together? | 10 | 9 | 11 | 12
+What number do you get turning 6 upside down? | 9 | 6 | 8 | 0
+How many seconds are in five minutes? | 300 | 500 | 250 | 360
+If a clock shows 3:00, what angle do the hands make? | 90 degrees | 45 degrees | 180 degrees | 60 degrees
+How many times a year does a full moon happen, roughly? | 12 or 13 | 6 | 24 | 52
+
+# ---- Things that go bump in the night (theme round, plain knowledge) ----
+Which animal is linked to Dracula in the old stories? | Bat | Wolf | Raven | Rat
+Which festival is on October 31? | Halloween | Bonfire Night | Easter | Mardi Gras
+Which vegetable was carved into lanterns in Ireland before pumpkins? | Turnips | Potatoes | Carrots | Cabbages
+What does a full moon turn a werewolf into, in the stories? | A wolf | A bat | A cat | A raven
+Which plant are vampires said to hate? | Garlic | Mint | Rosemary | Basil
+In the old stories, what can't a vampire see in a mirror? | Their reflection | Their shadow | The sun | Other vampires
+What is the fear of spiders called? | Arachnophobia | Claustrophobia | Agoraphobia | Acrophobia
+What is the fear of small spaces called? | Claustrophobia | Arachnophobia | Acrophobia | Hydrophobia
+What is the fear of heights called? | Acrophobia | Agoraphobia | Hydrophobia | Nyctophobia
+What is the fear of the dark called? | Nyctophobia | Acrophobia | Hemophobia | Xenophobia
+Which famous detective lived at 221B Baker Street? | Sherlock Holmes | Hercule Poirot | Miss Marple | Philip Marlowe
+What do you call a group of owls? | A parliament | A murder | A flock | A colony
+Which bird is famous for hooting at night? | Owl | Crow | Nightingale | Bat
+What is the name for a scientist who studies insects? | Entomologist | Ornithologist | Herpetologist | Ichthyologist
+What is the name for a scientist who studies birds? | Ornithologist | Entomologist | Zoologist | Botanist
+What number is called unlucky in many Western countries? | 13 | 7 | 4 | 666
+What number is called unlucky in China and Japan because it sounds like death? | 4 | 13 | 9 | 7
+What colour is the sky on a clear day because of scattered light? | Blue | Green | White | Violet
+Which part of the radio dial did old radios use for AM stations? | Medium wave | Microwave | X-ray | Ultraviolet
+What does FM stand for on a radio? | Frequency modulation | Fast music | Far message | Full megahertz
+What does AM stand for on a radio? | Amplitude modulation | Air music | Audio megahertz | Analogue mode
+Who is often called the inventor of radio for his long-distance transmissions? | Guglielmo Marconi | Thomas Edison | Nikola Tesla | Alexander Graham Bell
+What is the unit used for radio frequency? | Hertz | Watt | Volt | Decibel
+What is the unit used for loudness? | Decibel | Hertz | Lumen | Newton
+What is the code that uses dots and dashes? | Morse code | Braille | Semaphore | Binary
+What is the Morse code distress call? | SOS | MAY | HELP | SAV
+What spoken word do pilots and sailors use as a distress call? | Mayday | Pan-pan | Roger | Over
+In radio talk, what does Roger mean? | Message received | Say again | Goodbye | Emergency
