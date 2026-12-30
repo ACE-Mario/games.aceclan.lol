@@ -31,7 +31,7 @@ error inbox). Those programs are on the PC, not in this repo.
 
 | File | What it does |
 | --- | --- |
-| `index.html`, `home.css` | Home page: shelves of game cards with category tabs. New game = add a card here |
+| `index.html`, `home.css` | Home page: shelves of game cards with category tabs. New game = add a card here, with `data-added="YYYY-MM-DD"` (shows "New" for 14 days) and `data-offline` if it plays without the games server. The server pill re-checks every 30 s while off; off = cards needing the server are dimmed and the pill/"what works now" chip shows only `data-offline` games. Hero "Pick for us" = the finder's random pick. Test: `node tools/test/home_finder.test.cjs` |
 | `hidden.json` | Game ids hidden from the home page (Jerry's Games tab edits it); hidden games can't be spectated |
 | `404.html` | Sends pre-Dec-8 links (`/sketch/?room=X`) to the new category folders |
 | `favicon.ico`, `apple-touch-icon.png` | Site icon (browsers ask for `/favicon.ico` by themselves, so pages need no tag) |
@@ -58,7 +58,7 @@ error inbox). Those programs are on the PC, not in this repo.
 | `daily/kit/` | Daily games' shared extras: browser stats/streaks, past puzzles (`?play=N`), today's dailies strip, `AceDaily.countdown(el)` (ticking "next puzzle in"), `AceDaily.failed(el, text)` (load error + Try again), `AceDaily.copy(text, note)` (Copy result, shows the text if the clipboard is blocked), daily frame CSS (incl. the one-row site bar on phones). Runs save the answers/rounds/puzzle they started with, so a patch mid-day can't change them |
 | `daily/kit/scene.js`, `scene.css` | Daily games' look: illustrated line-art backdrop per game (hex runes, crossword pages, survey contours, tile stacks, sound rings; slow drift only), title badge, first-load entrance, `AceScene.stamp/ripple/count/deal` for reveals |
 | `daily/kit/voice.js` + `daily/<game>/voice/lines.json` | Daily games' host (`AceHost`, on top of `shared/voicelines.js`): `lines.json` = the script (welcome, back, howto-N explainer, reactions; recorded in the Voice Booth as `voice/<id>.ogg`). `AceHost.say("right")` plays a random recorded one of right-1, right-2...; welcome once, "back" once a day, "Hear how to play" + Host on/off pill appear once lines are recorded; silent until then |
-| `shared/shelves.js` | Game finder on the home page and Discord picker: category tabs, search (`/` key), "How many of you?" filter read from each card's first tag (player count, e.g. "2–16 players"; keep that tag first), "Played lately" chips (localStorage `ace-recent`) |
+| `shared/shelves.js` | Game finder on the home page and Discord picker: category tabs, search (`/` key), "How many of you?" filter read from each card's first tag (player count, e.g. "2–16 players"; keep that tag first), "Played lately" chips (localStorage `ace-recent`), kind chips (Drawing, Voice & mic, Quiz, Bluffing... matched from all of a card's tags, `KINDS` in the file; a chip shows when 2+ games in view have it), "New" badges, "Pick for us" spotlight (die button; random game from what's showing), `AceShelves.serverDown(box, down)` |
 | `shared/errors.js` | Sends page crashes to Jerry's Errors tab (server side: `server/error_report.py`) |
 | `shared/discord-start.js`, `discord-game.js`, `discord-hello.js` | Discord Activity plumbing: routes ACEdle vs ACE Games, proxy paths, Games button |
 | `shared/vendor/` | Bundled libs (three.js build, Socket.IO, Discord SDK, hls.js); pages in Discord can't load other sites |
