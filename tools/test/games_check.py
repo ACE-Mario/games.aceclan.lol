@@ -8,7 +8,9 @@ A game is listed in several places by hand (OVERVIEW.md "Shared pieces" and "Rul
   - every id in hidden.json is a real game (a typo there hides nothing and nobody notices);
   - the home page (index.html) has a card linking to every game, unless the game is hidden;
   - OVERVIEW.md mentions every game folder (its "Keep it current" rule);
-  - every game the server hosts (server/games/__init__.py) that has a page in a category folder is a known id.
+  - every game the server hosts (server/games/__init__.py) that has a page in a category folder is a known id;
+  - every party, game show and cards & boards game has a cabinet in the Hangout Arcade (hangout/rooms/arcade.js),
+    apart from the ones in NO_CABINET (it got 10 games behind once without anyone noticing).
 Exit code 0 = all fine, 1 = something is out of step (each problem is printed).
 """
 import json
@@ -21,6 +23,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 # Category folders that hold shared code, not a game page (OVERVIEW.md "Shared pieces").
 NOT_GAMES = {"daily/kit", "cards-and-boards/table3d"}
+# Games with no Arcade cabinet on purpose: the Casino has its own Hangout room, civics/aussie are solo practice tests.
+NO_CABINET = {"casino", "civics", "aussie"}
+CABINET_CATS = ("party", "gameshows", "cards-and-boards")
 
 
 def read(rel):
@@ -159,6 +164,14 @@ def main():
             for cat in cats:
                 if os.path.isdir(os.path.join(ROOT, cat, name)) and ids.get(name) != cat:
                     problems.append(f"server/games/{mod}.py hosts {name!r}, which has a folder in {cat}/ but isn't in shared/paths.js")
+
+    # 6. every party / game show / cards game has a cabinet in the Arcade (listed there as ["<id>", "Title", "#colour"])
+    arcade = read("hangout/rooms/arcade.js")
+    cabinets = set(re.findall(r'\[\s*"(\w+)",\s*"[^"]+",\s*"#[0-9a-fA-F]{6}"\s*\]', arcade))
+    for game, cat in sorted(ids.items()):
+        if cat in CABINET_CATS and game not in NO_CABINET and game not in cabinets:
+            problems.append(f"the Hangout Arcade has no cabinet for {game!r} (add it to a list in hangout/rooms/arcade.js, "
+                            "or to NO_CABINET in this file if it shouldn't have one)")
 
     for p in problems:
         print("FAIL " + p)
