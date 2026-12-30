@@ -132,3 +132,50 @@
   .fg-gallery { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .fg-picks { grid-template-columns: 1fr; }
 }
+
+/* ---- Dec 29: tools, plaques, replay, voters, awards ---- */
+/* Pen / eraser / bucket buttons, same size as the pen-size buttons. */
+.fg-toolset { display: flex; gap: 6px; }
+.fg-tool {
+  width: 38px; height: 38px; display: grid; place-items: center; cursor: pointer; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+}
+.fg-tool.on { border-color: var(--accent); background: var(--surface-3); color: var(--accent); }
+/* The plaque box under the easel, and the plaque card under a framed picture (a little gallery label). */
+.fg-plaque-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.fg-plaque-row[hidden] { display: none; }
+.fg-plaque-input {
+  flex: 1 1 240px; min-width: 0; padding: 10px 12px; font: inherit; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+}
+.fg-plaque-note { font-size: .85rem; }
+.fg-plaque {
+  margin: 0; align-self: center; max-width: 100%; padding: 4px 10px; text-align: center; overflow-wrap: anywhere;
+  background: #f1ead9; color: #2b2620; border-radius: 2px; font: italic 600 .85rem/1.25 var(--body);
+}
+/* Who called each picture the forgery (unmasking). */
+.fg-voters { margin: 0; font-size: .78rem; color: #d8cfbd; text-align: center; }
+.fg-peeked { flex-basis: 100%; color: var(--muted); }
+/* Full-size view: the replay + save buttons sit under the picture. */
+.fg-zoom figcaption { flex-wrap: wrap; align-items: center; }
+.fg-zoom-plaque { font-weight: 400; color: #e6dcc6; }
+.fg-zoom-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fg-zoom canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; }
+/* End-of-show awards: three cards (gold for Master Forger, as the title colour is gold). */
+.fg-awards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.fg-award {
+  display: flex; flex-direction: column; gap: 2px; padding: 14px 16px;
+  background: var(--surface-2); border: 1px solid var(--line-strong); border-top: 4px solid var(--accent); border-radius: var(--r);
+}
+.fg-award small { color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; font-size: .72rem; }
+.fg-award b { font: 700 1.4rem/1.15 var(--display); overflow-wrap: anywhere; }
+.fg-award span { font-size: .85rem; color: var(--text-2); }
+.fg-award.forge { border-top-color: var(--red); }
+.fg-award.eye { border-top-color: var(--good); }
+.fg-award.stars { border-top-color: var(--gold); }
+@media (max-width: 720px) {
+  .fg-tool { width: 34px; height: 34px; }
+}
+/* The easel fits the screen: on a laptop the 4:3 sheet used to be taller than the window, so the top of the
+   picture or the tools were always scrolled away. The sheet is now no taller than the window minus the toolbar. */
+.fg-sheet { width: 100%; max-width: max(300px, calc((100dvh - 250px) * 4 / 3)); align-self: center; box-sizing: border-box; }

@@ -19,6 +19,16 @@
   const COLOURS = ["#1b1b24", "#ffffff", "#e5484d", "#f5a524", "#ffe066", "#30a46c", "#3e63dd", "#8e4ec6", "#d6409f", "#8d5b3f"];
   const SIZES = [[6, "Fine"], [14, "Pen"], [30, "Marker"]];
   const DRAFT_EVERY = 3000;          // ms between "drawing so far" uploads (the forger's peek and time-up use them)
+  const PLAQUE_LIMIT = 40;           // characters on a gallery plaque (the server cuts anything longer)
+  const MAX_FILLS = 40;              // paint-bucket fills a picture can have (the server drops any past this)
+  const REPLAY_MS = 6000;            // how long "Watch it drawn" takes to draw a picture again
+  // The tools. Icons are simple line drawings (same style as ACE Relay's toolbar).
+  const TOOLS = [
+    ["pen", "Pen (B)", '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>'],
+    ["eraser", "Eraser (E)", '<path d="M8 20h12"/><path d="M4 16l9-9 6 6-6 6H8z"/><path d="M9 11l6 6"/>'],
+    ["fill", "Paint bucket (F)", '<path d="M5 11l7-7 7 7-7 7z"/><path d="M19 15c1 1.5 2 2.6 2 3.6a2 2 0 0 1-4 0c0-1 1-2.1 2-3.6z"/>'],
+  ];
+  const svg = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
   // The newest state from the server, for the timers below (they run between updates).
   let last = null;
@@ -88,7 +98,7 @@
     lastMoment = moment;
     if (moment === "lobby") { if (first) voice.say("welcome"); return; }
     if (first && s.started && !s.over) return;        // opened the page mid-game: don't talk over people
-    if (s.over) { voice.say("over"); return; }
+    if (s.over) { voice.say("over", "awards"); return; }
     if (s.phase === "draw") {
       saidThisRound.clear();
       voice.say(s.round === 1 ? "start" : s.round === pub.rounds ? "last" : "next", "draw");
@@ -116,8 +126,10 @@
     const pad = AcePad.make(canvas);
 
     let strokes = [];                // the drawing, as strokes
+    let redo = [];                   // strokes taken off by Undo, for Redo (any new stroke clears it)
     let roundKey = null;             // which round this drawing belongs to (a new round = a clean sheet)
     let colour = COLOURS[0], width = SIZES[1][0];
+    let tool = "pen";                // "pen" | "eraser" (a white pen: the paper is white) | "fill" (paint bucket)
     let current = null;              // the stroke being drawn right now
     let changed = false;             // drawn since the last draft upload
     let changedSinceDone = false;    // drawn since the last "Hang it"
@@ -133,7 +145,17 @@
       e.preventDefault();
       canvas.setPointerCapture(e.pointerId);
       const [x, y] = point(e);
-      current = { c: colour, w: width, p: [x, y] };
+      redo = [];
+      if (tool === "fill") {
+        // The bucket floods the area under the tap. Past the limit it does nothing (the server would drop it).
+        if (strokes.filter(st => st.fill).length >= MAX_FILLS) return;
+        const st = { c: colour, fill: true, p: [Math.min(x, AcePad.W - 1), Math.min(y, AcePad.H - 1)] };
+        strokes.push(st);
+        pad.add(st);
+        changed = changedSinceDone = true;
+        return;
+      }
+      current = { c: tool === "eraser" ? "#ffffff" : colour, w: tool === "eraser" ? Math.max(width, 24) : width, p: [x, y] };
       strokes.push(current);
       pad.add(current);                                  // a tap on its own is a dot
       changed = changedSinceDone = true;
@@ -151,42 +173,104 @@
     canvas.addEventListener("pointerup", lift);
     canvas.addEventListener("pointercancel", lift);
 
-    // The toolbar: colours, pen sizes, undo, clear.
+    // The toolbar: pen / eraser / bucket, colours, pen sizes, undo, redo, clear.
     const h = AceKit.h;
+    const tools = TOOLS.map(([t, label, icon]) => {
+      const b = h("button", { type: "button", class: "fg-tool", title: label, "aria-label": label, onclick: () => { tool = t; paint(); } });
+      b.innerHTML = svg(icon);
+      return b;
+    });
     const swatches = COLOURS.map(c => h("button", { type: "button", class: "fg-swatch", title: c, style: { background: c },
-      onclick: () => { colour = c; paint(); } }));
+      onclick: () => { colour = c; if (tool === "eraser") tool = "pen"; paint(); } }));
     const sizes = SIZES.map(([w, label]) => h("button", { type: "button", class: "fg-size", title: label,
       onclick: () => { width = w; paint(); } }, h("i", { style: { width: Math.max(6, w / 1.6) + "px", height: Math.max(6, w / 1.6) + "px" } })));
-    const undo = h("button", { type: "button", class: "btn", onclick: () => {
+    function doUndo() {
       if (!enabled || !strokes.length) return;
-      strokes.pop(); pad.set(strokes); changed = changedSinceDone = true;
-    } }, "Undo");
+      redo.push(strokes.pop()); pad.set(strokes); changed = changedSinceDone = true;
+    }
+    function doRedo() {
+      if (!enabled || !redo.length) return;
+      strokes.push(redo.pop()); pad.set(strokes); changed = changedSinceDone = true;
+    }
+    const undo = h("button", { type: "button", class: "btn", title: "Undo (Ctrl+Z)", onclick: doUndo }, "Undo");
+    const redoBtn = h("button", { type: "button", class: "btn", title: "Redo (Ctrl+Y)", onclick: doRedo }, "Redo");
     const clear = h("button", { type: "button", class: "btn", onclick: () => {
       if (!enabled || !strokes.length) return;
-      strokes = []; pad.set(strokes); changed = changedSinceDone = true;
+      // Clear can't be undone, so on a drawing of any size the button asks "Sure?" first (tap again within 2.5 s).
+      if (strokes.length > 8 && !clear.dataset.sure) {
+        clear.dataset.sure = "1";
+        clear.textContent = "Sure?";
+        setTimeout(() => { delete clear.dataset.sure; clear.textContent = "Clear"; }, 2500);
+        return;
+      }
+      delete clear.dataset.sure; clear.textContent = "Clear";
+      strokes = []; redo = []; pad.set(strokes); changed = changedSinceDone = true;
     } }, "Clear");
-    function paint() {                                    // show which colour and size are picked
-      swatches.forEach((b, i) => b.classList.toggle("on", COLOURS[i] === colour));
+    function paint() {                                    // show which tool, colour and size are picked
+      tools.forEach((b, i) => b.classList.toggle("on", TOOLS[i][0] === tool));
+      swatches.forEach((b, i) => b.classList.toggle("on", COLOURS[i] === colour && tool !== "eraser"));
       sizes.forEach((b, i) => b.classList.toggle("on", SIZES[i][0] === width));
+      canvas.style.cursor = tool === "fill" ? "cell" : "crosshair";
     }
     paint();
+
+    // Keyboard while drawing (not while typing the plaque): Ctrl+Z undo, Ctrl+Y / Ctrl+Shift+Z redo,
+    // B pen, E eraser, F bucket, 1-3 pen sizes.
+    document.addEventListener("keydown", e => {
+      if (!enabled || e.target.closest && e.target.closest("input, textarea, [contenteditable]")) return;
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); doRedo(); return; }
+      if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); doUndo(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = { b: "pen", p: "pen", e: "eraser", f: "fill", g: "fill" }[k];
+      if (t) { tool = t; paint(); return; }
+      if (k >= "1" && k <= String(SIZES.length)) { width = SIZES[+k - 1][0]; if (tool === "fill") tool = "pen"; paint(); }
+    });
+
+    // The plaque: a short line that hangs under your picture. Sent a moment after you stop typing (and when the
+    // box loses focus). The server says what's actually on it (me.plaque), shown next to the box.
+    const plaqueInput = h("input", { type: "text", class: "fg-plaque-input", maxlength: PLAQUE_LIMIT,
+      placeholder: "Plaque (optional): Study in blue", "aria-label": "The plaque under your picture", autocomplete: "off" });
+    const plaqueNote = h("small", { class: "muted fg-plaque-note" });
+    let plaqueTimer = 0, plaqueSent = "";
+    function sendPlaque() {
+      clearTimeout(plaqueTimer);
+      const text = plaqueInput.value.trim();
+      if (!enabled || text === plaqueSent || !last) return;
+      plaqueSent = text;
+      last.ui.send("plaque", { text });
+    }
+    plaqueInput.addEventListener("input", () => { clearTimeout(plaqueTimer); plaqueTimer = setTimeout(sendPlaque, 800); });
+    plaqueInput.addEventListener("change", sendPlaque);
+    plaqueInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); sendPlaque(); plaqueInput.blur(); } });
+    const plaqueRow = h("label", { class: "fg-plaque-row" }, plaqueInput, plaqueNote);
+
     const box = h("div", { class: "fg-easel" },
       h("div", { class: "fg-sheet" }, canvas),
-      h("div", { class: "fg-tools" }, h("div", { class: "fg-swatches" }, swatches), h("div", { class: "fg-sizes" }, sizes), undo, clear));
+      h("div", { class: "fg-tools" },
+        h("div", { class: "fg-toolset" }, tools),
+        h("div", { class: "fg-swatches" }, swatches), h("div", { class: "fg-sizes" }, sizes), undo, redoBtn, clear),
+      plaqueRow);
 
     return {
       box,
       get strokes() { return strokes; },
       // Called by render(): a new round (or a new game) gets a clean sheet; drawing only works while it's allowed.
-      use(key, on) {
+      use(key, on, plaques = false, mine = null) {
         if (key !== roundKey) {
           roundKey = key;
-          strokes = []; current = null; changed = changedSinceDone = false;
+          strokes = []; redo = []; current = null; changed = changedSinceDone = false;
           pad.set(strokes);
+          plaqueInput.value = ""; plaqueSent = "";
         }
         enabled = on;
         box.classList.toggle("off", !on);
+        // The plaque row: only when plaques are on. The note says what the server has hung (it may have refused).
+        plaqueRow.hidden = !plaques;
+        plaqueNote.textContent = mine ? `On your plaque: "${mine}"` : "";
       },
+      // Send the plaque now if it was typed but not sent yet (called just before the drawing is hung).
+      flushPlaque: sendPlaque,
       // The timers below ask these, then reset them once they've sent the drawing.
       takeChanged() { const c = changed; changed = false; return c; },
       takeChangedSinceDone() { const c = changedSinceDone; changedSinceDone = false; changed = false; return c; },
@@ -207,6 +291,7 @@
     if (s.pub.peek && s.clock && left <= s.clock / 2 && left > 12 && !saidThisRound.has("peek")) { saidThisRound.add("peek"); voice.say("peek"); }
     if (left <= 10 && left > 3 && !saidThisRound.has("hurry")) { saidThisRound.add("hurry"); voice.say("hurry"); }
     if (ui.watching) return;
+    if (left < 3) easel.flushPlaque();
     if (left < 2 && easel.strokes.length && easel.changedSinceDone) {
       easel.takeChangedSinceDone();
       ui.send("done", { strokes: easel.strokes });
@@ -231,13 +316,34 @@
       document.removeEventListener("keydown", onKey);
     }
     function onKey(e) { if (e.key === "Escape") close(); }
-    function open(strokes, caption) {
+    // open(strokes, caption, plaque, file): caption = "Drawing by Sam", file = the name a saved picture gets.
+    // "Watch it drawn" draws it again stroke by stroke (handy for spotting a forger who copied the peek, or
+    // drew the first thing that fit the theme and then changed their mind). "Save picture" downloads a PNG.
+    function open(strokes, caption, plaque, file) {
       close();
       const h = AceKit.h;
-      box = h("div", { class: "fg-zoom", role: "dialog", "aria-label": caption, onclick: close },
+      const canvas = h("canvas", { width: AcePad.W, height: AcePad.H, "aria-label": caption });
+      const pad = AcePad.make(canvas);
+      pad.set(strokes);
+      const stop = e => e.stopPropagation();           // buttons don't close the view
+      const watch = h("button", { type: "button", class: "btn", onclick: e => {
+        stop(e);
+        watch.disabled = true;
+        pad.replay(strokes, REPLAY_MS, () => { watch.disabled = false; });
+      } }, "Watch it drawn");
+      const save = h("button", { type: "button", class: "btn", onclick: e => {
+        stop(e);
+        const a = document.createElement("a");
+        a.href = AcePad.picture(strokes, AcePad.W);
+        a.download = (file || "forgery") + ".png";
+        document.body.appendChild(a); a.click(); a.remove();
+      } }, "Save picture");
+      box = h("div", { class: "fg-zoom", role: "dialog", "aria-label": caption, onclick: () => { pad.stop(); close(); } },
         h("figure", {},
-          h("div", { class: "fg-paper" }, h("img", { alt: caption, src: AcePad.picture(strokes, 1000) })),
-          h("figcaption", {}, caption, h("small", {}, "Tap anywhere to close"))));
+          h("div", { class: "fg-paper" }, canvas),
+          h("figcaption", {},
+            h("span", {}, caption, plaque ? h("i", { class: "fg-zoom-plaque" }, ` "${plaque}"`) : null),
+            h("span", { class: "fg-zoom-tools" }, watch, save, h("small", {}, "Tap anywhere else to close")))));
       document.body.appendChild(box);
       document.addEventListener("keydown", onKey);
     }
@@ -274,7 +380,7 @@
             h("button", { type: "button", class: "btn primary", onclick: () => voice.howTo() }, "Hear how to play"), voiceBtn));
       }
       const roundKey = (s.over ? "over" : "r") + s.round + "-" + (s.seats || []).join(",");
-      easel.use(roundKey, s.phase === "draw" && !ui.watching && !s.over);
+      easel.use(roundKey, s.phase === "draw" && !ui.watching && !s.over, !!pub.plaques && !ui.watching, (ui.me || {}).plaque);
       if (pick.key !== roundKey) pick = { key: roundKey, suspect: null, star: null };
 
       // Top of every screen: the round, the theme and the clock.
@@ -345,8 +451,10 @@
     return h("figure", { class: "fg-frame " + (opts.cls || "") },
       // The paper is a button: tap it to see the drawing full size.
       h("button", { type: "button", class: "fg-paper", title: "See it full size",
-        onclick: () => zoom.open(g.strokes, "Drawing by " + ui.name(g.seat)) },
+        onclick: () => zoom.open(g.strokes, "Drawing by " + ui.name(g.seat), g.plaque,
+          "forgery " + (opts.file || "") + ui.name(g.seat)) },
       h("img", { alt: "Drawing by " + ui.name(g.seat), src: AcePad.picture(g.strokes, opts.size || 360) })),
+      g.plaque ? h("p", { class: "fg-plaque" }, g.plaque) : null,
       h("figcaption", {}, h("b", {}, ui.name(g.seat)), opts.tags || null),
       opts.children || null);
   }
@@ -397,16 +505,24 @@
     const { h, pub } = ui;
     const u = pub.unmask;
     if (!u) return null;
+    const peekOf = f => (u.peeked || []).find(p => p.forger === f);
     const banner = u.forgers.map(f => {
       const caught = u.caught.includes(f);
+      const pk = peekOf(f);
       return h("div", { class: "fg-unmask " + (caught ? "caught" : "free") },
         h("b", {}, f === ui.seat ? "You were the forger" : `${ui.name(f)} was the forger`),
-        h("span", {}, caught ? `Caught with ${u.accused[f]} vote${u.accused[f] === 1 ? "" : "s"}.` : "Got away with it. +3"));
+        h("span", {}, caught ? `Caught with ${u.accused[f]} vote${u.accused[f] === 1 ? "" : "s"}.` : "Got away with it. +3"),
+        pk && pk.seat != null ? h("small", { class: "fg-peeked" }, `Peeked at ${pk.seat === ui.seat ? "your" : ui.name(pk.seat) + "'s"} drawing`) : null);
     });
+    // Who voted for who: under each picture, the names of the people who called it the forgery.
+    const votersOf = {};
+    for (const v of u.votes || []) (votersOf[v.suspect] ||= []).push(v.voter === ui.seat ? "you" : ui.name(v.voter));
     const gallery = h("div", { class: "fg-gallery small" }, (pub.gallery || []).map(g => frame(ui, g, {
       size: 240,
+      file: `round ${s.round} `,
       cls: u.forgers.includes(g.seat) ? "fake" : "",
       tags: h("small", {}, `${u.accused[g.seat]} vote${u.accused[g.seat] === 1 ? "" : "s"}` + (u.stars[g.seat] ? ` · ${"★".repeat(u.stars[g.seat])}` : "")),
+      children: votersOf[g.seat] ? h("p", { class: "fg-voters" }, "Called it: " + votersOf[g.seat].join(", ")) : null,
     })));
     return h("section", { class: "fg-unmasked" }, banner, gallery);
   }
@@ -449,7 +565,13 @@
     const { h } = ui;
     const history = s.history || [];
     if (!history.length) return null;
+    // The awards: Master Forger, Sharpest Eye, Gallery Favourite (only the ones somebody earned).
+    const awards = (ui.pub.awards || []).map(a => h("div", { class: "fg-award " + a.key },
+      h("small", {}, a.title),
+      h("b", {}, a.seats.map(ui.name).join(" & ")),
+      h("span", {}, `${a.value} ${a.what}`)));
     return h("section", { class: "fg-album" },
+      awards.length ? h("div", { class: "fg-awards" }, awards) : null,
       h("h3", {}, "The whole show"),
       history.map(r => h("article", { class: "fg-room" },
         h("header", {},
@@ -459,6 +581,7 @@
             + `${(r.picks.find(p => p.seat === f) || {}).right ? ", named the title" : ""})`).join(" · "))),
         h("div", { class: "fg-gallery small" }, r.gallery.map(g => frame(ui, g, {
           size: 240,
+          file: `${r.title} `,
           cls: r.forgers.includes(g.seat) ? "fake" : "",
           tags: r.stars[g.seat] ? h("small", {}, "★".repeat(r.stars[g.seat])) : null,
         }))))));

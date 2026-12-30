@@ -16,6 +16,13 @@ A round goes:
           clearly that the forger can read it off your picture.
   reveal  the title, who guessed what, and the points. Then the next round, or the end.
 
+Extras (Dec 29):
+  plaques  each picture can carry a short gallery plaque its artist writes ("Study in blue"). An artist's plaque can't
+           give the title away (it's refused if it does); the forger's plaque is a second chance to bluff.
+  peek     at the unmasking everyone sees whose drawing each forger peeked at.
+  awards   the end screen names the Master Forger, the Sharpest Eye and the Gallery Favourite.
+  themes   a room doesn't get the same themes again until it has been through the rest of prompts.txt.
+
 Points (also in game.json's rules):
   artist  +1 for voting for a forger
   forger  +3 for getting away with it (more votes on an artist than on you), +2 for naming the title
@@ -33,9 +40,12 @@ from .kit import KitGame, move, shuffled
 # A drawing is a list of strokes, the same shape party/relay/pad.js draws: {"c": "#rrggbb", "w": width,
 # "p": [x, y, x, y, ...]} on a 1000 x 750 sheet. The page sends the whole list, so these limits keep one player
 # from sending something huge (every number counts, so 16000 = 8000 points, plenty for a 90 second doodle).
+# A paint-bucket fill is {"c": "#rrggbb", "fill": True, "p": [x, y]} (pad.js floods the area around that point).
+# Fills are slow to draw on a phone, so a picture keeps at most MAX_FILLS of them.
 PAD_W, PAD_H = 1000, 750
 MAX_STROKES = 400
 MAX_NUMBERS = 16000
+MAX_FILLS = 40
 COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 TITLE_CHOICES = 6          # the real title + 5 others from the same theme, when the forger guesses
@@ -49,12 +59,24 @@ def clean_strokes(raw):
     Bad strokes inside a good list are dropped rather than failing the whole picture."""
     if not isinstance(raw, list):
         return None
-    out, numbers = [], 0
+    out, numbers, fills = [], 0, 0
     for st in raw[:MAX_STROKES]:
         if not isinstance(st, dict):
             continue
         c, w, p = st.get("c"), st.get("w"), st.get("p")
         if not isinstance(c, str) or not COLOUR.match(c) or not isinstance(p, list) or len(p) < 2 or len(p) % 2:
+            continue
+        if st.get("fill") is True:
+            # A paint-bucket fill: one point, no width. Past the fill limit the rest are dropped.
+            if fills >= MAX_FILLS:
+                continue
+            try:
+                x, y = max(0, min(PAD_W - 1, int(p[0]))), max(0, min(PAD_H - 1, int(p[1])))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            fills += 1
+            numbers += 2
+            out.append({"c": c.lower(), "fill": True, "p": [x, y]})
             continue
         try:
             w = max(2, min(60, int(w)))
@@ -67,6 +89,40 @@ def clean_strokes(raw):
         numbers += len(pts)
         out.append({"c": c.lower(), "w": w, "p": pts})
     return out
+
+
+PLAQUE_LIMIT = 40          # characters on a gallery plaque
+
+
+def words(text):
+    """Text as lower-case words, punctuation dropped ("T. rex!" -> ["t", "rex"])."""
+    return re.findall(r"[a-z0-9]+", text.lower().replace("'", ""))
+
+
+def gives_away(plaque, title):
+    """True when an artist's plaque would give the title away: it holds the whole title, or any word of the
+    title that's 4+ letters long ("Toast on a plate" for "toast"; "a pan" is fine for "frying pan" but "frying"
+    isn't). Plurals and -ing endings of those words count too. Short words (a, of, egg...) are left alone unless the
+    title is one short word."""
+    plaque_words = words(plaque)
+    title_words = words(title)
+    if not title_words:
+        return False
+    joined = " " + " ".join(plaque_words) + " "
+    if " " + " ".join(title_words) + " " in joined or "".join(title_words) in "".join(plaque_words):
+        return True
+    for tw in title_words:
+        if len(tw) < 4 and len(title_words) > 1:
+            continue
+        for pw in plaque_words:
+            if pw == tw or (pw.startswith(tw) and len(pw) - len(tw) <= 3) or (tw.startswith(pw) and len(pw) >= 4):
+                return True
+    return False
+
+
+# Plaques the bots hang under their doodles (they can't really draw, so they lean on the bluff).
+BOT_PLAQUES = ["Untitled", "Study No. 4", "From memory", "Self portrait", "Done in a hurry", "My best work",
+               "It's obvious", "Don't look too closely", "Inspired by real events", "A quiet morning"]
 
 
 class Forgery(KitGame):
@@ -95,13 +151,33 @@ class Forgery(KitGame):
         rounds = -(-n // s["forgers_each"]) if pick == "lap" else int(pick)
         if len(themes) < rounds:
             return f"There are only {len(themes)} themes in prompts.txt. Add more, or pick fewer rounds."
-        s["deck"] = shuffled(themes)[:rounds]       # kept off s["pub"], so nobody can read ahead
+        s["deck"] = self.deal_themes(room, themes, rounds)   # kept off s["pub"], so nobody can read ahead
         # Who forges when: go round a shuffled order of seats, so everyone gets a go before anyone gets a second.
         s["forge_order"] = shuffled(range(n))
         s["forge_next"] = 0
         s["history"] = []                            # every round's gallery, for the end screen (sent only then)
-        s["pub"].update(rounds=rounds, forgers_each=s["forgers_each"], peek=self.option(s, "peek") == "on")
+        # Running totals for the end-of-show awards: right votes, stars won, points scored while forging.
+        s["stats"] = {"eye": [0] * n, "stars": [0] * n, "forge": [0] * n}
+        s["pub"].update(rounds=rounds, forgers_each=s["forgers_each"], peek=self.option(s, "peek") == "on",
+                        plaques=self.option(s, "plaques") != "off", awards=None)
         self.start_round(room, s)
+
+    def deal_themes(self, room, themes, rounds):
+        """`rounds` themes, fresh ones first: the room remembers the themes it has played (room.forgery_seen), so a
+        second game in the same room doesn't deal the same kitchen again until every other theme has had a turn."""
+        seen = getattr(room, "forgery_seen", None)
+        if not isinstance(seen, list):
+            seen = []
+        fresh = [t for t in themes if t[0] not in seen]
+        if len(fresh) < rounds:                      # been through (nearly) all of them: start the cycle again
+            seen = []
+            fresh = list(themes)
+        deck = shuffled(fresh)[:rounds]
+        try:
+            room.forgery_seen = seen + [t[0] for t in deck]
+        except AttributeError:                       # a room that can't take attributes: just no memory
+            pass
+        return deck
 
     def pick_forgers(self, s):
         """The next forger(s) from the rotation (never the same seat twice in one round)."""
@@ -121,6 +197,7 @@ class Forgery(KitGame):
         s["others"] = [t for t in titles if t != title]   # the wrong answers the forger can pick from
         s["forgers"] = self.pick_forgers(s)
         s["drafts"] = {}                                  # {seat: strokes so far}, sent by the page every few seconds
+        s["plaques"] = {}                                 # {seat: plaque text}, hung with the picture
         s["peeked"] = False
         s["gain"] = [0] * len(s["seats"])                 # points this round, for the reveal
         for seat in range(len(s["seats"])):
@@ -151,6 +228,23 @@ class Forgery(KitGame):
         s["drafts"][str(seat)] = strokes
         return self.answer(s, seat, strokes)
 
+    @move("plaque", phase="draw")
+    def plaque(self, room, s, seat, data):
+        """The little plaque under your picture (optional, PLAQUE_LIMIT characters, empty = none). Artists can't put
+        the title on it. The forger never gets that check (they don't know the title, and a refusal would tell
+        them they'd guessed it)."""
+        if not s["pub"].get("plaques"):
+            return "Plaques are switched off for this game."
+        text = self.text(data, "text", PLAQUE_LIMIT) or ""
+        if text and seat not in s["forgers"] and gives_away(text, s["title"]):
+            return "That plaque gives the title away. Try something less obvious."
+        if text:
+            s["plaques"][str(seat)] = text
+        else:
+            s["plaques"].pop(str(seat), None)
+        s["hidden"][seat]["plaque"] = text or None     # so your own page can show what's on your plaque
+        return None
+
     def tick(self, room, now):
         """The kit's tick (clocks, bots) plus the forger's peek halfway through the drawing."""
         s = room.state
@@ -179,7 +273,10 @@ class Forgery(KitGame):
         gallery = []
         for seat in self.in_seats(s):
             strokes = got.get(seat) or s["drafts"].get(str(seat)) or []
-            gallery.append({"seat": seat, "strokes": strokes})
+            entry = {"seat": seat, "strokes": strokes}
+            if s["plaques"].get(str(seat)):
+                entry["plaque"] = s["plaques"][str(seat)]
+            gallery.append(entry)
         random.shuffle(gallery)                  # hung in a random order, so seat order gives nothing away
         s["pub"]["gallery"] = gallery
         self.say(s, f"The gallery is open: {len(gallery)} pictures for \"{s['pub']['theme']}\".")
@@ -208,19 +305,25 @@ class Forgery(KitGame):
             accused[v["suspect"]] += 1
             if v.get("star") is not None:
                 stars[v["star"]] += 1
+                s["stats"]["stars"][v["star"]] += 1
                 self.give(s, v["star"], 1)
             if v["suspect"] in s["forgers"] and voter not in s["forgers"]:
                 self.give(s, voter, 1)          # an artist who spotted a forger
+                s["stats"]["eye"][voter] += 1
         # A forger is caught when they got more votes than any artist did. A tie with an artist = they got away.
         most_on_artist = max([accused[i] for i in range(n) if i not in s["forgers"]] or [0])
         caught = [f for f in s["forgers"] if accused[f] > most_on_artist]
         for f in s["forgers"]:
             if f not in caught:
                 self.give(s, f, 3)
+                s["stats"]["forge"][f] += 3
         s["caught"] = caught
+        # Whose drawing each forger peeked at (None = no peek this round), shown at the unmasking.
+        peeked = [{"forger": f, "seat": (s["hidden"][f].get("peek") or {}).get("seat")} for f in s["forgers"]]
         s["pub"]["unmask"] = {
             "forgers": s["forgers"], "caught": caught, "accused": accused, "stars": stars,
             "votes": [{"voter": voter, "suspect": v["suspect"], "star": v.get("star")} for voter, v in votes.items()],
+            "peeked": peeked if s["pub"].get("peek") else [],
         }
         names = " and ".join(self.who(room, s, f) for f in s["forgers"])
         if caught:
@@ -260,21 +363,38 @@ class Forgery(KitGame):
             right = pick == s["title"]
             if right:
                 self.give(s, f, 2)
+                s["stats"]["forge"][f] += 2
             picks.append({"seat": f, "pick": pick if pick != "-" else None, "right": right})
         s["pub"]["reveal"] = {"title": s["title"], "picks": picks, "gain": s["gain"]}
         self.say(s, f"The title was \"{s['title']}\".")
         s["history"].append({
             "round": s["round"], "theme": s["pub"]["theme"], "title": s["title"], "forgers": s["forgers"],
             "caught": s["caught"], "picks": picks, "gallery": s["pub"]["gallery"], "stars": s["pub"]["unmask"]["stars"],
+            "peeked": s["pub"]["unmask"].get("peeked", []),
         })
         self.phase(s, "reveal", seconds=REVEAL_SECONDS)
 
     def end_reveal(self, room, s):
         if s["round"] >= s["pub"]["rounds"]:
+            s["pub"]["awards"] = self.awards(s)
             self.win(room, s, self.top(s))
             return
         s["round"] += 1
         self.start_round(room, s)
+
+    def awards(self, s):
+        """The end-of-show awards: [{key, title, seats, value, what}]. An award only goes out if someone earned it
+        (a show where every forger was caught and guessed wrong has no Master Forger). Ties share it."""
+        out = []
+        for key, title, what in (("forge", "Master Forger", "points while forging"),
+                                 ("eye", "Sharpest Eye", "forgers spotted"),
+                                 ("stars", "Gallery Favourite", "stars")):
+            vals = s["stats"][key]
+            best = max(vals or [0])
+            if best > 0:
+                out.append({"key": key, "title": title, "what": what, "value": best,
+                            "seats": [i for i, v in enumerate(vals) if v == best]})
+        return out
 
     # ---- What else a page gets ------------------------------------------------------------------------------
     def extra_view(self, room, s, seat):
@@ -289,6 +409,9 @@ class Forgery(KitGame):
         and vote at random; they never know more than a person in their seat would."""
         ph = s["phase"]
         if ph == "draw":
+            # A plaque first now and then (bots' plaques never name a title, they don't read it).
+            if s["pub"].get("plaques") and str(seat) not in s["plaques"] and random.random() < .5:
+                s["plaques"][str(seat)] = random.choice(BOT_PLAQUES)
             return "done", {"strokes": doodle()}
         if ph == "vote":
             others = [g["seat"] for g in s["pub"]["gallery"] if g["seat"] != seat]

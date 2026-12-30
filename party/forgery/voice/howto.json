@@ -30,6 +30,16 @@
   "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
  },
  {
+  "id": "howto-plaque",
+  "text": "You can also write a little plaque to hang under your picture. Artists, you can't put the title on it. Forger, a good plaque is the perfect cover story.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto-replay",
+  "text": "Tap any picture to see it big, and press 'Watch it drawn' to see it being drawn again. A forger who started one thing and changed their mind is easy to spot.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
   "id": "howto-7",
   "text": "Then we unmask the forger. If the forger got more votes than anyone else, they're caught. If an artist got as many votes or more, the forger got away with it.",
   "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
