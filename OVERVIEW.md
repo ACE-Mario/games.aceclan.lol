@@ -90,7 +90,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   - Colour-blind colours (👁️ Colours button, localStorage `acedle-colourblind`, `html.acedle-cb`): orange/blue in tiles, clues, strip, leaderboard dots and the copied result. Picture stages show locked hint slots ("after N more misses")
   - Test: `node server/playtest/daily_browsers.js acedle` (stand-in data in `daily_mocks.js`, incl. per-stage board rows)
 - `crossword/`: ACE Mini, daily 5x5 League/VALORANT crossword (`build.js` makes grids from `words.txt`)
-- `mappin/`: ACE Map Pin, find callouts/landmarks on minimaps
+- `mappin/`: ACE Map Pin, find callouts/landmarks on minimaps. Two daily runs (VALORANT, League; 5 pins each, RIOT API scores them) plus a Practice tab (any map, endless, spaced repetition of missed callouts in localStorage `mappin-learn`, never on the daily/stats/leaderboard). Reveal shows score rings, the answer's name and the callout you actually pinned (labels never spoil a later round today); results maps open big with every callout labelled (`AceDaily.dialog`); Stats lists your average per map. Pin can be dragged (touch long-press shows a magnifier) or moved with arrow keys
 - `squads/`: ACE Squads, sort 16 tiles into 4 hidden groups (`puzzles.txt` hand-made puzzles by number, from #41; `check.js` checks it; other days built from game data). New daily content (Squads, Mini words `@from 41`, ACEdle `EMOJI_FROM`, Map Pin `riftPlaces()`) starts at a future puzzle number so old puzzles never change
 - `voices/`: Sound Check, guess the champion from a voice line (no board). Three sets: Endless (streaks), Today's 10
   (same 10 for everyone from `AceDay.rng`, short clip grows per miss, 3/2/1 points, saved in `voices-daily-<day>` so a

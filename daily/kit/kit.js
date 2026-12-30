@@ -217,5 +217,5 @@ window.AceDaily = (() => {
     }).join("")}</div>`;
   }
 
-  return { EMBEDDED, day, record, history, stats, tools, banner, strip, countdown, showStats, showPast, failed, copy, get state() { return state; } };
+  return { EMBEDDED, day, record, history, stats, tools, banner, strip, countdown, showStats, showPast, failed, copy, dialog, get state() { return state; } };
 })();
