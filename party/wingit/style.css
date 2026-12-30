@@ -293,3 +293,49 @@ body.set-on-stage .wi-nom { background: var(--s-tex), var(--surface-1); border-c
 
 /* The talk screen hangs on stage: a brass trim along the bottom like a projector screen bar. */
 body.set-on-stage .wi-stage { box-shadow: var(--s-slab), inset 0 -4px 0 #8a6d34; }
+
+/* ---- Dec 29 deep pass ----------------------------------------------------------------------------------------
+   Prep: the swap arrow beside each title template (one swap each). */
+.wi-blankrow { display: flex; align-items: stretch; gap: 6px; }
+.wi-blankrow .wi-blank { flex: 1; }
+.wi-swap { flex: none; width: 40px; border-radius: 12px; border: 1px solid var(--line, rgba(255,255,255,.1)); background: var(--surface-2, #1e1e26);
+  color: var(--text-2, #c9c6d4); font-size: 1.15rem; cursor: pointer; }
+.wi-swap:hover:not(:disabled) { color: var(--wi); border-color: var(--wi); }
+.wi-swap:disabled { opacity: .35; cursor: default; }
+/* Free play: the presenter's Wrap up button sits beside Next slide */
+.wi-wrap[hidden] { display: none; }
+/* Comments: one-tap suggestions that fill the box */
+.wi-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.wi-chipc { padding: 6px 11px; border-radius: var(--r-pill, 999px); border: 1px solid var(--line, rgba(255,255,255,.1)); background: var(--surface-2, #1e1e26);
+  color: var(--text-2, #c9c6d4); font: 600 .84rem/1.25 var(--body, inherit); cursor: pointer; text-align: left; }
+.wi-chipc:hover { border-color: var(--wi); color: var(--text, #fff); }
+/* Review: who wrote the title, the crowd meter per slide, the crowd's favourite slide */
+.wi-byline { margin: -8px 0 0; color: var(--muted, #9a97a6); font-size: .88rem; }
+.wi-stripcell .wi-slidem { position: absolute; right: 5px; top: 4px; padding: 1px 6px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff;
+  font: 700 .68rem/1.3 var(--display); font-style: normal; }
+.wi-stripcell .wi-slidetag { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); white-space: nowrap; padding: 1px 7px; border-radius: 999px;
+  font: 700 .6rem/1.4 var(--display); font-style: normal; letter-spacing: .8px; text-transform: uppercase; }
+.wi-stripcell.best { outline: 2px solid var(--wi); outline-offset: 2px; border-radius: 6px; }
+.wi-stripcell.best .wi-slidetag { background: var(--wi); color: var(--wi-ink); }
+.wi-stripcell.worst .wi-slidetag { background: var(--surface-3, #262631); color: var(--text-2, #c9c6d4); }
+.wi-strip { padding-bottom: 10px; row-gap: 16px; }   /* room for the slide tags under a row */
+.wi-bestline { margin: 0; color: var(--text-2, #c9c6d4); font-size: .9rem; }
+/* End screen highlights: one card each, from what actually happened */
+.wi-highs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; width: 100%; }
+.wi-high { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 10px; align-items: center; text-align: left;
+  padding: 12px; border-radius: 12px; background: var(--surface-2, #1e1e26); animation: wi-pop .4s calc(var(--i, 0) * .25s) both; }
+.wi-high > :first-child { grid-row: 1 / 4; }
+.wi-high small { font: 700 .66rem/1.1 var(--display); letter-spacing: 1.4px; text-transform: uppercase; color: var(--wi); }
+.wi-high b { font: 700 1.05rem/1.15 var(--display); }
+.wi-high span { color: var(--muted, #9a97a6); font-size: .8rem; line-height: 1.25; }
+body.set-on-stage .wi-high { background: var(--s-tex), var(--surface-1); border: 1px solid var(--line-strong); box-shadow: var(--s-slab); }
+/* Watch it again: the talk's crowd meter under the slide, with this slide's stretch lit */
+.wi-rgraph { position: relative; width: 100%; }
+.wi-rgraph .wi-graph { height: 64px; display: block; }
+.wi-rhead { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--wi) 22%, transparent); border-left: 2px solid var(--wi);
+  pointer-events: none; transition: left .3s ease, width .3s ease; }
+@media (max-width: 560px) {
+  .wi-stripcell .wi-slidetag { font-size: .54rem; }
+  .wi-high { grid-template-columns: 1fr; }
+  .wi-high > :first-child { display: none; }
+}
