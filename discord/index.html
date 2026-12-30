@@ -9,8 +9,8 @@
 <script src="../shared/paths.js?v=20261221"></script>
 <script src="../shared/discord-game.js?v=20261211a"></script>
 <link rel="stylesheet" href="../shared/site.css?v=20261209d">
-<link rel="stylesheet" href="../home.css?v=20261229">
-<link rel="stylesheet" href="hub.css?v=20261224">
+<link rel="stylesheet" href="../home.css?v=20261224">
+<link rel="stylesheet" href="hub.css?v=20261229">
 </head>
 <body class="dc-hub">
 <main class="hub">
@@ -28,7 +28,13 @@
 
   <section class="call-strip">
     <div class="call-people">
-      <h2>In this call</h2>
+      <div class="call-head">
+        <h2>In this call <span id="peopleCount" class="count"></span></h2>
+        <!-- Discord's own invite window (SDK openInviteDialog: no extra sign-in permission needed) -->
+        <button id="invite" class="btn ghost invite-btn" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><path d="M18 8v6M15 11h6"/></svg>Invite
+        </button>
+      </div>
       <ul id="people" class="faces"></ul>
     </div>
     <div class="call-live">
@@ -42,22 +48,32 @@
     <div id="elsewhereList" class="live-rooms"></div>
   </section>
 
-  <div id="shelves" class="games picker"><p class="muted">Loading the games…</p></div>
+  <!-- Placeholder cards while the games load (replaced by hub.js) -->
+  <div id="shelves" class="games picker" aria-busy="true"><div class="skeleton" aria-label="Loading the games"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
   <p id="note" class="note muted" hidden></p>
   <p class="note muted small"><a href="terms/" target="_blank">Terms</a> · <a href="privacy/" target="_blank">Privacy</a></p>
 </main>
 
-<div id="toast" class="hub-toast" hidden role="status">
+<div id="toast" class="hub-toast" hidden role="status" aria-live="polite">
+  <span id="toastBar" class="toast-bar" aria-hidden="true"></span>
   <img id="toastFace" alt="">
   <div class="t-text"><b id="toastTitle"></b><small id="toastSub"></small></div>
   <button id="toastGo" class="btn primary" type="button">Join now</button>
   <button id="toastStay" class="btn ghost" type="button">Stay here</button>
 </div>
 
+<!-- Someone in the call opened a different game while you're playing one: a small note above the game (no auto-move) -->
+<div id="ping" class="hub-ping" hidden role="status" aria-live="polite">
+  <img id="pingFace" alt="">
+  <span id="pingText"></span>
+  <button id="pingGo" class="btn primary" type="button">Switch</button>
+  <button id="pingX" class="btn ghost" type="button" aria-label="Dismiss">✕</button>
+</div>
+
 <script src="../shared/vendor/socket.io.min.js?v=4.7.5"></script>
 <script src="../shared/live.js?v=20261211a"></script>
 <script src="../shared/fx.js?v=20261206r"></script>
-<script src="../shared/shelves.js?v=20261229"></script>
-<script src="hub.js?v=20261211b"></script>
+<script src="../shared/shelves.js?v=20261224"></script>
+<script src="hub.js?v=20261229"></script>
 </body>
 </html>
