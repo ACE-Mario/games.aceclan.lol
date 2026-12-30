@@ -62,7 +62,7 @@ button:disabled { opacity: .45; cursor: default; }
 .item { display: flex; justify-content: space-between; width: 100%; text-align: left; padding: 8px 10px; background: none; border: 0;
   border-bottom: 1px solid var(--line); color: var(--text); font: 500 14px Manrope, sans-serif; }
 .item span { color: var(--muted); font-size: 12px; } .item:hover { background: var(--surface-2); } .item:hover span { color: var(--gold); }
-.bline { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.bline { display: flex; min-width: 0; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .bline .bn { font-weight: 600; font-size: 14px; }
 .amt { display: inline-flex; gap: 4px; align-items: center; }
 .amt input { width: 74px; padding: 5px 8px; font-size: 14px; }
@@ -117,3 +117,59 @@ button.danger { padding: 10px 16px; border-radius: 12px; border: 0; background: 
 .hline .when { color: var(--muted); }
 .hline .aconfirm { grid-column: 1 / -1; }
 .bad { color: var(--red); }
+
+/* ---- Dec 30 layout: server line, live Pioneers bar + card, tabs, shelves, log filters ---- */
+/* server line under the title: session · online · tick rate · tier · mod version */
+.health { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin-top: 8px; font-size: 13px; color: var(--text-2); }
+.health b { color: var(--text); }
+.health .sep { width: 4px; height: 4px; border-radius: 50%; background: var(--line-strong); margin: 0 9px; }
+.good { color: var(--good); } .warn { color: var(--gold); }
+.top > div:first-child { min-width: 0; }
+
+/* Pioneers bar: stays in view while you scroll a tab */
+.pbar { position: sticky; top: 8px; z-index: 500; backdrop-filter: blur(8px); }
+.live { margin: 0 8px 0 0; }
+.gap0 { gap: 0; }
+.pcard { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.pc-who { display: flex; flex-direction: column; } .pc-who b { font-size: 16px; } .pc-who .note { margin: 2px 0 0; }
+.pc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pc-group { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border: 1px solid var(--line-strong); border-radius: 12px; }
+.pc-group .note { margin: 0 4px 0 0; }
+.pc-ask { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px;
+  background: rgba(224, 179, 84, .08); border: 1px solid rgba(224, 179, 84, .35); font-size: 14px; }
+.pc-ask span { flex: 1; min-width: 200px; }
+
+/* tabs */
+.tabs { display: flex; gap: 6px; margin: 0 0 14px; overflow-x: auto; scrollbar-width: none; }
+.tabs button { flex: none; padding: 9px 16px; border-radius: 12px; border: 1px solid var(--line-strong); background: rgba(14, 15, 21, .9);
+  color: var(--text-2); font: 700 14px Manrope, sans-serif; }
+.tabs button.on { border-color: var(--gold); color: var(--text); background: rgba(224, 179, 84, .14); }
+.pane .grid { margin: 0; }
+.grid.give { grid-template-columns: 1fr 1.15fr; gap: 22px; }
+.grid.tp { grid-template-columns: 1.6fr 1fr; gap: 18px; }
+.grid.tp .tpmap { height: 520px; }
+.grid > div { min-width: 0; }
+@media (max-width: 860px) { .grid.give, .grid.tp { grid-template-columns: minmax(0, 1fr); } .grid.tp .tpmap { height: 360px; } }
+
+/* give: shelves + stack sizes */
+.shelves { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.mini.on { border-color: var(--gold); color: var(--text); background: rgba(224, 179, 84, .14); }
+.mini span { color: var(--muted); margin-left: 2px; }
+.results { max-height: 420px; }
+.item span em { font-style: normal; margin-right: 10px; color: var(--muted); }
+.bline .bn em { font-style: normal; font-weight: 500; font-size: 12px; color: var(--muted); margin-left: 8px; }
+
+/* teleport: the picked pioneer's own pin is gold */
+.pin.me .dot { background: var(--gold); }
+
+/* log filters */
+.logtools { justify-content: space-between; margin: 0 0 8px; }
+.logq { width: min(260px, 100%); padding: 7px 10px; font-size: 14px; }
+.log { max-height: 560px; }
+@media (max-width: 600px) { .lline { grid-template-columns: 1fr; gap: 2px; } .wrap { padding: 16px 10px 60px; } .pbar { top: 4px; } }
+.kgo { white-space: normal; min-width: 0; } .kit { min-width: 0; }
+/* phone: header wraps (server line under the title), and the Pioneers bar scrolls away instead of covering the screen */
+@media (max-width: 760px) {
+  .top { flex-wrap: wrap; } .top > div:first-child { order: 1; } .topr { order: 2; } .health { order: 3; flex-basis: 100%; margin-top: 0; }
+  .pbar { position: static; }
+}

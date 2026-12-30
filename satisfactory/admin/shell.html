@@ -18,6 +18,7 @@
       <div class="eyebrow">ACE · Satisfactory · Admin</div>
       <h1 id="name">Loser Inc</h1>
     </div>
+    <div id="health" class="health" hidden></div>
     <div class="topr">
       <span id="who" class="status"><i></i><span>Not signed in</span></span>
       <button id="signout" class="ghost" hidden>Sign out</button>
@@ -36,46 +37,68 @@
   </section>
 
   <div id="app" hidden>
-    <!-- 2. Who: pick one online pioneer, or everyone -->
-    <section class="card">
-      <div class="head"><h2>Pioneers</h2><button id="refresh" class="ghost">Refresh</button></div>
+    <!-- Pioneers: always on top. Refreshes itself every 10 s while the page is open. Pick one pioneer (or everyone online);
+         the card under the chips shows where they are and the things you can do to just them (noclip, collect everything). -->
+    <section class="card pbar">
+      <div class="head"><h2>Pioneers</h2>
+        <span class="row gap0"><span class="note live" id="live"></span><button id="refresh" class="ghost">Refresh</button></span></div>
       <div id="players" class="chips"></div>
+      <div id="pcard" class="pcard" hidden></div>
     </section>
 
-    <div class="grid">
-      <!-- 3. Give: search any item, a basket of several items, saved kits -->
-      <section class="card">
-        <h2>Give items</h2>
-        <input id="q" class="q" placeholder="Search every item, e.g. blade" autocomplete="off">
-        <div id="results" class="results"></div>
-        <div class="head sub"><h3>Basket</h3><span class="note" id="basketnote"></span></div>
-        <div id="basket" class="basket"></div>
-        <div class="row gap">
-          <button id="give" class="go" disabled>Give</button>
-          <button id="savekit" class="ghost" disabled>Save as kit</button>
-          <button id="clear" class="ghost" disabled>Clear</button>
-        </div>
-        <div class="head sub"><h3>Kits</h3></div>
-        <div id="kits" class="kits"></div>
-      </section>
+    <!-- Tabs instead of one long page. The picked tab is remembered (and is in the address, e.g. #teleport). -->
+    <nav class="tabs" role="tablist" aria-label="Admin tools">
+      <button role="tab" data-tab="give">Give items</button>
+      <button role="tab" data-tab="teleport">Teleport</button>
+      <button role="tab" data-tab="area">Take down a build</button>
+      <button role="tab" data-tab="log">Admin log</button>
+    </nav>
 
-      <!-- 4. Teleport: click the map, a saved spot, or another pioneer -->
-      <section class="card">
-        <h2>Teleport</h2>
-        <p class="note">Click the map to pick a spot, or press a pioneer or saved spot below. The server finds the ground.</p>
+    <!-- Tab: Give. Left = find items (search or browse a shelf), right = the basket and kits -->
+    <section class="card pane" data-pane="give" hidden>
+      <div class="grid give">
+        <div>
+          <h2>Find items</h2>
+          <input id="q" class="q" placeholder="Search every item, e.g. blade" autocomplete="off">
+          <div id="shelves" class="shelves"></div>
+          <div id="results" class="results"></div>
+        </div>
+        <div>
+          <div class="head"><h2>Basket</h2><span class="note" id="basketnote"></span></div>
+          <div id="basket" class="basket"></div>
+          <div class="row gap">
+            <button id="give" class="go" disabled>Give</button>
+            <button id="savekit" class="ghost" disabled>Save as kit</button>
+            <button id="clear" class="ghost" disabled>Clear</button>
+          </div>
+          <div class="head sub"><h3>Your kits</h3></div>
+          <div id="kits" class="kits"></div>
+          <div class="head sub"><h3>Ready-made kits</h3><span class="note">Press one to put it in the basket</span></div>
+          <div id="readykits" class="kits"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Teleport. Click the map, a saved spot, or another pioneer -->
+    <section class="card pane" data-pane="teleport" hidden>
+      <div class="grid tp">
         <div id="tpmap" class="tpmap"></div>
-        <div id="target" class="target">No spot picked yet.</div>
-        <div class="row gap">
-          <button id="tp" class="go" disabled>Teleport</button>
-          <button id="savespot" class="ghost" disabled>Save this spot</button>
+        <div>
+          <h2>Teleport</h2>
+          <p class="note">Click the map to pick a spot, or press a pioneer or saved spot below. The server finds the ground.</p>
+          <div id="target" class="target">No spot picked yet.</div>
+          <div class="row gap">
+            <button id="tp" class="go" disabled>Teleport</button>
+            <button id="savespot" class="ghost" disabled>Save this spot</button>
+          </div>
+          <div class="head sub"><h3>Go to</h3></div>
+          <div id="spots" class="chips"></div>
         </div>
-        <div class="head sub"><h3>Go to</h3></div>
-        <div id="spots" class="chips"></div>
-      </section>
-    </div>
+      </div>
+    </section>
 
-    <!-- 5. Take down a build: draw a box on the map, see what's in it, delete it all (area.js, ACE Stats 1.7.1) -->
-    <section class="card" id="area">
+    <!-- Tab: Take down a build: draw a box on the map, see what's in it, delete it all (area.js, ACE Stats 1.7.1) -->
+    <section class="card pane" id="area" data-pane="area" hidden>
       <div class="head"><h2>Take down a build</h2><span class="note" id="areaver"></span></div>
       <p class="note">Press <b>Draw a box</b>, then drag over the build on the map. You'll see everything inside before anything goes.
         The server saves the world first, so a delete can be undone.</p>
@@ -116,15 +139,20 @@
       <div id="ahistory" class="ahistory"></div>
     </section>
 
-    <!-- 6. What happened: the server's admin log (gives and teleports, kept across restarts) -->
-    <section class="card">
-      <div class="head"><h2>Admin log</h2><span class="note">Last 100 actions</span></div>
+    <!-- Tab: Admin log. The server's log (kept across restarts), with filters -->
+    <section class="card pane" data-pane="log" hidden>
+      <div class="head"><h2>Admin log</h2><span class="note">Last 100 actions on the server</span></div>
+      <div class="row gap logtools">
+        <div id="logkinds" class="chips"></div>
+        <input id="logq" class="logq" placeholder="Filter by pioneer or item" autocomplete="off">
+      </div>
       <div id="log" class="log"></div>
     </section>
   </div>
   <div id="toast" class="toast" hidden></div>
 </main>
 <script src="https://games.aceclan.lol/shared/vendor/leaflet.js"></script>
+<script src="https://games.aceclan.lol/satisfactory/admin/items.js"></script>
 <script src="https://games.aceclan.lol/satisfactory/admin/area.js"></script>
 <script src="https://games.aceclan.lol/satisfactory/admin/admin.js"></script>
 </body>

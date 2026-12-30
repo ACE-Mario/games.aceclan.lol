@@ -24,6 +24,7 @@ async function withMock(args, fn) {
     await page.fill("#key", "testkey-testkey-1");
     await page.click("#keyform button");
     await page.waitForSelector("#app:not([hidden])");
+    await page.click('[data-tab="area"]');   // the area card lives on its own tab since Dec 30
     await fn(page);
     check(!errors.length, "no page errors " + errors.join(" | "));
   } finally { await browser.close(); mock.kill(); }
@@ -75,8 +76,10 @@ async function dragBox(page, a, b) {
     check(await page.isHidden("#apreview"), "box clears after the delete");
     await page.waitForFunction(() => /14 buildings taken down/.test(document.getElementById("ahistory").textContent));
     check(true, "the delete shows in the undo list");
+    await page.click('[data-tab="log"]');
     await page.waitForFunction(() => /Took down 14/.test(document.getElementById("log").textContent));
     check(true, "the admin log names the delete");
+    await page.click('[data-tab="area"]');
 
     // Same box again: only the foundations are left
     await dragBox(page, { x: -500, y: -500 }, { x: 8000, y: 8000 });
@@ -95,7 +98,7 @@ async function dragBox(page, a, b) {
     await dragBox(page, { x: -500, y: -500 }, { x: 8000, y: 8000 });
     await page.waitForFunction(() => /114/.test(document.getElementById("asummary").textContent));
     check(true, "after undo, all 114 are back");
-    await page.screenshot({ path: process.env.SHOT || "/tmp/admin-area.png", fullPage: false, clip: { x: 0, y: 560, width: 1200, height: 900 } });
+    await page.screenshot({ path: process.env.SHOT || "/tmp/admin-area.png", fullPage: false, clip: { x: 0, y: 300, width: 1200, height: 1000 } });
   });
 
   await withMock(["--old"], async (page) => {

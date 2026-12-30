@@ -4,10 +4,12 @@ without the game server.
     python tools/satisfactory/admin_api_mock.py [--port 5078] [--old]
 
 Serves the repo at http://localhost:5078 (open /satisfactory/admin/, key: testkey-testkey-1) plus:
-  /api/admin/check|players|items|log, give + teleport (they just say ok),
+  /api/admin/check|players|items|log, give + teleport (they just say ok, and are logged),
+  /api/admin/noclip + /api/admin/collectall (1.5 routes; collectall with dryRun only counts, then the real one empties it),
+  /api/satisfactory (a tiny live snapshot: session name, players, tick rate, tier, for the admin page's server line),
   /api/admin/area/preview|delete|history|undo (same shapes as AceStatsArea.cpp in the mod),
   /api/satisfactory/world (a made-up base: a 10 x 10 foundation grid, machines, belts, a pole and wires).
---old answers the area routes like a pre-1.7.1 mod (404 "Unknown admin route"), to test the "needs the update" note.
+--old answers the area, noclip and collect routes like a 1.4 mod (404 "Unknown admin route"), to test the "needs the update" note.
 Deleting really removes the fake buildings, and undo puts them back, so the page can be tested end to end.
 """
 import copy, json, math, os, sys, time
@@ -27,7 +29,17 @@ T = {
     "/Game/Pole.Build_PowerPoleMk1_C": ("Power Pole Mk.1", "power", {"Wire": 3, "Iron Rod": 1, "Concrete": 1}),
     "/Game/Wire.Build_PowerLine_C": ("Power Line", "power", {"Cable": 1}),
 }
-STAYS = ("Space Elevator",)   # can't be dismantled, like the real one
+STAYS = ("Space Elevator",)
+
+# items the give list offers (a few of each shelf, with real class paths so items.js finds their stack sizes)
+ITEMS = [{"name": n, "path": "/Game/FactoryGame/%s.%s" % (c[:-2], c)} for n, c in [
+    ("Iron Plate", "Desc_IronPlate_C"), ("Iron Rod", "Desc_IronRod_C"), ("Screws", "Desc_IronScrew_C"), ("Wire", "Desc_Wire_C"),
+    ("Cable", "Desc_Cable_C"), ("Concrete", "Desc_Cement_C"), ("Iron Ore", "Desc_OreIron_C"), ("Iron Ingot", "Desc_IronIngot_C"),
+    ("Smart Plating", "Desc_SpaceElevatorPart_1_C"), ("Packaged Fuel", "Desc_Fuel_C"), ("Jetpack", "BP_EquipmentDescriptorJetPack_C"),
+    ("Blade Runners", "BP_EquipmentDescriptorJumpingStilts_C"), ("Object Scanner", "BP_EquipmentDescriptorObjectScanner_C"),
+    ("Medicinal Inhaler", "Desc_Medkit_C"), ("Rifle Ammo", "Desc_CartridgeStandard_C"), ("Water", "Desc_Water_C"), ("Wood", "Desc_Wood_C")]]
+ITEMS.append({"name": "Blue Power Slug", "path": "/Game/FactoryGame/Resource/Environment/Crystal/Desc_Crystal.Desc_Crystal_C"})
+left = {"powerSlugs": 41, "hardDrives": 6, "somersloops": 12, "mercerSpheres": 30}   # what collect everything would find   # can't be dismantled, like the real one
 
 
 def make_base():
@@ -125,13 +137,32 @@ class H(SimpleHTTPRequestHandler):
         if p == "/api/admin/check":
             return self.send_json({"ok": True})
         if p == "/api/admin/players":
-            return self.send_json({"ok": True, "players": [{"name": "Mario", "online": True, "x": 400, "y": 400, "z": 0}, {"name": "Luigi", "online": False}]})
+            return self.send_json({"ok": True, "players": [{"name": "Mario", "online": True, "x": 400, "y": 400, "z": 0},
+                                                           {"name": "Peach", "online": True, "x": -152000, "y": 98000, "z": 4200},
+                                                           {"name": "Luigi", "online": False}]})
         if p == "/api/admin/items":
-            return self.send_json({"ok": True, "items": [{"name": "Iron Plate", "path": "/Game/Desc_IronPlate.Desc_IronPlate_C"}]})
+            return self.send_json({"ok": True, "items": ITEMS})
         if p == "/api/admin/log":
             return self.send_json({"ok": True, "log": log[::-1]})
         if p in ("/api/admin/give", "/api/admin/teleport"):
+            b = self.body()
+            log.append({"at": time.time(), "action": p.rsplit("/", 1)[1], "player": b.get("player"), "item": b.get("item") or b.get("to") or "",
+                        "count": b.get("amount", 0), "result": "ok"})
             return self.send_json({"ok": True, "msg": "ok"})
+        if p in ("/api/admin/noclip", "/api/admin/collectall"):
+            if OLD:
+                return self.send_json({"ok": False, "error": "Unknown admin route"}, 404)
+            b = self.body()
+            if p.endswith("noclip"):
+                log.append({"at": time.time(), "action": "noclip", "player": b.get("player"), "item": "on" if b.get("on") else "off", "count": 0, "result": "ok"})
+                return self.send_json({"ok": True, "msg": "Noclip %s for %s" % ("on" if b.get("on") else "off", b.get("player"))})
+            if b.get("dryRun"):
+                return self.send_json({"ok": True, **left})
+            got = dict(left)
+            for k in left:
+                left[k] = 0
+            log.append({"at": time.time(), "action": "collectall", "player": b.get("player"), "item": "", "count": sum(got.values()), "result": "ok"})
+            return self.send_json({"ok": True, **got})
         if p.startswith("/api/admin/area"):
             if OLD:
                 return self.send_json({"ok": False, "error": "Unknown admin route"}, 404)
@@ -172,6 +203,9 @@ class H(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/api/admin"):
             return self.admin("GET")
+        if self.path.split("?")[0] == "/api/satisfactory":
+            return self.send_json({"at": time.time(), "state": {"serverGameState": {"activeSessionName": "Losers Inc", "numConnectedPlayers": 2,
+                                   "averageTickRate": 28.6, "techTier": 4}}})
         if self.path.startswith("/api/satisfactory/world"):
             return self.send_json(world())
         return super().do_GET()
