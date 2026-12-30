@@ -47,6 +47,12 @@ const check = (ok, m) => { console.log(ok ? "  ok  " : "  FAIL", m); if (!ok) pr
   check(await A.locator("#adminPeople li").count() === 3, "lobby: Leader tools lists the 3 people");
   await A.click("#fillBots");
   await sleep(500);
+  // "Someone leaves" (keepseat): a bot would take Bo's seat a minute after he goes, and this test is about the
+  // leader doing it by hand, so turn it off. Its own test is server/playtest/seats_check.py.
+  const keep = A.locator('#hostOpts [data-opt="keepseat"]');
+  check(await keep.count() === 1 && /Someone leaves/.test(await A.locator("#hostOpts").innerText()),
+    "lobby: the leader sees the Someone leaves option");
+  await keep.selectOption("off");
   await A.click("#startGame");
   await A.waitForSelector(".kc-gate .btn, .kc-canvas", { timeout: 30000 });
   const D = await open("Dee", BASE + "?room=" + code);

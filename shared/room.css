@@ -83,6 +83,7 @@ ol.players.seats > li::before { counter-increment: seat; content: counter(seat);
 .tag.you { color: var(--text); border-color: var(--line-strong); }
 .tag.bot { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, transparent); }
 .tag.leader { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.tag.go { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, transparent); }   /* "next game" */
 .seat-extra { margin-left: auto; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .seat {
   font: 700 .78rem/1 var(--display); letter-spacing: 1px; text-transform: uppercase; cursor: pointer;

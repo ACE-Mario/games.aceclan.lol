@@ -15,6 +15,9 @@ What it does for every game in games/__init__.py (GAMES):
      to the end without the game crashing or getting stuck.
   4. Away round (stand_in games): the leader and one more person sit down with bots, then never press anything
      and the second one leaves. The house must play their turns ("away" option) so the game still finishes.
+  5. Kept-seat round (other games with bots, the "keepseat" option): the second person leaves mid-game, a bot must
+     take their seat within the time picked, they come back on the same id and must be in their seat again, the
+     bot gone, and the game must still finish.
 
 A fake clock runs everything, so bot pauses and round timers take no real time. Every crash the server would
 have logged (an action, a view, a tick) counts as a failure, with its traceback.
@@ -148,7 +151,11 @@ def run_ticks(S, seconds):
         CLOCK.run(STEP)
         with S.lock:
             now = time.time()
-            for room in list(S.rooms.values()):
+            if hasattr(S, "tick_room"):                # the server's own per-room tick (leader + kept seats too)
+                for room in list(S.rooms.values()):
+                    S.tick_room(room, now)
+                continue
+            for room in list(S.rooms.values()):        # an older server.py (preflight --baseline)
                 tick = getattr(room.game, "tick", None)
                 if tick:
                     try:
@@ -344,6 +351,67 @@ def away_round(S, gid, notes):
         close_room(S, code)
 
 
+def keepseat_round(S, gid, notes):
+    """Someone leaves mid-game: a bot keeps their seat; they come back and get it again; the game still finishes."""
+    host, other = Person(S, "Keep Host"), Person(S, "Keep Two")
+    opts = {"keepseat": "60"}
+    ack = host.emit("create", {"playerId": host.id, "game": gid, "name": host.name, "options": opts})
+    if not ack or ack.get("error"):
+        raise AssertionError(f"kept-seat round: couldn't create a room: {ack}")
+    code = ack["room"]
+    back = None
+    try:
+        a = other.emit("join", {"playerId": other.id, "room": code, "name": other.name})
+        if not a or a.get("error"):
+            raise AssertionError(f"kept-seat round: couldn't join: {a}")
+        for kind, data in (("fill_bots", {}), ("start", {"options": opts})):
+            a = host.act(kind, data)
+            if a.get("error"):
+                raise AssertionError(f"kept-seat round: {kind} failed: {a['error']}")
+        room = S.rooms[code]
+        if other.id not in room.state["seats"]:
+            raise AssertionError("kept-seat round: the second person didn't get a seat")
+        seat = room.state["seats"].index(other.id)
+        run_ticks(S, 10)
+        other.bye()                                    # gone: a bot should sit in within a minute
+        run_ticks(S, 75)
+        if room.state.get("over"):
+            notes.append("kept-seat round: the game ended before the bot could sit in")
+            return
+        bid = room.state["seats"][seat]
+        if not room.players.get(bid, {}).get("bot"):
+            raise AssertionError("kept-seat round: no bot took the seat of someone who left 75 s ago")
+        if (room.state.get("covering") or {}).get(str(seat)) != other.id:
+            raise AssertionError("kept-seat round: the seat isn't marked as kept for the person who left")
+        run_ticks(S, 30)                               # the bot plays a bit
+        back = Person(S, other.name)
+        back.id = other.id                             # the same browser coming back
+        a = back.emit("join", {"playerId": back.id, "room": code, "name": back.name})
+        if not a or a.get("error"):
+            raise AssertionError(f"kept-seat round: couldn't come back: {a}")
+        if room.state.get("over"):
+            notes.append("kept-seat round: the game ended while they were away")
+            return
+        if room.state["seats"][seat] != other.id:
+            raise AssertionError("kept-seat round: coming back didn't give them their seat again")
+        if bid in room.players:
+            raise AssertionError("kept-seat round: the bot that kept the seat didn't leave")
+        back.bye()                                     # leave again for good: the game must still finish
+        started = CLOCK.now
+        while not room.state.get("over") and CLOCK.now - started < BOT_ROUND_MAX:
+            run_ticks(S, 10)
+            if code not in S.rooms:
+                raise AssertionError("kept-seat round: the room closed mid-game")
+        notes.append(f"kept-seat round: a bot kept the seat, they got it back, game "
+                     f"{'finished' if room.state.get('over') else 'still running'}")
+    finally:
+        host.bye()
+        other.bye()
+        if back:
+            back.bye()
+        close_room(S, code)
+
+
 def test_game(S, gid):
     failures.clear()
     notes, problems = [], []
@@ -380,6 +448,14 @@ def test_game(S, gid):
             problems.append(str(e))
         except Exception as e:
             problems.append(f"away round test error: {e!r}\n{traceback.format_exc()[-1500:]}")
+    keeps = getattr(game, "keeps_seats", None)
+    if keeps and keeps():
+        try:
+            keepseat_round(S, gid, notes)
+        except AssertionError as e:
+            problems.append(str(e))
+        except Exception as e:
+            problems.append(f"kept-seat round test error: {e!r}\n{traceback.format_exc()[-1500:]}")
     crashes = {}
     for what, tb in failures:                 # the same crash many times = one entry with a count
         where = tb.strip().splitlines()[-1][:200] if tb else ""

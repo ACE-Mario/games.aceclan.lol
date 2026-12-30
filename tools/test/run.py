@@ -147,6 +147,9 @@ TESTS = [
     # ---- server bots: the real game rules with fake players, no browser ----
     Test("preflight", {"pr"}, py("server/playtest/preflight.py", "--worktree"),
          "bots join, watch, make random moves and play full games of every server game", timeout=600),
+    Test("seats", {"pr"}, py("server/playtest/seats_check.py"),
+         "one leader at a time, bots keep a gone player's seat, play next game, people bump bots from full lobbies",
+         timeout=120),
     Test("game-kit", {"pr"}, py("tools/gamekit/test_gamekit.py"),
          "Game Kit: a game made from each template is wired up everywhere, plays through, and removes cleanly"),
     Test("blendin-rules", {"pr"}, py("server/playtest/blendin_rules.py"),

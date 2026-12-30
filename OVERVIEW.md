@@ -536,6 +536,17 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 - Game ids never change (server types, `hidden.json`, Jerry, rejoin links depend on them). Moving a folder means
   updating `shared/paths.js` (server finds it by itself).
 - Pages in a category folder link `../../shared/...`.
+- Leader: there is always exactly one (`Room.is_host`). If the leader is gone for `LEADER_GRACE` (30 s), `check_leader`
+  in `server.py` hands it to the next person here (a seated player first, then by who came in first) and logs it; the
+  old leader doesn't take it back by returning. `tick_room` runs this every tick for every room.
+- Seats in seated games (`base.py`): a full lobby with bots seats a new person anyway (`bump_bot`: the newest bot
+  leaves). Someone without a seat mid-game (or a Watch-link spectator pressing Play) is down for the next game
+  (`queue_for_next`, player flag `next`, "Play next game" button) and Start seats them (`seat_queued`). Games with
+  bots that aren't stand-in or late-join get the "keepseat" option ("Someone leaves", default 1 min): a bot sits in
+  for a seated person who has gone (`keep_seat_tick`), `s["covering"]` remembers whose seat it is, and when they join
+  again `came_back` puts them straight back in it (the leader's "Bot takes over" on a dropped-out card does the same).
+  `/api/rejoin` lists a kept seat as theirs. Test: `python server/playtest/seats_check.py`; preflight's bot runs
+  also do a "kept-seat round" for every such game.
 - Every party, game show and cards & boards game gets a Hangout Arcade cabinet (`hangout/rooms/arcade.js`; `gamekit.py new` adds one, `tools/test/games_check.py` checks, exceptions in its `NO_CABINET`).
 - Spectating (Watch buttons): a game opts in with `spectate = True`; hidden games can't be watched. Spectators make no moves, except Game Kit `@move(watchers=True)` ones (sent to their page as `watcherMoves`; room.js and `room_action` let those through). Test: `server/playtest/watch_cheer_browsers.js`.
 - Never send Discord messages (DMs, posts, test pings) from Jerry or bots without asking.
