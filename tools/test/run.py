@@ -142,6 +142,8 @@ TESTS = [
          "bots join, watch, make random moves and play full games of every server game", timeout=600),
     Test("game-kit", {"pr"}, py("tools/gamekit/test_gamekit.py"),
          "Game Kit: a game made from each template is wired up everywhere, plays through, and removes cleanly"),
+    Test("kit-helpers", {"quick", "pr"}, py("tools/gamekit/test_kit_helpers.py"),
+         "Game Kit helpers (votes, decks, awards, hurry, timed turns, bot retries, the leak finder) on tiny games"),
     Test("dice-perfect", {"pr"}, py("server/playtest/dice_check.py"),
          "ACE Dice: perfect-play table, Coach only for its owner, review, bot levels, Same dice ties", timeout=400),
     Test("town-rules", {"pr"}, py("server/playtest/town_rules.py"),

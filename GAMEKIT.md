@@ -15,9 +15,11 @@ python tools/gamekit/gamekit.py new guessit "ACE Guess It" --template rounds --c
 - `--template` picks the starter game (`python tools/gamekit/gamekit.py templates` lists them):
   - `turns` (default): players take turns. A push-your-luck dice game: roll or bank, first to 50.
   - `rounds`: everyone answers at once against a clock, then a reveal. A "closest number guess" quiz.
+  - `vote`: everyone writes an answer to a prompt, then votes for the best one (not their own), with awards at the
+    end. The shape most party games have, and it shows off the helpers in section 3b.
 - `--category`: `party` (default), `gameshows`, `cards-and-boards`, `daily` or `together`.
 
-It writes the files, adds the game to the server's list, `shared/paths.js`, the home page and `OVERVIEW.md`, and
+It writes the files (plus starter rule tests in `server/playtest/<id>_rules.py`), adds the game to the server's list, `shared/paths.js`, the home page and `OVERVIEW.md`, and
 puts it in `hidden.json` so nobody finds it half-built. `gamekit.py show <id>` puts it on the home page (or use
 Jerry's Games tab). `gamekit.py remove <id> --yes` undoes the whole thing.
 
@@ -142,13 +144,28 @@ def end_reveal(self, room, s):
 - When a phase ends the kit calls `end_<phase name>`. That's how a game moves along: each `end_` sets up the next part.
 - `everyone=True` ends the phase early as soon as every player who's here has answered. People who dropped out
   aren't waited for.
+- `hurry=10` (everyone-phases with a clock): once only one player is still to answer (in a game of 3 or more), the
+  clock drops to 10 seconds, so one slow player doesn't hold up the room. The banner says "Last one in".
+- A turn with a clock (`start_turn(..., seconds=30)`) and no `end_play` passes to the next seat when time's up.
 - In an everyone-phase each bot is asked `bot()` once, a moment after the phase starts. A bot that returns None
-  doesn't answer, so give such a phase a clock.
+  doesn't answer, so give such a phase a clock. If the rules refuse a bot's answer it's asked again (up to 3 times)
+  and the refusal is noted for `gamekit.py sim`, which lists them: a bot asking for a move it may not make is a bug.
 
 ### Scores and the end
 
 `self.points(s, seat, 3)`, `self.top(s)` (seats with the most points), `self.ranking(s)`, and
 `self.win(room, s, seats)` to end the game (one seat, or a list for a tie). The page shows the banner and confetti.
+
+### 3b. Helpers for the usual party-game jobs
+
+| Helper | What it does |
+| --- | --- |
+| `self.draw(room, s, "questions", items)` | deals from a shuffled deck: nothing twice until the deck is used up, and rematches in the same room get questions they haven't seen first. `n=3` deals a list |
+| `self.rows("prompts.txt", 2)` | a data file with `|` between the parts of each line, as lists (lines with fewer than 2 parts skipped) |
+| `self.vote(s, seat, data)` | records "vote for a player" (`data["seat"]`) as this seat's answer; refuses yourself, knocked-out and made-up seats. Page side: `ui.vote()` |
+| `self.tally(s)`, `self.most_voted(s)` | the phase's votes as `[(seat, [voters])]`, most first; the top seat(s) |
+| `self.award(s, "Best liar", per_seat_numbers, "fooled people {n} time{s}")` | an end-screen award for the top seat(s) (none for 0). Page side: `ui.awards()` |
+| `self.norm(text)`, `self.same(a, b)` | "is this the same answer?": case, punctuation, "the/a" and plurals ignored |
 
 ### Other helpers
 
@@ -192,6 +209,16 @@ What `ui` has:
 | `ui.waiting()` | "Waiting for Ana and Bot 2" |
 | `ui.die(n, {rolling, dim, small})` | a die face |
 | `ui.status(main, sub)`, `ui.hint(text)` | replace the top banner / the line under it |
+| `ui.vote({move, allowSelf, sub})` | a big button per player (with avatars) for "vote for a player"; sends `{seat}` (what `self.vote` reads) |
+| `ui.awards()` | the awards `self.award` handed out |
+| `ui.pad(key, {move, button, autoSend, off})` | a drawing pad (pen, eraser, fill, colours, sizes, undo, clear) that **keeps the drawing** across redraws and reloads; sends `{strokes}`. `autoSend` sends it just before the clock runs out. Needs `<script src="../relay/pad.js">` in index.html. `ui.strokes(key)` reads it |
+| `ui.once(key, fn)` | run something once, not on every redraw (a sound when the reveal starts): `ui.once("reveal-" + s.round, ...)` |
+| `ui.voice(id)` | say a recorded host line (`voice/<id>.ogg`) once per round; silent when it isn't recorded yet |
+
+Number keys 1-9 pick from the first `ui.choices` / `ui.vote` grid on screen (not while typing in a box).
+
+**Building a game?** Open the page with `?kitdebug` on the end of the address (`.../party/pushluck/?kitdebug`): a
+"Kit debug" panel shows exactly what the server sent this browser (phase, clock, answers in, pub, me).
 
 The kit fills the top banner by itself ("Your turn", "Bo's turn", "Everyone guesses", "Game over"), using the
 `phases` names from game.json. Pass `status: false` to `AceKit.start` to draw your own.
@@ -199,12 +226,30 @@ The kit fills the top banner by itself ("Your turn", "Bo's turn", "Everyone gues
 ## 5. Test it
 
 ```
-python tools/gamekit/gamekit.py check pushluck     # wired up everywhere? then bots play it through the real server
+python server/playtest/pushluck_rules.py           # the rule tests "new" wrote: add one when you change a rule
+python tools/gamekit/gamekit.py check pushluck     # wired up everywhere? slips in the code? rule tests, then bots play it
 python tools/gamekit/gamekit.py sim pushluck       # bots play 200 whole games in a second
 node server/playtest/party_monkey.js pushluck party/pushluck 60      # 3 real browsers click everything (server on 5050)
 ```
 
-`sim` is the balancing tool: it prints how long games last, how often each seat wins and how close the scores are.
+**Rule tests** use the test table in `tools/gamekit/kittest.py`: no server, no browser, a pretend clock.
+
+```python
+t = Table("pushluck", players=3, seed=4)       # 3 seats, the leader pressed Start
+t.move(0, "roll")                               # must work
+t.refused(1, "roll", "not your turn")           # must be turned down, with words like these
+t.wait(30)                                      # 30 seconds of game time pass (clocks, bots)
+assert "secret" not in str(t.view(1))           # what seat 1's page is actually sent
+```
+
+**`check`** also reads the code for slips the bots can't find: the page sending a move the rules don't have, a phase
+with no name in game.json (blank banner), a phase with a clock but no `end_<phase>`, bots on but no `bot()`.
+
+`sim` is the balancing tool, and a bug hunter: a game that crashes is printed with its seed (`--seed N --games 1`
+plays exactly that game again), a game that never ends says which phase it got stuck in, refused bot moves are
+listed, and in the first 20 games every seat's view is checked for text from another seat's hidden state (a
+"who sees what" leak). `--strict` makes any of those an error. It also shows how the time splits between phases.
+ it prints how long games last, how often each seat wins and how close the scores are.
 Options and player count: `--option target=100 --players 2 --games 3000`. It works on older games too
 (`sim snakes`). The Push Your Luck template was balanced with it: going first won 34% of 4-player games, so later
 seats get a small head start (now 27/24/23/27%).
@@ -226,9 +271,10 @@ so a kit game that crashes holds the restart instead of going live broken.
 ## Changing the kit itself
 
 After editing `server/games/kit.py`, `shared/kit.js`, `gamekit.py` or a template, run
-`python tools/gamekit/test_gamekit.py`: it makes a game from every template in a throwaway copy of the repo, runs
-check + sim on it, removes it and makes sure every shared file is back exactly as it was. Bump `KIT_VERSION` in
-`gamekit.py` (and the `?v=` on existing kit games' `kit.js`/`kit.css` links) when kit.js or kit.css change.
+`python tools/gamekit/test_gamekit.py`: it runs the helper tests (`test_kit_helpers.py`), then makes a game from
+every template in a throwaway copy of the repo, runs check (with its rule tests) + `sim --strict` on it, removes it
+and makes sure every shared file is back exactly as it was. Bump `KIT_VERSION` in `gamekit.py` when kit.js or
+kit.css change, then `python tools/gamekit/gamekit.py bump` points every kit game's links at it.
 
 ## What the kit doesn't do (yet)
 

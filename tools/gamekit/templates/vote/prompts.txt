@@ -1,0 +1,15 @@
+# __NAME__ prompts: one per line, "prompt | an answer | another answer | ...". The answers after the prompt are
+# only for the bots (they pick one). Lines starting with # are skipped. The server reads this file again whenever
+# it changes, so you can add prompts while it runs.
+A terrible name for a pet goldfish | Sir Drowns-a-Lot | Gerald | The Accountant | Mr Wet
+The worst thing to hear from your dentist | Oops | I've never done this before | Is that tooth meant to be green?
+A new rule for the next family dinner | No phones | Everyone sits on the floor | Dessert first | Speak only in rhymes
+The real reason the bus was late | The driver got lost | A goose | Traffic of the mind | It was never coming
+A slogan for a shop that only sells left shoes | Half the price, half the shoes | Right is wrong | Step one
+Something you should never say at a job interview | I'm only here for the snacks | What does this company do? | Pass
+The worst superpower | Talking to bread | Turning invisible only when nobody's looking | Super sneezing
+A strange thing to find in your cereal box | A tiny receipt | Another, smaller cereal box | A goose | Regret
+The title of a very boring film | Waiting For The Kettle | Beige | The Queue | Paint Drying 2
+What the cat is actually thinking | I own you | Feed me now | I know what you did | Knock it off the table
+A bad place to hold a wedding | The dentist's | A bouncy castle | The supermarket freezer aisle | A bus
+The worst thing to shout in a library | FIRE SALE | Has anyone seen my snake? | Shhhhh! | Who wants pizza?

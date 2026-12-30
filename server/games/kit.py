@@ -4,7 +4,7 @@ A kit game is a small class with plain methods. The kit (this file) does the plu
 hand: reading the game's settings, checking whose turn it is, round clocks, "everyone answers at once" rounds,
 private information, scores and bots. GAMEKIT.md (in the repo root) walks through making one; the fastest start is
 
-    python tools/gamekit/new_game.py mygame "ACE My Game" --template turns
+    python tools/gamekit/gamekit.py new mygame "ACE My Game" --template turns
 
 which writes a working game you can play straight away and then change.
 
@@ -52,6 +52,8 @@ The state `s` the kit keeps (besides base.py's started/over/seats/log/options):
     s["hidden"]   one dict per seat: each player gets only their own, as s.me (watchers get nothing)
     s["answers"]  {seat: answer} in an everyone-phase. Sent to nobody (only "who has answered" and your own answer),
                   so copy what should be shown into s["pub"] when the phase ends
+    s["decks"]    draw()'s shuffled decks (questions, prompts ...): server only
+    s["kit_problems"]  bot moves the rules refused (kept for gamekit.py sim / check, never sent to a page)
 
 Seats are numbers 0, 1, 2 ... (the order of s["seats"]), the same as every other seated game. The leader's Give
 seat / Bot / Kick tools (base.py) keep working because rules only ever talk about seats, never player ids.
@@ -59,6 +61,7 @@ seat / Bot / Kick tools (base.py) keep working because rules only ever talk abou
 import json
 import os
 import random
+import re
 import time
 
 from . import paths
@@ -175,12 +178,15 @@ class KitGame(SeatedGame):
         return self.seat_name(room, s, seat)
 
     # ---- Phases and clocks -----------------------------------------------------------------------------------
-    def phase(self, s, name, seconds=None, everyone=False):
+    def phase(self, s, name, seconds=None, everyone=False, hurry=None):
         """Move the game to a phase.
 
         seconds    a clock: when it runs out the kit calls end_<name>(room, s). None = no clock.
         everyone   True: everyone who's still in answers at once (self.answer). The phase ends early as soon as
                    every player who's here has answered. Turns stop (s["turn"] = None) during it.
+        hurry      everyone-phases with a clock: once only ONE player is still to answer (in a game of 3 or more),
+                   the clock drops to at most this many seconds, so one slow player doesn't hold up the room.
+                   The page's banner says "Last one in! ..." (s.hurried). None = never hurry.
         Every phase starts with no answers (s["answers"] = {}).
         """
         s["phase"] = name
@@ -189,6 +195,9 @@ class KitGame(SeatedGame):
         s["everyone"] = bool(everyone)
         s["answers"] = {}
         s["bot_asked"] = []                     # bots already asked in this everyone-phase
+        s["bot_retry"] = {}                     # {seat: (tries so far, time of the next try)} after a refused answer
+        s["hurry"] = hurry if (everyone and seconds and hurry) else None
+        s["hurried"] = False
         if everyone:
             s["turn"] = None
 
@@ -200,6 +209,11 @@ class KitGame(SeatedGame):
         hook = getattr(self, "end_" + str(name), None)
         if hook:
             hook(room, s)
+        elif isinstance(s.get("turn"), int):
+            # A turn with a clock (start_turn(..., seconds=30)) and no end_<phase>: the time's up, so the turn
+            # passes on. Without this the game used to sit on that turn for ever with its clock at 0.
+            self.say(s, f"Time's up for {self.who(room, s, s['turn'])}.")
+            self.next_turn(room, s, name or "play")
 
     def seconds_left(self, s):
         return max(0.0, s["until"] - time.time()) if s.get("until") else None
@@ -264,6 +278,90 @@ class KitGame(SeatedGame):
         return [i for i in self.in_seats(s)
                 if str(i) not in s["answers"] and self.present(room, s["seats"][i])]
 
+    # ---- Votes: "pick a player" in an everyone-phase -------------------------------------------------------
+    def vote(self, s, seat, data, key="seat", allow_self=False, change=True):
+        """Record a vote for a player (data[key] = their seat number) as this seat's answer. Refuses seats that
+        don't exist or are knocked out, and your own seat unless allow_self. Returns None or a message, like
+        answer(), so a move can `return self.vote(s, seat, data)`. The page side is ui.vote()."""
+        target = self.num(data, key, 0, len(s["seats"]) - 1)
+        if target is None or target in s["out"]:
+            return "Pick one of the players."
+        if target == seat and not allow_self:
+            return "You can't vote for yourself."
+        return self.answer(s, seat, target, change)
+
+    def tally(self, s, answers=None):
+        """The votes of this phase (or of an `answers` dict {seat: target}) as [(target, [voters])], most votes
+        first (ties keep seat order). Answers that aren't seat numbers are ignored."""
+        got = {}
+        for voter, target in (self.answers(s) if answers is None else answers).items():
+            if isinstance(target, int) and not isinstance(target, bool):
+                got.setdefault(target, []).append(int(voter))
+        return sorted(((t, sorted(v)) for t, v in got.items()), key=lambda tv: (-len(tv[1]), tv[0]))
+
+    def most_voted(self, s, answers=None):
+        """The seat(s) with the most votes, as a list (empty when nobody voted, more than one on a tie)."""
+        t = self.tally(s, answers)
+        return [target for target, voters in t if len(voters) == len(t[0][1])] if t else []
+
+    # ---- Decks: deal questions / prompts without repeats ----------------------------------------------------
+    def draw(self, room, s, name, items, n=None):
+        """Deal from a shuffled deck called `name` built from `items` (questions, prompts, words ...).
+
+        Nothing comes up twice until the whole deck has been used. On top of that the ROOM remembers what it has
+        already seen (rematches in the same room, until the server restarts), so a second game in a row gets
+        fresh questions first. n=None returns one item; n=3 returns a list of 3. Items must be JSON-friendly
+        (text, numbers, lists, dicts). Returns None (or a short list) only if `items` is empty.
+
+            q = self.draw(room, s, "questions", self.rows("questions.txt", 2))
+        """
+        items = list(items)
+        if not items:
+            return None if n is None else []
+        decks = s.setdefault("decks", {})
+        last = s.setdefault("decks_last", {})       # the last item dealt from each deck
+        seen = _room_seen(room, self.id, name)
+        out = []
+        for _ in range(1 if n is None else n):
+            deck = decks.get(name)
+            if not deck:
+                # A new deck: things this room hasn't seen yet come first (shuffled), then the rest (shuffled).
+                fresh = [it for it in items if _key(it) not in seen]
+                if not fresh:                       # the room has seen everything: start over
+                    seen.clear()
+                    fresh = items
+                rest = [it for it in items if _key(it) in seen and it not in fresh]
+                deck = decks[name] = shuffled(rest) + shuffled(fresh)   # pop() takes from the end: fresh first
+                if len(deck) > 1 and _key(deck[-1]) == last.get(name):
+                    deck.insert(0, deck.pop())       # never the same thing twice in a row across a reshuffle
+            item = deck.pop()
+            seen.add(_key(item))
+            last[name] = _key(item)
+            out.append(item)
+        return out[0] if n is None else out
+
+    # ---- Awards at the end ------------------------------------------------------------------------------------
+    def award(self, s, title, values, text="{n}"):
+        """Give an end-of-game award to whoever has the most of something, e.g.
+
+            self.award(s, "Best liar", s["fooled"], "fooled people {n} time{s}")
+
+        values: one number per seat (a list), or {seat: number}. The top seat(s) get it (a tie shares it); nobody
+        gets it when the best is 0. text may use {n} (the number) and {s} ("s" unless n is 1). The award goes into
+        s["pub"]["awards"] as {title, seats, text}; the page draws them all with ui.awards(). Returns the award or None."""
+        vals = dict(enumerate(values)) if isinstance(values, (list, tuple)) else {int(k): v for k, v in values.items()}
+        vals = {k: v for k, v in vals.items() if k not in s["out"]} or vals
+        if not vals:
+            return None
+        best = max(vals.values())
+        if not best or best <= 0:
+            return None
+        n = int(best) if float(best).is_integer() else best
+        entry = {"title": title, "seats": sorted(k for k, v in vals.items() if v == best),
+                 "text": text.format(n=n, s="" if n == 1 else "s")}
+        s["pub"].setdefault("awards", []).append(entry)
+        return entry
+
     # ---- Scores and the end ------------------------------------------------------------------------------------
     def points(self, s, seat, n):
         s["scores"][seat] += n
@@ -320,11 +418,38 @@ class KitGame(SeatedGame):
         v = data.get(key) if isinstance(data, dict) else None
         return v if v in allowed else None
 
+    @staticmethod
+    def norm(text):
+        """Text cut down to what matters for "is this the same answer?": lower case, letters and digits only,
+        little filler words dropped ("the", "a" ...), simple plurals folded ("cubes" -> "cube").
+        "  The Peanut-Butters!" and "peanut butter" both become "peanut butter"."""
+        return _norm(text)
+
+    @staticmethod
+    def same(a, b):
+        """True when two answers are the same once tidied with norm() (and neither is empty)."""
+        na, nb = _norm(a), _norm(b)
+        return bool(na) and na == nb
+
     # ---- Data files in the game's folder ------------------------------------------------------------------
     def lines(self, filename):
         """The lines of a text file in the game's folder (questions.txt ...): blank lines and lines starting
         with # are skipped. Read again only when the file changes, so editing it needs no restart."""
         return _lines(os.path.join(paths.game_dir(self.id), filename))
+
+    def rows(self, filename, fields=2, sep="|"):
+        """A data file with one thing per line and its parts split by `sep`, e.g. questions.txt as
+
+            How many champions at launch? | 40
+
+        -> [["How many champions at launch?", "40"], ...]. Every part is trimmed. Lines with fewer than `fields`
+        parts are skipped (a typo in the file shouldn't stop the game); extra parts are kept."""
+        out = []
+        for line in self.lines(filename):
+            parts = [p.strip() for p in line.split(sep)]
+            if len(parts) >= fields and all(parts[:fields]):
+                out.append(parts)
+        return out
 
     def option(self, s, key):
         """The leader's pick for one of game.json's options (always a string)."""
@@ -395,7 +520,17 @@ class KitGame(SeatedGame):
         if not want:
             return "This bot has nothing to do."
         action, data = want
-        return self.play(room, s, seat, action, data or {})
+        err = self.play(room, s, seat, action, data or {})
+        if err:
+            self._bot_refused(s, seat, action, err)
+        return err
+
+    def _bot_refused(self, s, seat, action, err):
+        """A bot asked for a move the rules turned down: almost always a bug in bot() (or in the rules). Noted in
+        s["kit_problems"] (the last 50, never sent to a page) so gamekit.py sim can list them."""
+        probs = s.setdefault("kit_problems", [])
+        probs.append({"phase": s.get("phase"), "seat": seat, "move": action, "error": str(err)})
+        del probs[:-50]
 
     def tick(self, room, now):
         """Runs about four times a second while the room is open. Returns True when the page needs a fresh view."""
@@ -404,9 +539,15 @@ class KitGame(SeatedGame):
             return False
         if s.get("everyone"):
             changed = self._everyone_bots(room, s, now)
-            if not self.waiting_on(room, s) and self.in_seats(s):   # everyone who's here has answered
+            waiting = self.waiting_on(room, s)
+            if not waiting and self.in_seats(s):   # everyone who's here has answered
                 self.end_phase(room, s)
                 return True
+            if (s.get("hurry") and not s.get("hurried") and s.get("until") and len(waiting) == 1
+                    and len(self.in_seats(s)) >= 3 and s["until"] - now > s["hurry"]):
+                s["until"] = now + s["hurry"]      # only one left to answer: they get a few seconds, not the full clock
+                s["hurried"] = True
+                changed = True
             if s.get("until") and now >= s["until"]:
                 self.end_phase(room, s)
                 return True
@@ -428,11 +569,21 @@ class KitGame(SeatedGame):
                 continue
             if now < s["phase_at"] + BOT_DELAY * (1 + order * 0.6):
                 continue
+            tries, retry_at = s.setdefault("bot_retry", {}).get(str(seat), (0, 0))
+            if now < retry_at:
+                continue
             s["bot_asked"].append(seat)
             want = self.bot(room, s, seat)
             if want:
-                self.play(room, s, seat, want[0], want[1] or {})
+                err = self.play(room, s, seat, want[0], want[1] or {})
                 changed = True
+                if err:
+                    # Refused. Before, the bot just never answered, and a phase with no clock waited for ever.
+                    # Now it's noted (gamekit.py sim lists these) and asked again a little later, up to 3 times.
+                    self._bot_refused(s, seat, want[0], err)
+                    if tries + 1 < 3:
+                        s["bot_asked"].remove(seat)
+                        s["bot_retry"][str(seat)] = (tries + 1, now + BOT_DELAY)
         return changed
 
     def game_view(self, room, s, seat):
@@ -447,6 +598,8 @@ class KitGame(SeatedGame):
             "clock": round(s["until"] - s["phase_at"], 1) if s.get("until") else None,   # the clock's full length
             "everyone": s["everyone"],
             "answered": sorted(int(k) for k in s["answers"]),     # who has answered, never what
+            "waiting": self.waiting_on(room, s),                  # who's still to answer (people here, still in)
+            "hurried": bool(s.get("hurried")),                    # the clock was cut: only one player left to answer
             "myAnswer": mine,
             "scores": s["scores"], "out": s["out"],
             "pub": s["pub"],
@@ -470,6 +623,38 @@ def _lines(path):
 
 
 _LINE_LOADERS = {}
+
+_FILLER = {"a", "an", "the", "some", "of", "its", "their", "his", "her", "my", "your"}
+
+
+def _norm(text):
+    """See KitGame.norm."""
+    words = re.sub(r"[^a-z0-9 ]+", " ", str(text or "").lower().replace("&", " and ")).split()
+    out = []
+    for w in words:
+        if w in _FILLER and len(words) > 1:     # "The" on its own is still an answer
+            continue
+        if len(w) > 3 and w.endswith("es") and not w.endswith("ses"):
+            w = w[:-2]
+        elif len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+            w = w[:-1]
+        out.append(w)
+    return " ".join(out)
+
+
+def _key(item):
+    """A deck item as text, so the room can remember which ones it has seen (items may be lists or dicts)."""
+    return item if isinstance(item, str) else json.dumps(item, sort_keys=True, default=str)
+
+
+def _room_seen(room, game_id, deck):
+    """The set of deck items this room has already dealt, kept on the room object (so rematches in the same room
+    skip them, and nothing is written to disk). A room that can't hold it gets a throwaway set."""
+    try:
+        store = room.__dict__.setdefault("_kit_seen", {})
+    except AttributeError:
+        return set()
+    return store.setdefault(game_id + ":" + deck, set())
 
 
 def shuffled(items, rng=random):
