@@ -311,6 +311,30 @@ body.touch .cb-vol, body.touch .cb-next { display: none; }
 @media (max-width: 520px) { .cine-bar .cb-btn { padding: 0 8px; font-size: 12px !important; } .cb-play { width: 40px; height: 40px; } .cb-title { font-size: 14px; } }
 @media (max-width: 900px) { .cine-bar { width: calc(100vw - 140px); } .cb-vol { display: none; } }
 
+/* Dec 29: subtitles, reactions, focus-mode keys. Matte and slow: nothing flashes or glows. */
+.cb-btn.on { background: rgba(232, 200, 140, .2); border-color: rgba(232, 200, 140, .5); }
+.cine-tray { position: fixed; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px); transform: translateX(-50%); z-index: 51;
+  display: flex; gap: 4px; padding: 6px; border-radius: 14px; background: rgba(14, 10, 18, .92); border: 1px solid rgba(232, 200, 140, .22); }
+.cine-tray[hidden] { display: none; }
+.cine-tray button { width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; font-size: 24px; line-height: 1; cursor: pointer; }
+.cine-tray button:hover { background: rgba(255, 255, 255, .08); }
+body.touch .cine-tray { top: calc(max(10px, env(safe-area-inset-top)) + 120px); bottom: auto; }
+/* Reactions drift up the right-hand side and fade; clicks go straight through to the room */
+.cine-floats { position: fixed; top: 0; right: 0; bottom: 0; width: 140px; z-index: 47; pointer-events: none; overflow: hidden; }
+.cine-float { position: absolute; bottom: 110px; display: grid; justify-items: center; gap: 2px; animation: cine-rise 3.4s ease-out forwards; }
+.cine-float .cfl-e { font-size: 34px; line-height: 1; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
+.cine-float small { font: 600 11px/1 var(--body); color: #f2e6d2; background: rgba(10, 8, 12, .7); padding: 2px 6px; border-radius: 6px; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+@keyframes cine-rise { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: 1; } 70% { opacity: .9; } 100% { transform: translate(var(--sway, 0), -46vh); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cine-float { animation-duration: 2.4s; animation-name: cine-fade; } @keyframes cine-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } } }
+/* Subtitles in focus mode (on the 3D screen they're drawn into the picture) */
+.cf-cap { position: absolute; left: 50%; bottom: max(13vh, 100px); transform: translateX(-50%); max-width: min(86vw, 1100px); z-index: 2; pointer-events: none;
+  padding: 6px 16px; border-radius: 10px; background: rgba(8, 6, 10, .72); color: #f4efe6; text-align: center; white-space: pre-line;
+  font: 600 clamp(18px, 2.6vw, 34px)/1.3 system-ui, "Segoe UI", sans-serif; }
+.cf-cap[hidden] { display: none; }
+.cine-focus-bar .cf-keys { color: rgba(242, 230, 210, .7); font: 500 12px/1.2 var(--body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.touch .cine-focus-bar .cf-keys { display: none; }
+.cp-resume-at { color: #e8c98e !important; }
+
 /* The picker */
 .cine-pick { display: grid; gap: 14px; }
 .cp-tabs { display: flex; gap: 6px; flex-wrap: wrap; }

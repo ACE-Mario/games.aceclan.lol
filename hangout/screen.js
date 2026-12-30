@@ -17,7 +17,16 @@
 //         like the live stream (server/cinema_chrome.py, /api/cinema/yt/). Play, pause and skipping drive that
 //         Chrome; here it's a live stream a few seconds behind. Works inside Discord too.
 //
-// Focus mode: the same player, full screen and flat (2D), still in sync. Esc or the button goes back.
+// Focus mode: the same player, full screen and flat (2D), still in sync. Esc or the button goes back. Keys there:
+// Space/K play-pause, Left/Right (J/L) 10 s back/forward, M mute, F fill/fit, C subtitles, 1-6 reactions.
+//
+// Also (Dec 29 pass):
+//   Subtitles   a .srt/.vtt next to a cinema-folder video (server/cinema.py) is read here and drawn under the picture:
+//               on a strip just in front of the 3D screen, and as plain text in focus mode. CC turns them off for you.
+//   Reactions   😂 😮 😱 ❤️ 👏 🍿 float up the side of everyone's view in the cinema (kit.net, nothing stored). They
+//               drift up and fade slowly: nothing flashes or blinks.
+//   Resume      the picker offers "Resume 1:02:13" for a video that came off the screen part way through, and a film
+//               that "Play now" pushed back carries on from where it was (both kept by the server).
 import * as THREE from "../shared/vendor/three-ace.min.js";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const fmt = s => {
@@ -99,6 +108,37 @@ function warp(w, h, d) {
 }
 
 const VOL_KEY = "ace-cinema-volume";
+const CC_KEY = "ace-cinema-cc";                 // "off" = subtitles hidden for you (they're on by default)
+const REACTS = ["😂", "😮", "😱", "❤️", "👏", "🍿"];
+const REACT_GAP_MS = 350;                       // one reaction per this long from you, so nobody floods the room
+const MAX_FLOATS = 24;                          // reactions on screen at once (older ones go first)
+
+/** Subtitles from a .srt or .vtt file: [{a: start s, b: end s, t: text}], sorted by start. Tags (<i>, {\an8}) are
+ *  dropped; line breaks are kept. */
+export function parseSubs(text) {
+  const time = t => {
+    const m = String(t).trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{1,2})(?:[.,](\d{1,3}))?/);
+    return m ? (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3] + (m[4] ? +m[4].padEnd(3, "0") / 1000 : 0) : NaN;
+  };
+  const out = [];
+  for (const block of String(text || "").replace(/\r/g, "").split(/\n\s*\n/)) {
+    const lines = block.split("\n");
+    const i = lines.findIndex(l => l.includes("-->"));
+    if (i < 0) continue;
+    const [a, b] = lines[i].split("-->").map(time);
+    const t = lines.slice(i + 1).join("\n").replace(/<[^>]*>|\{[^}]*\}/g, "").trim();
+    if (Number.isFinite(a) && Number.isFinite(b) && b > a && t) out.push({ a, b, t });
+  }
+  return out.sort((x, y) => x.a - y.a);
+}
+/** The subtitle showing at t seconds, or "". hint: the index found last time (films only go forward, so this is quick). */
+function cueAt(cues, t, hint = 0) {
+  if (!cues || !cues.length) return { i: 0, t: "" };
+  let i = Math.min(Math.max(0, hint), cues.length - 1);
+  if (cues[i].a > t) i = 0;                     // skipped back: start again from the top
+  while (i < cues.length - 1 && cues[i + 1].a <= t) i++;
+  return { i, t: cues[i].a <= t && t < cues[i].b ? cues[i].t : "" };
+}
 const BASE_W = 1280, BASE_H = 720;
 
 export class SharedScreen {
@@ -119,6 +159,10 @@ export class SharedScreen {
     this.focusOn = false;
     this.lastV = -1;
     this.live = { on: false, configured: false };
+    this.cc = this.Live?.store?.get(CC_KEY) !== "off";
+    this.subs = null;           // the loaded video's subtitles ([{a, b, t}]) or null
+    this.capText = "";
+    this.lastReact = 0;
 
     // The screen itself
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(opts.w, opts.h), new THREE.MeshBasicMaterial({ color: "#000", toneMapped: false }));
@@ -128,6 +172,15 @@ export class SharedScreen {
     this.poster = this.makePoster();
     this.holeMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, blending: THREE.NoBlending, toneMapped: false, fog: false });
     this.mesh.material = this.poster.mat;
+    this.caption = this.makeCaption();
+
+    // Reactions from other people in the cinema (kit.net only reaches people in this room). Only the six emoji above
+    // are shown, never any text someone sends.
+    if (kit.net) kit.net.on("react", (d, from) => {
+      if (!d || !REACTS.includes(d.e)) return;
+      const who = (kit.people() || []).find(p => p.id === from);
+      this.floatReact(d.e, who ? who.name : "");
+    });
 
     if (!EXPORT) kit.click(this.mesh, () => { if (!this.cur) this.openPicker(); });
     kit.onState(s => this.onState(s));
@@ -141,6 +194,7 @@ export class SharedScreen {
       if (this.vtex && this.video && this.video.readyState >= 2 && !this.video.paused) this.vtex.needsUpdate = true;
       acc += dt;
       if (acc > 0.4) { acc = 0; this.sync(); this.drawBar(); }
+      this.updateCaption();
       if (this.poster.dirty || (!this.cur && Math.floor(t) !== this.poster.sec)) { this.poster.sec = Math.floor(t); this.poster.draw(t); }
       this.ambient(dt);
       this.duck(dt);
@@ -163,12 +217,14 @@ export class SharedScreen {
     this.exitFocus();
     this.unload();
     if (this.bar) this.bar.hidden = true;
+    if (this.tray) this.tray.hidden = true;
+    if (this.floats) this.floats.replaceChildren();
   }
 
   async pollLive() {
     try {
       const r = await fetch(this.Live.SERVER + "/api/cinema/live", { cache: "no-store" });
-      if (r.ok) { this.live = await r.json(); this.drawBar(true); }
+      if (r.ok) { this.live = await r.json(); this.drawBar(true); }   // (also refreshes how many are watching)
     } catch { /* server off */ }
   }
 
@@ -209,6 +265,8 @@ export class SharedScreen {
     if (this.vtex) { this.vtex.dispose(); this.vtex = null; }
     this.cur = null;
     this.problem = "";
+    this.subs = null;
+    this.setCaption("");
     this.mesh.material = this.poster.mat;
     this.poster.dirty = true;
   }
@@ -220,6 +278,17 @@ export class SharedScreen {
     this.endedSent = 0;
     if (item.kind === "yt") this.loadYT(item);
     else this.loadVideo(item);
+    if (item.kind === "file" && item.subs) this.loadSubs(item);
+    if (this.bar) this.drawBar(true);
+  }
+  /** Fetch a cinema-folder video's subtitles (server/cinema.py). No subtitles is fine: the video plays without. */
+  async loadSubs(item) {
+    try {
+      const r = await fetch(this.Live.SERVER + "/api/cinema/subs/" + encodeURIComponent(item.src), { cache: "no-store" });
+      if (!r.ok) return;
+      const cues = parseSubs(await r.text());
+      if (this.cur === item && cues.length) { this.subs = cues; this.subI = 0; this.drawBar(true); }
+    } catch { /* the games server is off: no subtitles this time */ }
   }
   videoEl() {
     if (this.video) return this.video;
@@ -502,7 +571,98 @@ export class SharedScreen {
         this.glow = [r / n / 255, gg / n / 255, b / n / 255];
       } catch { this.glow = null; }
     }
-    this.o.onLights(this.dim, on ? (this.glow || [0.55, 0.6, 0.9]) : null);
+    // The spill on the seats follows the film's colour slowly (about two seconds to change), so a quick cut from a
+    // dark scene to a bright one never flashes the room.
+    const want = this.glow || [0.55, 0.6, 0.9], k = Math.min(1, dt * 0.6);
+    const g = this.glowS || (this.glowS = want.slice());
+    for (let i = 0; i < 3; i++) g[i] += (want[i] - g[i]) * k;
+    this.o.onLights(this.dim, on ? g : null);
+  }
+
+  // ---- Subtitles ---------------------------------------------------------------------------------------------------------
+  /** A see-through strip across the bottom of the 3D screen, just in front of it, that the subtitles are drawn on. */
+  makeCaption() {
+    const c = document.createElement("canvas");
+    c.width = 1280; c.height = 220;
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const h = this.o.w * c.height / c.width;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(this.o.w, h),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false, fog: false }));
+    m.position.set(0, -this.o.h / 2 + h / 2 + this.o.h * 0.03, 0.02);   // a hair in front of the picture
+    m.visible = false;
+    m.renderOrder = 2;
+    this.mesh.add(m);
+    return { mesh: m, canvas: c, tex };
+  }
+  /** Which subtitle is showing now (every frame; only redraws when it changes). */
+  updateCaption() {
+    const c = this.cur, v = this.video;
+    let text = "";
+    if (this.cc && this.subs && c && c.kind === "file" && v && v.readyState >= 1 && !this.problem) {
+      const r = cueAt(this.subs, v.currentTime, this.subI);
+      this.subI = r.i;
+      text = r.t;
+    }
+    if (text !== this.capText) this.setCaption(text);
+  }
+  setCaption(text) {
+    this.capText = text;
+    if (this.capEl) { this.capEl.textContent = text; this.capEl.hidden = !text; }
+    const C = this.caption;
+    if (!C) return;
+    C.mesh.visible = !!text && !this.focusOn;
+    if (!text) return;
+    const g = C.canvas.getContext("2d"), W = C.canvas.width, H = C.canvas.height;
+    g.clearRect(0, 0, W, H);
+    g.font = "600 46px system-ui, 'Segoe UI', sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    // Wrap each line to fit, at most three lines (the last ones win: they're what's being said)
+    const lines = [];
+    for (const raw of text.split("\n")) {
+      let line = "";
+      for (const word of raw.split(/\s+/)) {
+        const t = line ? line + " " + word : word;
+        if (g.measureText(t).width > W * 0.86 && line) { lines.push(line); line = word; } else line = t;
+      }
+      if (line) lines.push(line);
+    }
+    const show = lines.slice(-3), lh = 58, top = H - 14 - show.length * lh;
+    const bw = Math.min(W - 20, Math.max(...show.map(l => g.measureText(l).width)) + 48);
+    g.fillStyle = "rgba(8, 6, 10, .72)";                     // a soft dark box behind the words, like a TV's subtitles
+    g.beginPath(); g.roundRect((W - bw) / 2, top - 8, bw, show.length * lh + 16, 14); g.fill();
+    g.fillStyle = "#f4efe6";
+    show.forEach((l, i) => g.fillText(l, W / 2, top + lh / 2 + i * lh));
+    C.tex.needsUpdate = true;
+  }
+  setCC(on) {
+    this.cc = on;
+    this.Live?.store?.set(CC_KEY, on ? "" : "off");
+    this.capText = null;                                      // redraw (or hide) next frame
+    this.drawBar(true);
+    this.kit.toast(on ? "Subtitles on" : "Subtitles off", 1400);
+  }
+
+  // ---- Reactions -----------------------------------------------------------------------------------------------------
+  react(e) {
+    if (!REACTS.includes(e)) return;
+    const now = performance.now();
+    if (now - this.lastReact < REACT_GAP_MS) return;
+    this.lastReact = now;
+    this.kit.net?.send("react", { e });
+    this.floatReact(e, this.kit.me()?.name || "You", true);
+  }
+  /** One emoji drifting up the right-hand side of the view and fading out (CSS: .cine-float). */
+  floatReact(e, name, mine) {
+    if (!this.here || !this.floats) return;
+    while (this.floats.childElementCount >= MAX_FLOATS) this.floats.firstElementChild.remove();
+    const el = document.createElement("div");
+    el.className = "cine-float" + (mine ? " mine" : "");
+    el.style.right = Math.round(18 + Math.random() * 70) + "px";
+    el.style.setProperty("--sway", Math.round(Math.random() * 30 - 15) + "px");
+    el.innerHTML = `<span class="cfl-e">${esc(e)}</span>${name ? `<small>${esc(name)}</small>` : ""}`;
+    el.addEventListener("animationend", () => el.remove());
+    this.floats.appendChild(el);
   }
 
   // ---- The picture on the screen when nothing's playing -------------------------------------------------------------
@@ -562,9 +722,14 @@ export class SharedScreen {
     // Where the video element lives: behind the 3D view normally (it only feeds the screen's texture), full screen in focus mode.
     this.stage = document.createElement("div");
     this.stage.className = "cine-stage";
-    this.stage.innerHTML = `<div class="cine-focus-bar"><b class="cf-title"></b><span class="cf-live" hidden>● LIVE</span><button type="button" class="btn ghost cf-sound" hidden>🔇 Sound on</button><button type="button" class="btn ghost cf-fill" title="Fill the screen (crops the edges) or fit the whole picture">⤢ Fill</button><button type="button" class="btn ghost cf-x">✕ Back to the cinema <kbd>Esc</kbd></button></div>`;
+    this.stage.innerHTML = `<div class="cine-focus-bar"><b class="cf-title"></b><span class="cf-live" hidden>● LIVE</span><button type="button" class="btn ghost cf-sound" hidden>🔇 Sound on</button><small class="cf-keys">Space pause · ← → 10 s · M mute · C subtitles · 1–6 react</small><button type="button" class="btn ghost cf-fill" title="Fill the screen (crops the edges) or fit the whole picture">⤢ Fill</button><button type="button" class="btn ghost cf-x">✕ Back to the cinema <kbd>Esc</kbd></button></div><div class="cf-cap" hidden></div>`;
     document.body.appendChild(this.stage);
     if (this.video) this.stage.appendChild(this.video);
+    this.capEl = this.stage.querySelector(".cf-cap");
+    // Where reactions float up (over the 3D view and over focus mode alike; clicks go straight through it)
+    this.floats = document.createElement("div");
+    this.floats.className = "cine-floats";
+    document.body.appendChild(this.floats);
     this.stage.querySelector(".cf-x").addEventListener("click", () => this.exitFocus());
     this.stage.querySelector(".cf-sound").addEventListener("click", () => this.unmute());
     // The browser starts a video muted until you've clicked or pressed a key. Any click or key in the cinema counts,
@@ -587,10 +752,19 @@ export class SharedScreen {
       </div>
       <button type="button" class="cb-btn cb-sound" hidden title="Your browser started this muted">🔇 Sound on</button>
       <label class="cb-vol" title="Volume (just for you)">🔊<input type="range" min="0" max="100" value="${Math.round(this.vol * 100)}"></label>
+      <button type="button" class="cb-btn cb-cc" hidden title="Subtitles (just for you)">CC</button>
+      <button type="button" class="cb-btn cb-react" title="React (everyone in the cinema sees it)">☺</button>
       <button type="button" class="cb-btn cb-next" title="Skip to the next one">⏭</button>
       <button type="button" class="cb-btn cb-pick">🎞 Choose</button>
       <button type="button" class="cb-btn cb-focus" title="Full screen, still in sync with everyone">⛶ Focus</button>`;
     document.body.appendChild(bar);
+    // The reactions tray: pops up over the bar from the ☺ button
+    const tray = this.tray = document.createElement("div");
+    tray.className = "cine-tray";
+    tray.hidden = true;
+    tray.innerHTML = REACTS.map((e, i) => `<button type="button" data-r="${i}" title="${i + 1}">${e}</button>`).join("");
+    document.body.appendChild(tray);
+    tray.addEventListener("click", ev => { const b = ev.target.closest("[data-r]"); if (b) this.react(REACTS[+b.dataset.r]); });
     const q = s => bar.querySelector(s);
     const range = q(".cb-range");
     q(".cb-play").addEventListener("click", () => {
@@ -602,16 +776,48 @@ export class SharedScreen {
     q(".cb-pick").addEventListener("click", () => this.openPicker());
     q(".cb-focus").addEventListener("click", () => this.focusOn ? this.exitFocus() : this.enterFocus());
     q(".cb-sound").addEventListener("click", () => this.unmute());
+    q(".cb-cc").addEventListener("click", () => this.setCC(!this.cc));
+    q(".cb-react").addEventListener("click", () => { tray.hidden = !tray.hidden; q(".cb-react").classList.toggle("on", !tray.hidden); });
     q(".cb-vol input").addEventListener("input", e => this.setVolume(e.target.value / 100));
     range.addEventListener("input", () => { this.seeking = true; const d = this.duration(); q(".cb-t").textContent = fmt(range.value / 1000 * d); });
     range.addEventListener("change", () => { this.seeking = false; const d = this.duration(); if (d) this.act("seek", { pos: range.value / 1000 * d }); });
-    for (const el of [bar, this.stage]) el.addEventListener("keydown", e => e.stopPropagation());
+    for (const el of [bar, this.stage, tray]) el.addEventListener("keydown", e => e.stopPropagation());
     this.onKey = e => {
       if (!this.here) return;
-      if (e.key === "Escape" && this.focusOn) { e.stopImmediatePropagation(); this.exitFocus(); }
+      if (e.key === "Escape" && !tray.hidden && !this.focusOn) { tray.hidden = true; q(".cb-react").classList.remove("on"); return; }
+      if (!this.focusOn) return;
+      if (e.key === "Escape") { e.stopImmediatePropagation(); this.exitFocus(); return; }
+      // Focus mode's keys (the 3D world is paused, so these never move you)
+      if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || "")) return;
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      const used = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+      if (k === " " || k === "k") { used(); q(".cb-play").click(); }
+      else if (k === "ArrowLeft" || k === "j") { used(); this.skipBy(-10); }
+      else if (k === "ArrowRight" || k === "l") { used(); this.skipBy(10); }
+      else if (k === "m") { used(); this.toggleMute(); }
+      else if (k === "f") { used(); fillBtn.click(); }
+      else if (k === "c") { used(); if (this.subs) this.setCC(!this.cc); else this.kit.toast("This one has no subtitles.", 1500); }
+      else if (/^[1-6]$/.test(k)) { used(); this.react(REACTS[+k - 1]); }
     };
     addEventListener("keydown", this.onKey, true);
     this.drawBar(true);
+  }
+  /** Back or forward a few seconds for everyone (focus mode's arrow keys). */
+  skipBy(sec) {
+    const c = this.cur;
+    if (!c || c.kind === "live" || c.kind === "ytpc" && !c.dur) return;
+    const d = this.duration();
+    let pos = Math.max(0, this.localTime() + sec);
+    if (d) pos = Math.min(pos, d - 1);
+    this.act("seek", { pos });
+    this.kit.toast(sec < 0 ? `⏪ ${-sec} s` : `⏩ ${sec} s`, 900);
+  }
+  toggleMute() {
+    if (this.vol > 0) { this.unmuteVol = this.vol; this.setVolume(0); }
+    else this.setVolume(this.unmuteVol || 0.8);
+    const r = this.bar?.querySelector(".cb-vol input");
+    if (r) r.value = Math.round(this.vol * 100);
+    this.kit.toast(this.vol ? "🔊 Sound on" : "🔇 Muted (just for you)", 1200);
   }
   duration() {
     const c = this.cur;
@@ -631,9 +837,13 @@ export class SharedScreen {
     const live = c && c.kind === "live";
     if (full) {
       const next = sc && sc.queue[1];
-      q(".cb-title").innerHTML = c ? `${live ? '<span class="cb-live">● LIVE</span> ' : ""}${esc(c.title)} <small>${c.by ? "· " + esc(c.by) : ""}${next ? " · next: " + esc(next.title) : ""}</small>`
+      const n = (this.kit.people() || []).length + 1;              // you and everyone else in the cinema
+      const here = n > 1 ? ` · ${n} watching` : "";
+      q(".cb-title").innerHTML = c ? `${live ? '<span class="cb-live">● LIVE</span> ' : ""}${esc(c.title)} <small>${c.by ? "· " + esc(c.by) : ""}${here}${next ? " · next: " + esc(next.title) : ""}</small>`
         : (this.live.on || (this.live.streams || []).length ? 'Nothing\'s on · <span class="cb-live">● Someone is live on OBS</span>, press Choose' : "Nothing's on. Press Choose to pick something");
       q(".cb-sound").hidden = !this.soundBlocked;
+      q(".cb-cc").hidden = !this.subs;
+      q(".cb-cc").classList.toggle("on", !!this.cc);
       q(".cb-next").disabled = !c;
       q(".cb-seek").classList.toggle("off", !c || live);
       this.stage.querySelector(".cf-title").textContent = c ? c.title : "";
@@ -656,6 +866,7 @@ export class SharedScreen {
     if (this.cur.kind === "yt") { this.ytBox.style.transform = ""; this.ytBox.style.visibility = ""; this.ytBox.classList.add("focus"); }
     this.stage.classList.add("focus", this.cur.kind === "yt" ? "is-yt" : "is-video");
     this.bar.querySelector(".cb-focus").textContent = "⛶ Back";
+    this.capText = null;                                      // captions move to the flat view
     const fs = document.documentElement.requestFullscreen && !this.inDiscord && !this.kit.mobile;
     if (fs && this.wantFullscreen !== false) document.documentElement.requestFullscreen().catch(() => {});
   }
@@ -667,6 +878,7 @@ export class SharedScreen {
     if (this.ytBox) this.ytBox.classList.remove("focus");
     this.stage.classList.remove("focus", "is-yt", "is-video");
     if (this.bar) this.bar.querySelector(".cb-focus").textContent = "⛶ Focus";
+    this.capText = null;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
 
@@ -720,7 +932,7 @@ export class SharedScreen {
     const draw = f => {
       const k = f.trim().toLowerCase();
       const rows = vids.filter(v => !k || (v.title + " " + v.folder).toLowerCase().includes(k));
-      list.innerHTML = rows.map(v => `<li data-id="${esc(v.id)}"><span class="cp-ico">🎞</span><span class="cp-name"><b>${esc(v.title)}</b><small>${esc([v.folder, v.dur ? fmt(v.dur) : "", mb(v.size), v.ext.toUpperCase()].filter(Boolean).join(" · "))}</small></span>${this.addButtons()}</li>`).join("")
+      list.innerHTML = rows.map(v => `<li data-id="${esc(v.id)}"><span class="cp-ico">🎞</span><span class="cp-name"><b>${esc(v.title)}</b><small>${esc([v.folder, v.dur ? fmt(v.dur) : "", mb(v.size), v.ext.toUpperCase(), v.subs ? "Subtitles" : ""].filter(Boolean).join(" · "))}</small>${v.resume ? `<small class="cp-resume-at">Stopped at ${fmt(v.resume)}${v.dur ? ` of ${fmt(v.dur)}` : ""}</small>` : ""}</span>${v.resume ? `<span class="cp-acts"><button type="button" class="btn ghost" data-add="resume" title="Carry on from ${fmt(v.resume)}">↻ Resume ${fmt(v.resume)}</button></span>` : ""}${this.addButtons()}</li>`).join("")
         || `<li class="cp-none">Nothing matches.</li>`;
     };
     draw("");
@@ -729,7 +941,10 @@ export class SharedScreen {
       const b = e.target.closest("[data-add]"), li = e.target.closest("li[data-id]");
       if (!b || !li) return;
       const v = vids.find(x => x.id === li.dataset.id);
-      this.act("add", { kind: "file", src: v.id, title: v.title, dur: v.dur, now: b.dataset.add === "now" }).then(err => { if (!err && b.dataset.add === "now") this.pickerOpen?.close(); else if (!err) this.kit.toast(`Queued ${v.title}`); });
+      // Resume plays it now from where it stopped (or queues it to start there, if something's on)
+      const how = b.dataset.add, now = how === "now" || (how === "resume" && !this.cur);
+      this.act("add", { kind: "file", src: v.id, title: v.title, dur: v.dur, now, ...(how === "resume" ? { pos: v.resume } : {}) })
+        .then(err => { if (!err && now) this.pickerOpen?.close(); else if (!err) this.kit.toast(`Queued ${v.title}${how === "resume" ? ` (from ${fmt(v.resume)})` : ""}`); });
       if (this.soundBlocked) this.unmute();
     });
   }

@@ -179,10 +179,23 @@ class Hangout:
             sc["pos"], sc["at"], sc["playing"] = float(pos), now, playing
             sc["cmd"] = sc.get("cmd", 0) + 1     # someone moved it: the PC's YouTube player goes there too
 
+        def front(playing=True):
+            """A new video is at the front of the queue: start it where it was left (a film that "Play now" pushed
+            back, or one picked with Resume), or from the top."""
+            start(sc["queue"][0].pop("from", 0.0) if sc["queue"] else 0.0, playing)
+
+        def bump(item):
+            """The video on now is being pushed back down the queue: it picks up from here when it comes round again."""
+            if item and item["kind"] != "live":
+                where = self._where(sc, now)
+                if where > 5 and not (item["dur"] and where > item["dur"] - 5):
+                    item["from"] = round(where, 2)
+
         if op == "add":
             if len(sc["queue"]) >= MAX_QUEUE:
                 return f"The queue is full ({MAX_QUEUE})."
             kind, src = str(data.get("kind", "")), str(data.get("src", ""))
+            subs = False
             title = re.sub(r"\s+", " ", str(data.get("title", ""))).strip()[:90]
             dur = _num(data.get("dur"), 0, 24 * 3600)
             if kind in ("yt", "ytpc"):
@@ -193,6 +206,7 @@ class Hangout:
                 if not info:
                     return "That video isn't in the cinema folder any more."
                 title, dur = title or info["title"], dur or info.get("dur", 0)
+                subs = bool(info.get("subs"))
             elif kind == "live":                 # "live" = the host's OBS, "live-<Discord id>" = a friend's OBS
                 src = src if LIVE_SRC.match(src) else "live"
                 if src != "live" and cinema_lib:
@@ -203,19 +217,28 @@ class Hangout:
             sc["n"] += 1
             item = {"n": sc["n"], "kind": kind, "src": src, "title": title or ("YouTube video" if kind in ("yt", "ytpc") else src),
                     "dur": round(dur, 2), "by": who}
-            if data.get("now") and cur:          # play it now: the one that was on goes after it
+            if subs:
+                item["subs"] = True              # a subtitle file sits next to it (browsers fetch /api/cinema/subs/<src>)
+            resume = _num(data.get("pos"), 0, 24 * 3600) if kind == "file" and data.get("pos") is not None else 0
+            if resume and not (item["dur"] and resume > item["dur"] - 5):
+                item["from"] = round(resume, 2)  # "Resume" in the picker: start where it was left last time
+            if data.get("now") and cur:          # play it now: the one that was on goes after it (and carries on from
+                bump(cur)                        # where it was when it comes back round)
+                self._keep_spot(sc, now)
                 sc["queue"].insert(0, item)
-                start(0)
+                front()
             else:
                 sc["queue"].append(item)
                 if len(sc["queue"]) == 1:
-                    start(0)
+                    front()
             sc["last"] = f"{who} {'put on' if sc['queue'][0] is item else 'queued'} {item['title']}"
         elif op in ("play", "pause"):
             if not cur:
                 return "Nothing's on. Add a video first."
             pos = _num(data.get("pos"), 0, 24 * 3600, self._where(sc, now)) if data.get("pos") is not None else self._where(sc, now)
             start(pos, op == "play")
+            if op == "pause":
+                self._keep_spot(sc, now)         # paused for the night: the picker offers Resume even after a restart
             sc["last"] = f"{who} {'pressed play' if op == 'play' else 'paused'}"
         elif op == "seek":
             if not cur or cur["kind"] == "live":
@@ -233,17 +256,20 @@ class Hangout:
                 return None                      # one browser finished early (a stall): the rest are still watching
             if op == "ended" and cur["kind"] == "ytpc":
                 return None                      # the PC's player says when it's over (tick)
+            self._keep_spot(sc, now, done=op == "ended")
             sc["queue"].pop(0)
-            start(0, bool(sc["queue"]))
+            front(bool(sc["queue"]))
             sc["last"] = (f"{who} skipped {cur['title']}" if op == "next" else f"{cur['title']} finished")
         elif op == "remove":
             n = data.get("n")
             idx = next((i for i, q in enumerate(sc["queue"]) if q["n"] == n), -1)
             if idx < 0:
                 return None
+            if idx == 0:
+                self._keep_spot(sc, now)
             gone = sc["queue"].pop(idx)
             if idx == 0:
-                start(0, bool(sc["queue"]) and sc["playing"])
+                front(bool(sc["queue"]) and sc["playing"])
             sc["last"] = f"{who} took {gone['title']} off"
         elif op == "move":                       # play this one next (or now: to the front)
             n = data.get("n")
@@ -252,8 +278,10 @@ class Hangout:
                 return None
             item = sc["queue"].pop(idx)
             if data.get("now"):
+                bump(cur)
+                self._keep_spot(sc, now)
                 sc["queue"].insert(0, item)
-                start(0)
+                front()
                 sc["last"] = f"{who} put on {item['title']}"
             else:
                 sc["queue"].insert(1, item)
@@ -273,6 +301,7 @@ class Hangout:
                 if item["kind"] == "file" and cinema_lib:
                     cinema_lib.learn(item["src"], dur)
         elif op == "clear":
+            self._keep_spot(sc, now)
             sc["queue"] = []
             start(0, False)
             sc["last"] = f"{who} cleared the queue"
@@ -281,9 +310,27 @@ class Hangout:
         sc["v"] += 1
         return None
 
+    def _keep_spot(self, sc, now, done=False):
+        """Remember where the cinema-folder video at the front of the queue got to (cinema.json), so the picker can
+        offer "Resume" later. done: it played to the end, so there's nothing to resume."""
+        cur = sc["queue"][0] if sc["queue"] else None
+        if not cur or cur["kind"] != "file" or not cinema_lib or not hasattr(cinema_lib, "remember"):
+            return
+        try:
+            cinema_lib.remember(cur["src"], 0 if done else self._where(sc, now), cur["dur"])
+        except Exception:                         # a full disk or a locked file must never break the cinema
+            pass
+
     # ---- YouTube through the clan PC (server/cinema_chrome.py) ---------------------------------------------
     def tick(self, room, now):
-        """Point the PC's YouTube player at what's on, and follow it back. True when everyone needs an update."""
+        """Point the PC's YouTube player at what's on, and follow it back. True when everyone needs an update.
+        Also, every 30 s, notes where a playing cinema-folder video is, so a games server restart mid-film
+        leaves a Resume spot behind."""
+        if now - getattr(self, "_spot_at", 0) > 30:
+            self._spot_at = now
+            for sc in (room.state.get("screens") or {}).values():
+                if sc["playing"]:
+                    self._keep_spot(sc, now)
         if not pc_player:
             return False
         s = room.state
@@ -315,7 +362,8 @@ class Hangout:
                 changed = True
         if st.get("ended_n") == cur["n"] or st.get("error_n") == cur["n"]:
             sc["queue"].pop(0)
-            sc["pos"], sc["at"], sc["playing"] = 0.0, now, bool(sc["queue"])
+            nxt = sc["queue"][0].pop("from", 0.0) if sc["queue"] else 0.0   # the next one may carry on from a spot
+            sc["pos"], sc["at"], sc["playing"] = float(nxt), now, bool(sc["queue"])
             sc["cmd"] += 1
             sc["last"] = (f"{cur['title']} finished" if st.get("ended_n") == cur["n"]
                           else f"The clan PC couldn't play {cur['title']}: {st.get('problem') or 'YouTube said no'}")

@@ -131,6 +131,8 @@ TESTS = [
          "blueprint 3D preview: no GPU leak between blueprints, sleeps while hidden, picks when zoomed out", needs="browser", timeout=180),
     Test("critical-mass-pacing", {"quick"}, node("incremental/sim/check.js"),
          "Critical Mass: bot runs reach Meltdown in 15-50 min, no long waits, clean venting pays"),
+    Test("cinema-queue", {"quick"}, py("server/playtest/cinema_queue_check.py"),
+         "Hangout Cinema: subtitles next to videos, Resume spots, Play now pushing a film back"),
     Test("forgery-rules", {"quick"}, py("server/playtest/forgery_check.py"),
          "ACE Forgery: secrets, peek, scoring, plaques can't give the title away, fills, awards, fresh themes"),
     Test("hangout-motion", {"quick"}, node("hangout/test/test_motion.mjs"),

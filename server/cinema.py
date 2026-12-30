@@ -7,6 +7,7 @@ and recordings.
 
     /api/cinema/library            the videos: [{id, title, folder, size, dur, ext, added}]
     /api/cinema/video/<id>         one video (range requests)
+    /api/cinema/subs/<id>          a video's subtitles (a .srt or .vtt file next to it), as plain text
     /api/cinema/live               which OBS streams are on? {on, configured, streams: [{id, name}]}
     /api/cinema/hls/<file>         the host's live stream as HLS, passed through from MediaMTX on this PC
     /api/cinema/hls/<id>/<file>    a friend's live stream the same way (id is "live-<Discord id>")
@@ -15,7 +16,13 @@ and recordings.
     /api/cinema/yt/<file>          YouTube played by this PC's own Chrome (cinema_chrome.py), as HLS the same way
     /api/cinema/admin/...          Jerry's list / rename / remove (this PC only, never through the tunnel)
 
-Titles you give videos in Jerry, and lengths the players found out, are kept in <folder>/cinema.json. "Remove" moves
+Subtitles: put a .srt or .vtt file next to a video with the same name ("Movie.mp4" + "Movie.srt", or "Movie.en.srt")
+and the cinema shows them under the picture (everyone can switch them off for themselves with the CC button).
+
+Resume: when a video comes off the screen part way through (skipped, taken off, the queue cleared, paused, or the
+games server restarted while it played), where it got to is kept, and the picker offers "Resume" for it next time.
+
+Titles you give videos in Jerry, lengths the players found out and resume spots are kept in <folder>/cinema.json. "Remove" moves
 the file into <folder>/_removed (nothing is deleted).
 
 Live: OBS streams (RTMP, with a private key) to MediaMTX, a small streaming program on this PC that server.py starts
@@ -55,6 +62,8 @@ FOLDER = os.environ.get("ACE_CINEMA_DIR") or os.path.join(os.path.dirname(SITE),
 SAVE = os.path.join(HERE, "saved", "cinema")
 TYPES = {".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
          ".ogv": "video/ogg", ".mkv": "video/x-matroska"}
+SUB_TYPES = (".srt", ".vtt")       # subtitles next to a video (same name, maybe a language tag: "Movie.en.srt")
+MAX_SUBS = 2 * 1024 * 1024         # bytes: a whole film's subtitles are well under this
 SKIP_DIRS = {"_removed"}
 MAX_DEPTH = 3
 MAX_VIDEOS = 2000
@@ -135,7 +144,7 @@ def scan(force=False):
         if not force and time.time() - _scan["at"] < 5:
             return _scan["videos"]
         meta = _load_meta()
-        titles, durs = meta.get("titles") or {}, meta.get("dur") or {}
+        titles, durs, resume = meta.get("titles") or {}, meta.get("dur") or {}, meta.get("resume") or {}
         out = []
         base = os.path.abspath(FOLDER)
         for dirpath, dirs, files in os.walk(base):
@@ -144,6 +153,13 @@ def scan(force=False):
             rel_dir = os.path.relpath(dirpath, base)
             depth = 0 if rel_dir == "." else rel_dir.count(os.sep) + 1
             dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP_DIRS and depth < MAX_DEPTH)
+            # Subtitle files in this folder, by their name without the extension (and without a language tag)
+            subs = {}
+            for name in files:
+                stem, ext = os.path.splitext(name)
+                if ext.lower() in SUB_TYPES and not name.startswith("."):
+                    subs.setdefault(stem.lower(), name)
+                    subs.setdefault(re.sub(r"\.[A-Za-z]{2,3}(-[A-Za-z]{2,4})?$", "", stem).lower(), name)
             for name in sorted(files, key=str.lower):
                 ext = os.path.splitext(name)[1].lower()
                 if ext not in TYPES or name.startswith("."):
@@ -162,10 +178,14 @@ def scan(force=False):
                     d = float(d or 0)
                 except (TypeError, ValueError):
                     d = 0.0
+                r = resume.get(vid)                # {"p": seconds, "s": file size}: only for this exact file
+                r = float(r.get("p") or 0) if isinstance(r, dict) and r.get("s") == st.st_size else 0.0
+                sub = subs.get(os.path.splitext(name)[0].lower())
                 out.append({"id": vid, "title": str(titles.get(vid) or _nice(name))[:90],
                             "folder": "" if rel_dir == "." else rel_dir.replace("\\", "/"),
                             "file": rel, "size": st.st_size, "ext": ext[1:], "added": int(st.st_mtime),
-                            "dur": d, "_path": full})
+                            "dur": d, "resume": round(r, 1), "subs": bool(sub),
+                            "_path": full, "_subs": os.path.join(dirpath, sub) if sub else ""})
                 if len(out) >= MAX_VIDEOS:
                     break
         _scan.update(at=time.time(), videos=out, by_id={v["id"]: v for v in out})
@@ -198,8 +218,62 @@ def learn(vid, dur):
             pass
 
 
+RESUME_MIN = 60          # seconds: a video stopped before this just starts again from the top
+RESUME_TAIL = 120        # seconds: one stopped this close to the end counts as watched
+
+
+def remember(vid, pos, dur=0):
+    """A video came off the screen (or paused) at pos seconds: keep the spot for "Resume", or forget it when it
+    was barely started or nearly over. Writes cinema.json only when the spot really changed."""
+    v = find(vid)
+    if not v:
+        return
+    try:
+        pos = float(pos or 0)
+        dur = float(dur or v.get("dur") or 0)
+    except (TypeError, ValueError):
+        return
+    keep = pos >= RESUME_MIN and not (dur and pos > dur - RESUME_TAIL)
+    want = round(pos, 1) if keep else 0.0
+    if abs(float(v.get("resume") or 0) - want) < 5:
+        return                                  # about the same spot as last time: don't rewrite the file
+    with _lock:
+        try:
+            m = _load_meta()
+            r = m.setdefault("resume", {})
+            if keep:
+                r[vid] = {"p": want, "s": v["size"], "at": int(time.time())}
+            else:
+                r.pop(vid, None)
+            if len(r) > 300:                    # keep the newest 300
+                for k in sorted(r, key=lambda k: r[k].get("at", 0) if isinstance(r[k], dict) else 0)[:len(r) - 300]:
+                    r.pop(k, None)
+            _save_meta(m)
+            v["resume"] = want
+        except OSError:
+            pass
+
+
+def subtitles(vid):
+    """A video's subtitle file as text (.srt or .vtt: the browser reads both), or None."""
+    v = find(vid)
+    if not v or not v.get("_subs"):
+        return None
+    try:
+        with open(v["_subs"], "rb") as f:
+            raw = f.read(MAX_SUBS)
+    except OSError:
+        return None
+    for enc in ("utf-8-sig", "cp1252", "latin-1"):    # most are UTF-8; old .srt files are often Windows-1252
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return None
+
+
 def public(v, admin=False):
-    out = {k: v[k] for k in ("id", "title", "folder", "size", "ext", "added", "dur")}
+    out = {k: v[k] for k in ("id", "title", "folder", "size", "ext", "added", "dur", "resume", "subs")}
     if admin:
         out["file"] = v["file"]
     return out
@@ -477,6 +551,13 @@ def register(app, log):
         resp = send_file(v["_path"], mimetype=TYPES.get("." + v["ext"], "video/mp4"), conditional=True, max_age=3600)
         resp.headers["Accept-Ranges"] = "bytes"
         return resp
+
+    @app.route("/api/cinema/subs/<vid>")
+    def cinema_subs(vid):
+        text = subtitles(vid) if re.match(r"^[0-9a-f]{16}$", vid) else None
+        if text is None:
+            abort(404)
+        return Response(text, mimetype="text/plain; charset=utf-8", headers={"Cache-Control": "max-age=300"})
 
     @app.route("/api/cinema/live")
     def cinema_live():
