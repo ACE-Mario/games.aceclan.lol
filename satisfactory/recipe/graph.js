@@ -44,10 +44,13 @@
     for (const k in plan.raw) add({ key: "m:" + k, kind: "res", title: name(k), sub: "Mined", ins: [], outs: [{ item: k, rate: plan.raw[k] }] });
     for (const k in plan.fed) add({ key: "h:" + k, kind: "have", title: name(k), sub: "From your other lines", ins: [], outs: [{ item: k, rate: plan.fed[k] }] });
     for (const r of plan.recipes) {
-      const rec = data.recipes[r.id], f = (60 / rec.t) * r.machines, b = data.buildings[rec.b];
-      add({ key: "r:" + r.id, kind: "recipe", id: r.id, alt: !!rec.alt, title: rec.n, sub: machinesText(r.machines, b ? b[0] : rec.b),
-        power: r.power, machines: r.machines,
-        ins: rec.i.map(([it, n]) => ({ item: it, rate: n * f })), outs: rec.p.map(([it, n]) => ({ item: it, rate: n * f })) });
+      // r.sloops: the plan put a full set of Somersloops in each of these machines, so they make twice as much.
+      // The same recipe can then show up twice (with and without), so those get their own key
+      const rec = data.recipes[r.id], f = (60 / rec.t) * r.machines, b = data.buildings[rec.b], boost = r.sloops ? 2 : 1;
+      add({ key: "r:" + r.id + (r.sloops ? "@s" : ""), kind: "recipe", id: r.id, alt: !!rec.alt, title: rec.n,
+        sub: machinesText(r.machines, b ? b[0] : rec.b) + (r.sloops ? ` with ${r.sloops} Somersloop${r.sloops > 1 ? "s" : ""} each` : ""),
+        power: r.power, machines: r.machines, sloops: r.sloops || 0,
+        ins: rec.i.map(([it, n]) => ({ item: it, rate: n * f })), outs: rec.p.map(([it, n]) => ({ item: it, rate: n * f * boost })) });
     }
     for (const k in plan.out) add({ key: "o:" + k, kind: "out", title: name(k), sub: "Wanted", ins: [{ item: k, rate: plan.out[k] }], outs: [] });
     for (const k in plan.spare) add({ key: "s:" + k, kind: "spare", title: name(k), sub: data.items[k] && data.items[k][1] ? "Leftover (feed back or store)" : "Leftover (sink it)", ins: [{ item: k, rate: plan.spare[k] }], outs: [] });

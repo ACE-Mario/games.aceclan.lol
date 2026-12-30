@@ -567,3 +567,70 @@ details.step[open] summary { margin-bottom: 8px; }
 .mw, .mlab, .mn { transition: opacity .12s; }
 .mbar .mzoom { min-width: 48px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mn .mh .msub { color: var(--muted); font-weight: 500; }
+
+/* ---------------- Dec 30 deep pass ---------------- */
+/* semantic zoom: far out (under 45 %) a tile is just its product, the count and the building, drawn big so it
+   still reads at Fit; between 45 and 75 % the small print (empty limit boxes, belt numbers) steps back */
+.mn .mfar { display: none; }
+.mhost.zfar .mn .mc, .mhost.zfar .mn .ml, .mhost.zfar .mn .mp em, .mhost.zfar .mn .mh { visibility: hidden; }
+.mhost.zfar .mn .mfar { display: flex; position: absolute; inset: 0; flex-direction: column; align-items: center; justify-content: center; gap: 4px; pointer-events: none;
+  background: color-mix(in srgb, var(--bc) 14%, transparent); border-radius: inherit; }
+.mhost.zfar .mn .mfar .fi .ico { width: 64px; height: 64px; }
+.mhost.zfar .mn .mfar b { font: 700 54px/1 var(--display); color: var(--text); }
+.mhost.zfar .mn .mfar small { font: 700 30px var(--body); color: var(--text-2); max-width: 92%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mhost.zfar .mn:not(.recipe) .mfar .fi .ico { width: 48px; height: 48px; }
+.mhost.zfar .mn:not(.recipe) .mfar b { font-size: 40px; }
+.mhost.zfar .mn:not(.recipe) .mfar small { font-size: 22px; }
+.mhost.zfar .mlab { display: none; }
+.mhost.zfar .mw { stroke-width: 6; }
+.mhost.zfar .mn.built .mfar::after { content: "✓"; position: absolute; top: 6px; right: 10px; font: 700 34px var(--display); color: var(--green, #6fd48b); }
+.mhost.zmid .mlab b { font-size: 13px; }
+/* the limit box only looks like a box when it's used, hovered, selected or being typed in (44 empty grey bars on a
+   big board were most of the clutter) */
+.mn .ml input:placeholder-shown:not(:focus) { background: transparent; border-color: transparent; color: var(--muted); }
+.mn .ml input:placeholder-shown:not(:focus)::placeholder { color: transparent; }
+.mn:hover .ml input:placeholder-shown::placeholder, .mn.sel .ml input:placeholder-shown::placeholder { color: var(--muted); }
+.mn:hover .ml input:placeholder-shown, .mn.sel .ml input:placeholder-shown { border: 1px dashed var(--line-strong); }
+.mhost.zmid .mn:not(:hover):not(.sel) .ml input:placeholder-shown { visibility: hidden; }
+/* built tiles: a tick and dimmed, so what's left to build stands out */
+.mn.built { opacity: .6; }
+.mn.built:hover, .mn.built.sel { opacity: 1; }
+.mn .mbuilt { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--green, #6fd48b); color: #0d1a10; font: 800 11px var(--body); flex: none; }
+.sbuilt { margin: 2px 0 12px; font-size: 12.5px; color: var(--text-2); }
+.sbuilt .sbar { height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; margin-bottom: 5px; }
+.sbuilt .sbar i { display: block; height: 100%; background: var(--green, #6fd48b); border-radius: inherit; }
+.sbuilt b { color: var(--text); }
+/* summary folds away to a thin strip */
+.summary { position: relative; }
+.summary .sfold { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-2); font: 700 16px var(--body); cursor: pointer; }
+.summary .sfold:hover { color: var(--text); }
+.summary .sstrip { display: none; }
+.summary .scopy { margin-top: 14px; width: 100%; }
+.boardview:has(.summary.folded) { grid-template-columns: minmax(0, 1fr) 52px; }
+.summary.folded { padding: 46px 4px 10px; overflow: hidden; }
+.summary.folded > :not(.sfold):not(.sstrip) { display: none; }
+.summary.folded .sfold { left: 50%; right: auto; transform: translateX(-50%); }
+.summary.folded .sstrip { display: flex; flex-direction: column; align-items: center; gap: 0; cursor: pointer; text-align: center; }
+.summary.folded .sstrip b { font: 700 15px var(--display); color: var(--text); margin-top: 10px; }
+.summary.folded .sstrip span { font-size: 10px; color: var(--muted); }
+@media (max-width: 860px) { .summary.folded { padding: 10px 50px 10px 14px; } .summary.folded .sstrip { flex-direction: row; gap: 6px; align-items: baseline; } .summary.folded .sstrip b { margin: 0 0 0 8px; } .summary.folded .sfold { left: auto; right: 10px; transform: none; } }
+/* space held = the board moves wherever you drag */
+.mhost.spacepan, .mhost.spacepan * { cursor: grab !important; }
+/* toolbar: Tidy stands out a little (it's the "make it neat" button) */
+.mbar .mtidy { color: var(--gold); }
+/* chooser: recently placed recipes are marked */
+.mrec .mrecent { font-style: normal; font: 600 10px var(--body); color: var(--gold); margin-left: 6px; text-transform: uppercase; letter-spacing: .4px; }
+/* Best recipes: Somersloops */
+.slpick { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--text); }
+.slpick > span { flex: 1; }
+.slpick small { display: block; color: var(--muted); font-size: 11.5px; }
+.slpick input { width: 70px; text-align: center; }
+.kpi.sl { display: inline-flex; align-items: center; gap: 5px; background: rgba(141, 77, 255, .16); }
+.kpi.sl .ico, .slrow .ico { width: 16px; height: 16px; }
+.slrow { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 12px; color: #c9a8ff; }
+tr.slooped td:first-child { box-shadow: inset 3px 0 0 #8d4dff; }
+/* My recipes: read a save file */
+.btn.gold { background: var(--gold); color: #1a1408; border-color: transparent; font-weight: 700; }
+.note.good { color: var(--text-2); background: rgba(111, 212, 139, .1); border: 1px solid rgba(111, 212, 139, .25); padding: 8px 10px; border-radius: 10px; }
+.linkbtn { border: 0; background: none; color: var(--gold); font: inherit; text-decoration: underline; cursor: pointer; padding: 0; }
+#readSave { margin-top: 10px; }

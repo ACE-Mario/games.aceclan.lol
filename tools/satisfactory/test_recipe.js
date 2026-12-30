@@ -46,6 +46,16 @@ const pw = P.plan({ targets: [{ item: "Motor", rate: 10 }], goal: "power" });
 const rs = P.plan({ targets: [{ item: "Motor", rate: 10 }] });
 assert(pw.power <= rs.power + 1e-6, "power goal should use the least power");
 
+// Somersloops: 8 spare ones cut the HMF plan's raw resources, are never over-spent, and each machine that gets
+// them holds a full set (whole machines only), with every item still balancing
+const sl8 = P.plan({ targets: [{ item: "ModularFrameHeavy", rate: 10 }], off: alts, sloops: 8 });
+const sl0 = P.plan({ targets: [{ item: "ModularFrameHeavy", rate: 10 }], off: alts });
+assert(sl8.score < sl0.score * 0.9, "8 Somersloops should save at least 10% on HMF");
+assert(sl8.sloops > 0 && sl8.sloops <= 8, "Somersloops used: " + sl8.sloops);
+for (const q of sl8.recipes) if (q.sloops) { near(q.machines, Math.round(q.machines), q.id + " whole machines"); assert.strictEqual(q.sloops, P.SLOOPS[data.recipes[q.id].b]); }
+for (const [it, f] of Object.entries(sl8.flow)) assert(f.made + f.mined + f.fed - f.used - f.out > -1e-2, `${it} doesn't balance with Somersloops`);
+assert.strictEqual(P.plan({ targets: [{ item: "ModularFrameHeavy", rate: 10 }], off: alts, sloops: 0 }).sloops, 0);
+
 // research: every wire recipe comes back, ranked; the forced recipe is the one used
 const list = P.research("Wire", { rate: 60 });
 assert.strictEqual(list.length, P.made.Wire.length);
@@ -102,3 +112,54 @@ res = MC.calc({ nodes: [{ id: 1, type: "miner", item: "IronIngot", limit: "60" }
   edges: [{ id: "a", from: 1, fp: 0, to: 2, tp: 0 }, { id: "b", from: 2, fp: 0, to: 3, tp: 0 }, { id: "c", from: 2, fp: 1, to: 4, tp: 0 }] }, data, "full");
 assert.deepStrictEqual([res.flows.b, res.flows.c], [40, 20], "priority output first");
 console.log("factory board calculator ok");
+
+// Tidy (tidy.js): a plan laid out as the board does it, then tidied: no tiles overlap and belt crossings drop a lot
+{
+  const T = require(path.join(ROOT, "satisfactory/recipe/tidy.js")), Gr = require(path.join(ROOT, "satisfactory/recipe/graph.js")).AceGraph;
+  const MC = require(path.join(ROOT, "satisfactory/recipe/modelcalc.js"));
+  // the same tile sizes as modeler.js (W, WS, HEAD, ROWH, BODY, FOOT)
+  const ports = (n) => MC.ports(n, data), width = (n) => (n.type === "recipe" ? 262 : 158);
+  const bodyH = (n) => { const q = ports(n); return Math.max(92, 8 + 38 * Math.max(q.ins.length, q.outs.length)); };
+  const geom = { width, height: (n) => 26 + bodyH(n) + 38, portY: (n, side, k) => { const c = ports(n)[side === "in" ? "ins" : "outs"].length; return 26 + (bodyH(n) - 38 * c) / 2 + 38 * k + 19; } };
+  let before = 0, after = 0;
+  for (const item of ["ModularFrameHeavy", "Computer", "MotorLightweight", "SpaceElevatorPart_5"]) {
+    const m = Gr.model(P.plan({ targets: [{ item, rate: 5 }] }), data); Gr.layout(m);
+    const ids = new Map(), nodes = [], edges = [];
+    m.nodes.forEach((g, i) => { if (g.kind === "recipe" && !(g.machines > 1e-4)) return; if (g.key === "o:Power") return;
+      const n = g.kind === "recipe" ? { type: "recipe", recipe: g.id } : g.kind === "res" || g.kind === "have" ? { type: "miner", item: g.key.slice(2) } : { type: "out", item: g.key.slice(2), tag: g.kind === "spare" ? "spare" : "" };
+      Object.assign(n, { id: i + 1, x: Math.round(g.x * 1.15), y: Math.round(g.y * 1.1) }); nodes.push(n); ids.set(g.key, n.id); });
+    m.edges.forEach((e, i) => { if (ids.has(e.from.key) && ids.has(e.to.key)) edges.push({ id: "e" + i, from: ids.get(e.from.key), fp: e.fi, to: ids.get(e.to.key), tp: e.ti }); });
+    const r = T.layout(nodes, edges, geom, { grid: 20 });
+    before += r.before; after += r.crossings;
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) { const a = nodes[i], c = nodes[j];
+      assert(!(a.x < c.x + width(c) && c.x < a.x + width(a) && a.y < c.y + geom.height(c) && c.y < a.y + geom.height(a)), `${item}: tiles ${a.id} and ${c.id} overlap`); }
+    // raw resources sit in the first column, the wanted product in the last
+    const xs = nodes.map((n) => n.x), out = nodes.find((n) => n.type === "out" && !n.tag && n.item === item);
+    assert(out && out.x === Math.max(...xs), `${item}: product should be on the right`);
+  }
+  assert(after < before * 0.7, `tidy should cut belt crossings by 30%+ (${before} -> ${after})`);
+  console.log(`board tidy ok (belt crossings ${before} -> ${after})`);
+}
+
+// reading unlocked alternates out of a save file (savealts.js): a made-up save with the real layout, a short header
+// and two zlib chunks (one with the 1.0 chunk header, one with the older one), with a recipe name split across them
+(async () => {
+  const zlib = require("zlib"), SA = require(path.join(ROOT, "satisfactory/recipe/savealts.js"));
+  const world = Buffer.from("....../Game/FactoryGame/Recipes/Constructor/Alternate/Recipe_Alternate_Screw.Recipe_Alternate_Screw_C...."
+    + "/Game/x/Recipe_IronPlate.Recipe_IronPlate_C..../Game/x/Recipe_Alternate_Concrete.Recipe_Alternate_Concrete_C.."
+    + "/Game/x/Recipe_PureAluminumIngot.Recipe_PureAluminumIngot_C....Recipe_Alternate_NotInTheData_C..", "latin1");
+  const cut = world.indexOf("Recipe_Alternate_Concrete_C") + 9;           // split inside a name
+  const chunk = (raw, v2) => {
+    const z = zlib.deflateSync(raw), h = Buffer.alloc(v2 ? 49 : 48), u64 = (o, v) => { h.writeUInt32LE(v, o); h.writeUInt32LE(0, o + 4); };
+    h.writeUInt32LE(0x9e2a83c1, 0); h.writeUInt32LE(v2 ? 0x22222222 : 0, 4); u64(8, 131072);
+    const at = v2 ? 17 : 16; if (v2) h.writeUInt8(3, 16);
+    u64(at, z.length); u64(at + 8, raw.length); u64(at + 16, z.length); u64(at + 24, raw.length);
+    return Buffer.concat([h, z]);
+  };
+  const file = Buffer.concat([Buffer.from("header: save name, map, play time....", "latin1"), chunk(world.subarray(0, cut), true), chunk(world.subarray(cut), false)]);
+  const res = await SA.read(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), data);
+  assert.deepStrictEqual(res.ids, ["Alternate_Concrete", "Alternate_Screw", "PureAluminumIngot"]);
+  assert.strictEqual(res.chunks, 2);
+  await assert.rejects(SA.read(new ArrayBuffer(100), data), /doesn't look like/);
+  console.log("save file alternates ok");
+})().catch((e) => { console.error(e); process.exit(1); });
