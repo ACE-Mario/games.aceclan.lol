@@ -402,13 +402,16 @@ class Hangout:
                 return data or {"error": f"The clan stats API isn't answering ({type(e).__name__})."}
             roster = members if isinstance(members, list) else members.get("members", [])
             data = {
-                "records": [{k: r.get(k) for k in ("key", "label", "value", "member", "riotId", "line", "queue", "win", "at")}
+                # "match" lets a plaque link straight to that game on aceclan.lol/stats
+                "records": [{k: r.get(k) for k in ("key", "label", "value", "member", "riotId", "line", "queue", "win", "at", "match")}
                             | {"champ": (r.get("champ") or {}).get("name", "")} for r in stats.get("records", [])],
                 "leaderboard": [{"key": b.get("key"), "label": b.get("label"), "high": b.get("higherIsBetter", True),
                                  "rows": [{"member": r.get("member"), "riotId": r.get("riotId"), "value": r.get("value"),
                                            "games": r.get("games")} for r in b.get("rows", [])]}
                                 for b in stats.get("leaderboard", [])],
                 "multikills": stats.get("multikills") or {},
+                # clan totals and the next round number for each (the milestones board over the leaderboards)
+                "milestones": ((stats.get("more") or {}).get("milestones") or {}) if isinstance(stats.get("more"), dict) else {},
                 "members": [{"id": m.get("id"), "name": m.get("name"), "riotId": m.get("riotId"),
                              "rank": ((m.get("league") or {}).get("solo") or {}).get("rank") if isinstance(m.get("league"), dict) else None,
                              "tier": ((m.get("league") or {}).get("solo") or {}).get("tier") if isinstance(m.get("league"), dict) else None,
@@ -416,6 +419,9 @@ class Hangout:
                              "main": (((m.get("league") or {}).get("topChamps") or [{}])[0] or {}).get("name") if isinstance(m.get("league"), dict) else None,
                              "valorant": (m.get("valorant") or {}).get("rank") if isinstance(m.get("valorant"), dict) else None}
                             for m in roster],
+                # games and win rate per member from the stats answer (their banner and their trophy card)
+                "played": {r.get("member"): {"games": r.get("games"), "winRate": r.get("winRate")}
+                           for r in stats.get("members") or [] if isinstance(r, dict) and r.get("member")},
                 "updated": int(time.time()),
             }
             self._clan = (time.time(), data)

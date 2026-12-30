@@ -272,7 +272,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 | Lounge (arrival) | `lounge.js` | |
 | Hallway (door per room) | `hallway.js` | |
 | Arcade (cabinet per party game) | `arcade.js` | |
-| Trophy Room (best League games) | `trophies.js` | clan API via `/api/hangout/lookup/clan` |
+| Trophy Room (clan records, leaderboards, member banners, trophy table, multikills + milestones boards; NEW ribbons from localStorage `ace.trophies.seen`) | `trophies.js` | clan API via `/api/hangout/lookup/clan` (records with match ids, leaderboard, multikills, milestones, members, played) |
 | History Hall (month by month) | `history.js` | `server/history_hall.py` |
 | Casino (3D tables) | `casino.js` | casino tables |
 | Card Room (poker + canasta felts) | `cardroom.js` | `games/cardroom.py` |
