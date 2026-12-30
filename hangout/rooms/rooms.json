@@ -11,7 +11,7 @@
     { "id": "cinema", "name": "Cinema", "v": "20261224p" },
     { "id": "tabletop", "name": "Tabletop", "v": "20261223sr" },
     { "id": "studio", "name": "Game Show Studio", "v": "20261224p" },
-    { "id": "maproom", "name": "Campaign Map Room", "v": "20261223sr" },
+    { "id": "maproom", "name": "Campaign Map Room", "v": "20261229mr" },
     { "id": "dubbooth", "name": "Dub Off Booth", "v": "20261229db" },
     { "id": "history", "name": "History Hall", "v": "20261229h" },
     { "id": "dungeon", "name": "Walk-in Dungeon", "v": "20261223dt" },

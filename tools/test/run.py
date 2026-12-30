@@ -206,6 +206,8 @@ TESTS = [
          "3 browsers + a bot play a short Out of Context game: room prompt, reveal, laughs, vote, awards", needs="server", timeout=600),
     Test("tabletop-fog", {"pr"}, py("server/playtest/tabletop_drag_leak.py"),
          "Tabletop drags never reveal hidden or fogged monsters", needs="server", timeout=120),
+    Test("maproom-route", {"pr"}, py("server/playtest/maproom_route.py"),
+         "World map route, place looks and notes for the Campaign Map Room (players only see found places)", needs="server", timeout=120),
     Test("tabletop-rules", {"pr"}, py("server/playtest/tabletop_dec29_fixes.py"),
          "Tabletop: fog-safe new tokens, cutscenes end, handed-over tokens, own initiative, private DM ruler, sheet notes",
          needs="server", timeout=120),
