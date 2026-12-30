@@ -7,6 +7,7 @@
   "bot_fill": 4,
   "options": [
     {"key": "rounds", "label": "Rounds", "choices": [["1", "1 invention each"], ["2", "2 inventions each"], ["3", "3 inventions each"]]},
+    {"key": "funding", "label": "When investors invest", "choices": [["end", "After all the pitches (one funding screen)"], ["each", "Straight after each pitch"]]},
     {"key": "draw", "label": "Time to sketch", "choices": [["150", "2 min 30"], ["210", "3 min 30"], ["100", "1 min 40 (quick)"]]},
     {"key": "pitch", "label": "Pitch length", "choices": [["60", "60 seconds"], ["90", "90 seconds"], ["40", "40 seconds"]]}
   ],
@@ -16,15 +17,16 @@
     "draw": "Sketch your invention",
     "pitch": "Pitch time",
     "invest": "Investors decide",
+    "fund": "Fund the inventions",
     "deals": "The deals"
   },
   "rules": [
     "Everyone starts by writing <b>two everyday problems</b> that need fixing. Then you're dealt three: two written by other players (never your own) and one backup from the game. Keep the one you'd most like to fix.",
     "Sketch the invention that fixes it on your napkin, give it a name and a one-line slogan. You can add three <b>selling points</b> to help your pitch.",
-    "Then the pitches: one inventor at a time shows their napkin and sells it <b>out loud</b> (in your call or across the room). Investors can send questions and react while they talk.",
-    "After each pitch the investors make a <b>sealed offer</b> from their $1M budget for the round. Nobody sees anyone's offers until the deals at the end of the round.",
+    "Then the pitches: one inventor at a time shows their napkin and sells it <b>out loud</b> (in your call or across the room). They click through their selling points one by one and can point at their napkin with a <b>laser pointer</b>. Investors send questions and react while they talk.",
+    "Once everyone has pitched, the investors <b>split their $1M</b> for the round across the other inventions on one screen (or, with the leader's other setting, make a sealed offer straight after each pitch). Nobody sees anyone's offers until the deals.",
     "You score every dollar your invention raises. The invention that raises the most <b>goes to market</b>: everyone who backed it gets half their stake back as a bonus.",
-    "Richest inventor after the last round wins."
+    "Richest inventor after the last round wins, and the end screen hands out a few awards."
   ],
   "made_with": "gamekit 2026-12-27"
 }

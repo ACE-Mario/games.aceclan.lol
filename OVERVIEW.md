@@ -225,11 +225,17 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `napkin/`: Back of the Napkin, invention pitch game (Game Kit, rounds of: everyone writes 2 problems (`write` move),
   then picks 1 of 3: 2 written by two OTHER players (random circle in `end_write`) + 1 backup from `problems.txt`, sketch an
   invention on a napkin (Relay's `../relay/pad.js`; strokes as `relay` live messages, `mine` move restores the draft), name +
-  slogan + 3 selling points, pitch it out loud one by one while others ask questions / react, sealed offers from a $1M budget
-  per round, deals reveal: inventors score what they raised, top raiser goes to market = backers get half their stake back;
-  end screen gallery of every napkin). `napkin.js` page, `host.js` host voice (plays `voice/<id>.ogg` from `voice/lines.json`
-  when recorded, silent otherwise; lobby "Hear how to play"), `bots.txt` bot names/slogans/questions + `[problem]` list bots write. `napkin.py`. Browser
-  test: `node server/playtest/napkin_browsers.js [w h]` (3 browsers + 1 bot, local server on 5050)
+  slogan + 3 selling points, pitch it out loud one by one (`reveal` move = the inventor's clicker for selling points,
+  laser pointer dot as `relay` live messages passed to the room, `spot` move puts a question in the spotlight) while
+  others ask questions / react (reactions float up over the napkin). Then funding, game.json option `funding`: `end`
+  (default) = one `fund` screen after the last pitch, everyone splits their $1M over the other inventions (`fund` move,
+  thumbnails from the pitches; `napkins` move refills them after a reload); `each` = the old sealed `offer` after every
+  pitch. Deals reveal smallest raise first with counting amounts: inventors score what they raised, top raiser goes to
+  market = backers get half their stake back. End screen: awards from `s["stats"]` (`awards()`: biggest raise, shark,
+  crowd favourite, most grilled, lawsuit pending, ahead of its time) + gallery of every napkin). `napkin.js` page,
+  `host.js` host voice (plays `voice/<id>.ogg` from `voice/lines.json` when recorded, silent otherwise; lobby "Hear how
+  to play"), `bots.txt` bot names/slogans/questions + `[problem]` list bots write. `napkin.py`. Browser test:
+  `node server/playtest/napkin_browsers.js [w h]` (3 browsers + 1 bot; `napkin-browsers` in `tools/test/run.py long`)
 - `readroom/`: Read the Room, guess-your-friends game made with the Game Kit (`game.json`, page `readroom.js` on `shared/kit.js`):
   rounds take turns The Crowd (pick the answer most of the room picks; "most likely" voting is Yearbook's, not here),
   The Hot Seat (one player answers about themselves, the rest guess; people get hot seats before bots) and The Split

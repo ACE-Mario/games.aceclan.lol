@@ -8,13 +8,19 @@ An invention pitch party game. Each round:
   draw     everyone sketches an invention that fixes it on a "napkin" (a drawing pad), names it, writes a
            slogan and up to three selling points                                            (everyone at once)
   pitch    one inventor at a time: their napkin goes up on the big screen and they sell it OUT LOUD (voice
-           call or same room). Investors can send short questions and tap reactions while they talk  (a turn)
-  invest   straight after each pitch, every other player makes a SEALED offer from the round's $1M budget.
-           Nobody sees anyone's offers until the deals                                        (everyone at once)
+           call or same room). The inventor clicks through their selling points one at a time (like a slide
+           clicker), can point at bits of the napkin with a laser pointer, and can put an investor's question
+           in the spotlight. Investors send short questions and tap reactions while they talk  (a turn)
+  fund     (default) once EVERY invention has been pitched, every player splits the round's $1M budget across
+           the other inventions on one screen. Seeing them all side by side means the first pitch isn't
+           starved and the last one doesn't get everyone's leftovers                        (everyone at once)
+  invest   (the "straight after each pitch" option instead of fund) after each pitch, every other player makes
+           a SEALED offer from what's left of their $1M. Nobody sees anyone's offers until the deals
   deals    after the last pitch: every invention's money is revealed. Inventors score what they raised. The
            top raiser "goes to market" and everyone who backed it gets half their stake back as a bonus
 
-Richest player after the last round wins. Money is counted in thousands ($1M budget = 1000), so the scores are
+Richest player after the last round wins. The end screen also hands out a few awards from what happened
+(crowd favourite, the shark who backed the hits, the most grilled inventor ...). Money is counted in thousands ($1M budget = 1000), so the scores are
 whole numbers like every other kit game.
 
 Pen strokes don't go through moves (they're checked by server/games/drawing.py, shared with Sketch and Relay): a move sends a fresh view to every player, which is far too much for a
@@ -38,12 +44,15 @@ WRITE_SECONDS = 60            # time to write your two problems
 WRITE_EACH = 2                # problems each player writes (and is dealt from other players) per round
 PROBLEM_MAX = 90              # longest problem, in characters
 PICK_SECONDS = 30             # time to choose a problem
-INVEST_SECONDS = 25           # time to make an offer after each pitch
+INVEST_SECONDS = 25           # time to make an offer after each pitch ("each" funding)
+FUND_SECONDS = 40             # the end-of-round funding screen: this long ...
+FUND_EACH = 6                 # ... plus this long for every invention on it
 DEALS_SECONDS = 14            # how long the deals stay up before the next round
 BOT_PITCH = 14                # a bot "pitches" for this long (its selling points are on screen), then hands over
 MAX_ASKS = 12                 # questions shown per pitch
 ASKS_EACH = 3                 # ... and per investor
 REACTIONS = ("want", "ooh", "hmm", "yikes")   # "Take my money", "Ooh", "Hmm...", "Lawsuit waiting to happen"
+FUNDING = ("end", "each")     # game.json's "funding" option: one funding screen after all pitches, or after each
 
 
 class BackOfTheNapkin(KitGame):
@@ -77,6 +86,8 @@ class BackOfTheNapkin(KitGame):
             return f"problems.txt needs at least {n * 3} problems for {n} players."
         s["pub"].update(rounds=rounds, budget=BUDGET, gallery=[], stage=None, deals=None)
         s["used"] = []                          # problems already dealt this game, so nobody gets one twice
+        # Running totals for the end-screen awards, per seat (see awards()).
+        s["stats"] = [{"want": 0, "yikes": 0, "asked": 0, "bonus": 0, "best": 0, "flops": 0} for _ in range(n)]
         self.new_round(room, s)
 
     def new_round(self, room, s):
@@ -85,9 +96,10 @@ class BackOfTheNapkin(KitGame):
         s["ink"] = [[] for _ in range(n)]       # everyone's napkin strokes (drafts until the pitch)
         s["pitch"] = [None] * n                 # name / slogan / selling points, once handed in
         s["offers"] = [{} for _ in range(n)]    # offers[inventor][investor seat] = $k (sealed until the deals)
+        s["buzz"] = [None] * n                  # each pitch's reactions once it's over (bots fund by them)
         for seat in range(n):
             s["hidden"][seat] = {"deal": [], "from": [], "problem": None, "by": None, "wallet": BUDGET, "offers": {}}
-        s["pub"].update(stage=None, deals=None, pitched=[], order=[])
+        s["pub"].update(stage=None, deals=None, pitched=[], order=[], fund=None, spot=None)
         self.say(s, f"Round {s['round']}: everyone writes {WRITE_EACH} problems that need fixing.")
         self.phase(s, "write", seconds=WRITE_SECONDS, everyone=True)
 
@@ -168,12 +180,23 @@ class BackOfTheNapkin(KitGame):
     # Sketch: strokes arrive as live messages (relay), the name/slogan/selling points as the "submit" move
     # ==========================================================================================================
     def relay(self, room, pid, data):
-        """A piece of a player's napkin. Kept as their draft; nothing is passed on to anyone (returns None)."""
+        """While sketching: a piece of a player's napkin, kept as their draft and passed on to nobody (None).
+        While pitching: the inventor's laser pointer, passed on to everyone in the room."""
         s = room.state
-        if not self.in_game(s) or s.get("phase") != "draw":
+        if not self.in_game(s):
             return None
         seat = self.seat_of(s, pid)
         if seat is None:
+            return None
+        if s.get("phase") == "pitch" and data.get("k") == "laser":
+            # The inventor's laser pointer on their napkin: passed straight on to everyone (never stored).
+            if seat != s.get("turn"):
+                return None
+            if data.get("off"):
+                return {"laser": None}
+            x, y = self.num(data, "x", 0, 1000), self.num(data, "y", 0, 750)
+            return {"laser": [x, y]} if x is not None and y is not None else None
+        if s.get("phase") != "draw":
             return None
         drawing.apply(s["ink"][seat], data)   # checked and kept by the shared stroke rules (drawing.py)
         return None
@@ -209,22 +232,35 @@ class BackOfTheNapkin(KitGame):
     # ==========================================================================================================
     # Pitches
     # ==========================================================================================================
-    def invention(self, s, seat):
-        """One invention as everyone may see it (once it's being pitched)."""
+    def funding(self, s):
+        """"end" (one funding screen after all the pitches, the default) or "each" (an offer after every pitch)."""
+        v = self.option(s, "funding")
+        return v if v in FUNDING else "end"
+
+    def invention(self, s, seat, shown=None):
+        """One invention as everyone may see it (once it's being pitched). shown: how many selling points are
+        out so far (the inventor clicks through them during the pitch); None = all of them."""
         p = s["pitch"][seat] or {}
+        points = p.get("points", [])
         return {"seat": seat, "round": s["round"], "problem": s["hidden"][seat]["problem"],
-                "by": s["hidden"][seat].get("by"), "name": p.get("name", ""),
-                "slogan": p.get("slogan", ""), "points": p.get("points", []), "strokes": s["ink"][seat]}
+                "by": s["hidden"][seat].get("by"), "name": p.get("name", ""), "slogan": p.get("slogan", ""),
+                "points": points if shown is None else points[:shown], "total": len(points),
+                "strokes": s["ink"][seat]}
 
     def next_pitch(self, room, s):
         done = s["pub"]["pitched"]
         left = [i for i in s["pub"]["order"] if i not in done]
         if not left:
-            self.deals(room, s)
+            if self.funding(s) == "end":
+                self.fund(room, s)
+            else:
+                self.deals(room, s)
             return
         seat = left[0]
-        s["pub"]["stage"] = self.invention(s, seat)
-        s["pub"].update(asks=[], reacts={k: 0 for k in REACTIONS})
+        # People click through their selling points while they talk; a bot can't talk, so its are all out at once.
+        shown = len((s["pitch"][seat] or {}).get("points", [])) if self.is_bot(room, s["seats"][seat]) else 0
+        s["pub"]["stage"] = self.invention(s, seat, shown)
+        s["pub"].update(asks=[], reacts={k: 0 for k in REACTIONS}, spot=None)
         s["chat_due"] = time.time() + random.uniform(3, 6)
         self.say(s, f"{self.who(room, s, seat)} pitches {s['pub']['stage']['name']}.")
         self.start_turn(room, s, seat, phase="pitch", seconds=int(self.option(s, "pitch")))
@@ -233,6 +269,25 @@ class BackOfTheNapkin(KitGame):
     def done(self, room, s, seat, data):
         """The inventor finished talking early."""
         self.end_phase(room, s)
+
+    @move("reveal", turn=True, phase="pitch")
+    def reveal(self, room, s, seat, data):
+        """The inventor's clicker: put the next selling point on the big screen."""
+        st = s["pub"]["stage"]
+        points = (s["pitch"][seat] or {}).get("points", [])
+        if len(st["points"]) >= len(points):
+            return "That's all your selling points."
+        st["points"] = points[:len(st["points"]) + 1]
+        return None
+
+    @move("spot", turn=True, phase="pitch")
+    def spot(self, room, s, seat, data):
+        """The inventor puts one investor question in the spotlight ("now answering"), or takes it off again."""
+        i = self.num(data, "value", 0, MAX_ASKS - 1)
+        if i is None or i >= len(s["pub"]["asks"]):
+            return "Pick a question."
+        s["pub"]["spot"] = None if s["pub"].get("spot") == i else i
+        return None
 
     @move("ask", phase="pitch", watchers=True)
     def ask(self, room, s, seat, data):
@@ -259,9 +314,24 @@ class BackOfTheNapkin(KitGame):
         return None
 
     def end_pitch(self, room, s):
-        """Pitch over: the investors make their sealed offers. The inventor counts as answered straight away."""
+        """Pitch over. Every selling point goes up (in case they never clicked through), the reactions are noted
+        for the awards and the bots, then: the investors make their sealed offers ("each"), or the next inventor
+        is up (the default "end": everyone funds after the last pitch)."""
+        inventor = s["pub"]["stage"]["seat"]
+        s["pub"]["stage"] = self.invention(s, inventor)
+        s["pub"]["spot"] = None
+        r = s["pub"]["reacts"]
+        s["buzz"][inventor] = dict(r)
+        st = s["stats"][inventor]
+        st["want"] += r["want"]
+        st["yikes"] += r["yikes"]
+        st["asked"] += len(s["pub"]["asks"])
+        if self.funding(s) == "end":
+            s["pub"]["pitched"].append(inventor)
+            self.next_pitch(room, s)
+            return
         self.phase(s, "invest", seconds=INVEST_SECONDS, everyone=True)
-        s["answers"][str(s["pub"]["stage"]["seat"])] = "pitching"
+        s["answers"][str(inventor)] = "pitching"
 
     # ==========================================================================================================
     # Sealed offers
@@ -293,6 +363,66 @@ class BackOfTheNapkin(KitGame):
         self.next_pitch(room, s)
 
     # ==========================================================================================================
+    # The funding screen (default): after the last pitch, everyone splits their $1M across the other inventions
+    # ==========================================================================================================
+    def fund(self, room, s):
+        """Every invention of the round on one screen (no drawings: the pages kept those from the pitches, and the
+        "napkins" move hands them out after a reload)."""
+        order = s["pub"]["order"]
+        s["pub"]["stage"] = None
+        s["pub"]["fund"] = [{k: v for k, v in self.invention(s, i).items() if k != "strokes"} for i in order]
+        self.say(s, "Every pitch is in. Investors, split your million.")
+        self.phase(s, "fund", seconds=FUND_SECONDS + FUND_EACH * len(order), everyone=True)
+        # Someone with nothing to fund (nobody else pitched) counts as done straight away.
+        for seat in self.in_seats(s):
+            if not [i for i in order if i != seat]:
+                s["answers"][str(seat)] = {}
+
+    @move("napkins", phase="fund")
+    def napkins(self, room, s, seat, data):
+        """This round's drawings, for a page that missed the pitches (a reload). Answers with data, changes nothing."""
+        return {"napkins": {str(i): s["ink"][i] for i in s["pub"]["order"]}}
+
+    @move("fund", phase="fund")
+    def fund_move(self, room, s, seat, data):
+        """Hand in your split: {"split": {inventor seat: $k}}. Steps of $50k, never your own, at most $1M in all.
+        You can hand in again until the clock runs out (or everyone's in)."""
+        raw = data.get("split") if isinstance(data.get("split"), dict) else None
+        if raw is None:
+            return "Split your money first."
+        split, total = {}, 0
+        for key, v in raw.items():
+            inv = self.num({"k": key}, "k", 0, len(s["seats"]) - 1)
+            amount = self.num({"v": v}, "v", 0, BUDGET)
+            if inv is None or amount is None or inv not in s["pub"]["order"]:
+                return "That's not one of this round's inventions."
+            if inv == seat and amount:
+                return "You can't invest in your own invention."
+            if amount % STEP:
+                return f"Offers go up in steps of ${STEP}k."
+            if amount:
+                split[str(inv)] = amount
+                total += amount
+        if total > BUDGET:
+            return f"That's {money(total)}. You only have {money(BUDGET)}."
+        return self.answer(s, seat, split)
+
+    def end_fund(self, room, s):
+        for seat, split in self.answers(s).items():
+            if not isinstance(split, dict):
+                continue
+            me = s["hidden"][seat]
+            for key, amount in split.items():
+                inv = int(key)
+                if inv == seat or amount <= 0 or amount > me["wallet"]:
+                    continue
+                me["wallet"] -= amount
+                me["offers"][key] = amount
+                s["offers"][inv][seat] = amount
+        s["pub"]["fund"] = None
+        self.deals(room, s)
+
+    # ==========================================================================================================
     # The deals: reveal every offer, score, next round
     # ==========================================================================================================
     def deals(self, room, s):
@@ -304,9 +434,13 @@ class BackOfTheNapkin(KitGame):
             self.points(s, inv, raised[inv])
             backers = sorted(s["offers"][inv].items(), key=lambda kv: -kv[1])
             bonus = []
+            st = s["stats"][inv]
+            st["best"] = max(st["best"], raised[inv])
+            st["flops"] += not raised[inv]
             if inv in market:
                 for seat, amt in backers:
                     self.points(s, seat, amt // 2)
+                    s["stats"][seat]["bonus"] += amt // 2
                     bonus.append(seat)
             row = self.invention(s, inv)
             row.pop("strokes")                  # the gallery keeps the drawings separately, see below
@@ -329,10 +463,43 @@ class BackOfTheNapkin(KitGame):
     def end_deals(self, room, s):
         if s["round"] >= s["pub"]["rounds"]:
             s["pub"]["napkins"] = s.get("napkins", [])   # now the end screen can show every drawing
+            s["pub"]["awards"] = self.awards(room, s)
             self.win(room, s, self.top(s))
             return
         s["round"] += 1
         self.new_round(room, s)
+
+    def awards(self, room, s):
+        """A few awards for the end screen, from the running stats. Each goes to the one seat with the most of
+        something (nobody gets it on a tie for the top, or if nobody has any). [{key, title, seat, text}]"""
+        stats = s.get("stats") or []
+        gallery = s["pub"].get("gallery", [])
+        biggest = max(gallery, key=lambda g: g["raised"], default=None)
+
+        def most(key):
+            vals = [st[key] for st in stats]
+            top = max(vals, default=0)
+            return vals.index(top) if top > 0 and vals.count(top) == 1 else None
+
+        out = []
+
+        def add(key, title, seat, text):
+            if seat is not None:
+                out.append({"key": key, "title": title, "seat": seat, "text": text})
+
+        if biggest and biggest["raised"]:
+            add("raise", "Biggest raise", biggest["seat"], f"{biggest['name']}, {money(biggest['raised'])}")
+        seat = most("bonus")
+        add("shark", "The shark", seat, seat is not None and f"{money(stats[seat]['bonus'])} in bonuses from backing hits")
+        seat = most("want")
+        add("crowd", "Crowd favourite", seat, seat is not None and f"{stats[seat]['want']} × Take my money")
+        seat = most("asked")
+        add("grilled", "Most grilled", seat, seat is not None and f"{stats[seat]['asked']} questions from the investors")
+        seat = most("yikes")
+        add("lawsuit", "Lawsuit pending", seat, seat is not None and f"{stats[seat]['yikes']} × Lawsuit waiting to happen")
+        seat = most("flops")
+        add("ahead", "Ahead of its time", seat, seat is not None and f"{stats[seat]['flops']} invention(s) that raised nothing")
+        return out
 
     # ==========================================================================================================
     # What each player is sent on top of the kit's view
@@ -340,7 +507,10 @@ class BackOfTheNapkin(KitGame):
     def extra_view(self, room, s, seat):
         if not s.get("started") or seat is None or seat >= len(s.get("pitch", [])):
             return {}
-        return {"handedIn": s["pitch"][seat] is not None and s.get("phase") == "draw"}
+        out = {"handedIn": s["pitch"][seat] is not None and s.get("phase") == "draw"}
+        if s.get("phase") == "pitch" and s.get("turn") == seat:   # the inventor sees every point, out or not
+            out["myPoints"] = (s["pitch"][seat] or {}).get("points", [])
+        return out
 
     # ==========================================================================================================
     # Bots
@@ -361,6 +531,8 @@ class BackOfTheNapkin(KitGame):
             return "done", {}
         if phase == "invest":
             return "offer", {"value": self.bot_offer(s, seat)}
+        if phase == "fund":
+            return "fund", {"split": self.bot_split(s, seat)}
         return None
 
     def bot_problems(self, s):
@@ -385,6 +557,23 @@ class BackOfTheNapkin(KitGame):
             buzz = (r["want"] * 2 + r["ooh"] - r["yikes"]) / max(1, len(s["seats"]))
             share = max(0, min(.9, random.uniform(.2, 1.6) / len(to_come) + .12 * buzz))
         return int(wallet * share) // STEP * STEP
+
+    def bot_split(self, s, seat):
+        """A bot's funding screen: a gut feeling about each invention, nudged by how the room reacted to its pitch,
+        and most of its million spent (it keeps a little back now and then, like a nervous person would)."""
+        others = [i for i in s["pub"]["order"] if i != seat]
+        if not others:
+            return {}
+        n = max(1, len(s["seats"]))
+        weights = {}
+        for i in others:
+            r = s["buzz"][i] or {}
+            buzz = (r.get("want", 0) * 2 + r.get("ooh", 0) - r.get("yikes", 0)) / n
+            weights[i] = max(.05, random.uniform(.2, 1.6) + .4 * buzz)
+        spend = BUDGET * random.uniform(.75, 1)
+        total = sum(weights.values())
+        split = {str(i): int(spend * w / total) // STEP * STEP for i, w in weights.items()}
+        return {k: v for k, v in split.items() if v}
 
     def bot_seat(self, room, s):
         """A bot inventor holds the floor for BOT_PITCH seconds (its selling points are on screen) before handing over."""

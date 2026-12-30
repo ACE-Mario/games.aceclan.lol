@@ -21,7 +21,7 @@
  },
  {
   "id": "explain_5",
-  "text": "When the clock runs out, the pitches begin. One inventor at a time, your napkin goes up on the big screen, and you sell it. Out loud. In the call, or across the room. Confidence is everything.",
+  "text": "When the clock runs out, the pitches begin. One inventor at a time, your napkin goes up on the big screen, and you sell it. Out loud. In the call, or across the room. Click through your selling points one by one, and point at the clever bits with your laser pointer.",
   "context": "How to play, played in order when someone presses 'Hear how to play' in the lobby (one long explainer split into parts)"
  },
  {
@@ -31,7 +31,7 @@
  },
  {
   "id": "explain_7",
-  "text": "After each pitch, the investors make a sealed offer from their one million dollar budget. Nobody sees anyone else's offer. Not until the deals at the end of the round.",
+  "text": "Once everyone has pitched, it's funding time. Every invention is on one screen, and you split your one million dollar budget across the ones you believe in. Nobody sees anyone else's offers. Not until the deals.",
   "context": "How to play, played in order when someone presses 'Hear how to play' in the lobby (one long explainer split into parts)"
  },
  {
@@ -317,42 +317,72 @@
  {
   "id": "invest_1",
   "text": "Investors, it's time. Make your sealed offer. Nobody will see it until the deals.",
-  "context": "The investing phase starts after a pitch"
+  "context": "The investing phase starts after a pitch (only with the 'Straight after each pitch' setting)"
  },
  {
   "id": "invest_2",
   "text": "Offers in, please. How much of your million does this idea deserve?",
-  "context": "The investing phase starts after a pitch"
+  "context": "The investing phase starts after a pitch (only with the 'Straight after each pitch' setting)"
  },
  {
   "id": "invest_3",
   "text": "Okay investors, put your money where your mouth is. Or don't. Zero is an offer too.",
-  "context": "The investing phase starts after a pitch"
+  "context": "The investing phase starts after a pitch (only with the 'Straight after each pitch' setting)"
  },
  {
   "id": "invest_4",
   "text": "Sealed offers now. Remember, money you don't spend this round is money you lose.",
-  "context": "The investing phase starts after a pitch"
+  "context": "The investing phase starts after a pitch (only with the 'Straight after each pitch' setting)"
  },
  {
   "id": "invest_last_1",
   "text": "Last pitch of the round, investors. Whatever's left in your wallet, now is the time to spend it.",
-  "context": "The investing phase starts for the LAST pitch of the round"
+  "context": "The investing phase starts for the LAST pitch of the round (only with the 'Straight after each pitch' setting)"
  },
  {
   "id": "invest_last_2",
   "text": "Final offer of the round. Use it or lose it, people.",
-  "context": "The investing phase starts for the LAST pitch of the round"
+  "context": "The investing phase starts for the LAST pitch of the round (only with the 'Straight after each pitch' setting)"
  },
  {
   "id": "invest_5_1",
   "text": "Five seconds. Lock in those offers.",
-  "context": "5 seconds left to make an offer"
+  "context": "5 seconds left to make an offer (only with the 'Straight after each pitch' setting)"
  },
  {
   "id": "invest_5_2",
   "text": "Last chance, five seconds!",
-  "context": "5 seconds left to make an offer"
+  "context": "5 seconds left to make an offer (only with the 'Straight after each pitch' setting)"
+ },
+ {
+  "id": "fund_1",
+  "text": "Every pitch is in. Investors, the floor is yours. Split your million across the inventions you believe in.",
+  "context": "The funding screen opens after the last pitch of the round"
+ },
+ {
+  "id": "fund_2",
+  "text": "That's all the pitches. Now look at them side by side, and decide where your money goes.",
+  "context": "The funding screen opens after the last pitch of the round"
+ },
+ {
+  "id": "fund_3",
+  "text": "Funding time. Back the one you think will raise the most, and you'll get half your stake back.",
+  "context": "The funding screen opens after the last pitch of the round"
+ },
+ {
+  "id": "fund_4",
+  "text": "The pitches are over. Wallets out. One million each, spread it however you like. Just not on yourself.",
+  "context": "The funding screen opens after the last pitch of the round"
+ },
+ {
+  "id": "fund_10_1",
+  "text": "Ten seconds! Lock in those investments.",
+  "context": "Ten seconds left on the funding screen"
+ },
+ {
+  "id": "fund_10_2",
+  "text": "Ten seconds left. Unspent money is wasted money, people.",
+  "context": "Ten seconds left on the funding screen"
  },
  {
   "id": "deals_1",
@@ -438,6 +468,16 @@
   "id": "winner_tie_2",
   "text": "We can't separate them. Joint winners! Thanks for playing, everyone.",
   "context": "Game over, a tie for first"
+ },
+ {
+  "id": "awards_1",
+  "text": "And before you go, a few awards. Take a look at who earned what tonight.",
+  "context": "End of the game, after the winner, when the awards come up"
+ },
+ {
+  "id": "awards_2",
+  "text": "Let's hand out some trophies. Crowd favourites, sharks, and at least one lawsuit.",
+  "context": "End of the game, after the winner, when the awards come up"
  },
  {
   "id": "goodbye_1",
