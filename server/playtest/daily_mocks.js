@@ -100,12 +100,16 @@ function minimap(name, rift) {
     <path d="M120 500 H880 M500 120 V880" stroke="#9aa3b5" stroke-width="70"/>${rooms.join("")}</svg>`;
 }
 // A short tone, so Sound Check's player has something to play.
+// A made-up "voice line": 1.2 to 2.2 seconds of tone with a few syllable-like swells, so the waveform has a shape.
 function wav(seed) {
-  const rate = 8000, n = rate * 0.6, f = 300 + (hash(seed) % 500);
+  const rate = 8000, n = Math.round(rate * (1.2 + (hash(seed) % 10) / 10)), f = 300 + (hash(seed) % 500);
   const b = Buffer.alloc(44 + n * 2);
   b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
   b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
-  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / rate * f * 2 * Math.PI) * 9000 * Math.min(1, (n - i) / 800)), 44 + i * 2);
+  for (let i = 0; i < n; i++) {
+    const swell = 0.35 + 0.65 * Math.abs(Math.sin(i / rate * Math.PI * (2 + hash(seed) % 3)));
+    b.writeInt16LE(Math.round(Math.sin(i / rate * f * 2 * Math.PI) * 9000 * swell * Math.min(1, (n - i) / 800)), 44 + i * 2);
+  }
   return b;
 }
 
@@ -148,8 +152,13 @@ async function route(ctx, o = {}) {
     const wide = what === "weapons" || /splash|listview/.test(file);
     return r.fulfill({ contentType: "image/svg+xml", body: wide ? svg(name, /splash/.test(file) ? 1200 : 400, /splash/.test(file) ? 675 : 120) : svg(/abilities/.test(p.join("/")) ? file.replace(".png", "") : name) });
   });
-  await ctx.route(/^https:\/\/raw\.communitydragon\.org\//, r => o.noSound ? r.fulfill({ status: 404, body: "" })
-    : r.fulfill({ contentType: "audio/wav", body: wav(r.request().url()) }));
+  // Sounds. o.noSound = every sound 404s; o.missing = a regex of sound URLs that 404 (Sound Check should swap
+  // those for another before you see them); o.noCors = no CORS header (the game falls back to plain <audio>).
+  await ctx.route(/^https:\/\/raw\.communitydragon\.org\//, r => {
+    const url = r.request().url(), cors = o.noCors ? {} : { "Access-Control-Allow-Origin": "*" };
+    if (o.noSound || (o.missing && o.missing.test(url))) return r.fulfill({ status: 404, headers: cors, body: "" });
+    return r.fulfill({ contentType: "audio/wav", headers: cors, body: wav(url) });
+  });
   await ctx.route(/^https:\/\/universe-meeps\.leagueoflegends\.com\//, r => r.abort());
   await ctx.route(/^https:\/\/aceclan\.lol\//, r => r.fulfill({ contentType: "text/html", body: `<script>const players = [\n${clan.map(m => JSON.stringify(m)).join(",\n")}\n  ];</script>` }));
   await ctx.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.abort());

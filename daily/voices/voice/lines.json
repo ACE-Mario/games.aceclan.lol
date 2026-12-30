@@ -26,32 +26,42 @@
  },
  {
   "id": "howto-2",
-  "text": "Play it as many times as you like. Then type the champion's name and pick it from the list.",
+  "text": "Play it as many times as you like. Then type the champion's name and pick it from the list. Nicknames work too, so M F, T F or J four will find them.",
   "context": "The how-to-play explainer, played in order. Calm. (The host goes quiet whenever a champion sound plays.)"
  },
  {
   "id": "howto-3",
-  "text": "You get three guesses per sound. After each miss you get a hint: first their class, then the first letter of their name.",
+  "text": "You get three guesses per sound. After each miss you get a hint: first their class, then the first letter of their name. If a wrong guess was at least the right class, it gets a little class tick.",
   "context": "The how-to-play explainer, played in order. Calm. (The host goes quiet whenever a champion sound plays.)"
  },
  {
   "id": "howto-4",
-  "text": "If you'd rather not type, switch to Choices at the top. You get four champions to pick from, but only one go. Keys one to four pick on a keyboard.",
+  "text": "If you'd rather not type, switch to Choices. You get four champions to pick from, but only one go. Keys one to four pick on a keyboard.",
   "context": "The how-to-play explainer, played in order. Calm. (The host goes quiet whenever a champion sound plays.)"
  },
  {
   "id": "howto-5",
-  "text": "Every right answer adds to your streak. A miss, or pressing Show me, ends it. Type it and Choices keep their own streaks.",
+  "text": "There are three ways to play, along the top. Endless is as many sounds as you like, and every right answer adds to your streak. A miss, or pressing Show me, ends it.",
   "context": "The how-to-play explainer, played in order. Calm. (The host goes quiet whenever a champion sound plays.)"
  },
  {
   "id": "howto-6",
-  "text": "Keyboard shortcuts: P or Space plays the sound, and Enter or N moves on to the next one.",
+  "text": "Today's Ten is the same ten sounds for everyone today. You only hear the start of each sound, and a bit more after every miss. Three points for a first guess, two for a second, one for a third. Then copy your result into Discord.",
   "context": "The how-to-play explainer, played in order. Calm. (The host goes quiet whenever a champion sound plays.)"
  },
  {
   "id": "howto-7",
-  "text": "Down the bottom you can untick the kinds of sound you don't want. And honestly, headphones help with the quiet ones. Have fun!",
+  "text": "My Misses brings back every champion you've missed. Get one right twice and it's gone. It's just practice, so your streak is safe.",
+  "context": "The how-to-play explainer, played in order. Calm. (The host goes quiet whenever a champion sound plays.)"
+ },
+ {
+  "id": "howto-8",
+  "text": "Keyboard shortcuts: P or Space plays the sound, and Enter or N moves on to the next one.",
+  "context": "The how-to-play explainer, played in order. Calm. (The host goes quiet whenever a champion sound plays.)"
+ },
+ {
+  "id": "howto-9",
+  "text": "Down the bottom you can untick the kinds of sound you don't want, turn on Short clip if Endless feels too easy, and set the volume. And honestly, headphones help with the quiet ones. Have fun!",
   "context": "The how-to-play explainer, played in order. Calm. (The host goes quiet whenever a champion sound plays.)"
  },
  {
@@ -138,5 +148,140 @@
   "id": "streak-lost-2",
   "text": "And the streak is over. Start a new one!",
   "context": "A miss that ends a streak of three or more. Dramatic, funny."
+ },
+ {
+  "id": "right-4",
+  "text": "Spot on.",
+  "context": "Right answer after a miss or two (Endless, My misses, Today's 10). Short, pleased."
+ },
+ {
+  "id": "right-5",
+  "text": "That's the one.",
+  "context": "Right answer after a miss or two (Endless, My misses, Today's 10). Short, pleased."
+ },
+ {
+  "id": "right-6",
+  "text": "Nailed it.",
+  "context": "Right answer after a miss or two (Endless, My misses, Today's 10). Short, pleased."
+ },
+ {
+  "id": "wrong-4",
+  "text": "Not quite.",
+  "context": "A wrong guess with guesses left. Short, light, never mean."
+ },
+ {
+  "id": "wrong-5",
+  "text": "Have another listen.",
+  "context": "A wrong guess with guesses left. Short, light, never mean."
+ },
+ {
+  "id": "clip-longer-1",
+  "text": "Here's a bit more.",
+  "context": "Short clip / Today's 10: after a miss the clip gets longer and plays again right away. Quick, helpful, a bit playful."
+ },
+ {
+  "id": "clip-longer-2",
+  "text": "Little more of it, listen again.",
+  "context": "Short clip / Today's 10: after a miss the clip gets longer and plays again right away. Quick, helpful, a bit playful."
+ },
+ {
+  "id": "clip-longer-3",
+  "text": "Okay, a longer listen.",
+  "context": "Short clip / Today's 10: after a miss the clip gets longer and plays again right away. Quick, helpful, a bit playful."
+ },
+ {
+  "id": "clip-longer-4",
+  "text": "More sound, coming up.",
+  "context": "Short clip / Today's 10: after a miss the clip gets longer and plays again right away. Quick, helpful, a bit playful."
+ },
+ {
+  "id": "daily-start-1",
+  "text": "Today's Ten. Same sounds for everyone, so no excuses.",
+  "context": "Opening Today's 10 for the first time today. Upbeat game-show energy."
+ },
+ {
+  "id": "daily-start-2",
+  "text": "Ten sounds, short clips, three points each. Let's see those ears.",
+  "context": "Opening Today's 10 for the first time today. Upbeat game-show energy."
+ },
+ {
+  "id": "daily-start-3",
+  "text": "Today's Ten. You'll only hear the start, so listen close.",
+  "context": "Opening Today's 10 for the first time today. Upbeat game-show energy."
+ },
+ {
+  "id": "daily-done-1",
+  "text": "That's your ten! Copy your result and see how the others did.",
+  "context": "Today's 10 finished with under 20 of 30 points. Warm, encouraging."
+ },
+ {
+  "id": "daily-done-2",
+  "text": "Ten done. Come back tomorrow for a new set.",
+  "context": "Today's 10 finished with under 20 of 30 points. Warm, encouraging."
+ },
+ {
+  "id": "daily-done-3",
+  "text": "All ten heard. Not bad, not bad at all.",
+  "context": "Today's 10 finished with under 20 of 30 points. Warm, encouraging."
+ },
+ {
+  "id": "daily-good-1",
+  "text": "Great ears today! That's a score worth sharing.",
+  "context": "Today's 10 finished with 20 to 29 points. Impressed."
+ },
+ {
+  "id": "daily-good-2",
+  "text": "Twenty plus! Post that in the chat.",
+  "context": "Today's 10 finished with 20 to 29 points. Impressed."
+ },
+ {
+  "id": "daily-good-3",
+  "text": "Really strong run. The others have some catching up to do.",
+  "context": "Today's 10 finished with 20 to 29 points. Impressed."
+ },
+ {
+  "id": "daily-perfect-1",
+  "text": "Thirty out of thirty! Every single one, first try. Incredible.",
+  "context": "Today's 10 perfect score (all first try). Big, genuinely amazed."
+ },
+ {
+  "id": "daily-perfect-2",
+  "text": "A perfect ten! Your ears are on another level.",
+  "context": "Today's 10 perfect score (all first try). Big, genuinely amazed."
+ },
+ {
+  "id": "misses-start-1",
+  "text": "My Misses. The ones that got away. Let's fix that.",
+  "context": "Opening My misses with champions on the list. Supportive coach."
+ },
+ {
+  "id": "misses-start-2",
+  "text": "Back to the tricky ones. Get each one right twice.",
+  "context": "Opening My misses with champions on the list. Supportive coach."
+ },
+ {
+  "id": "misses-empty-1",
+  "text": "No misses to practise. Either you're perfect, or you haven't played yet.",
+  "context": "Opening My misses when the list is empty. Light, cheeky."
+ },
+ {
+  "id": "misses-empty-2",
+  "text": "Your misses list is empty. Go play some Endless and come back.",
+  "context": "Opening My misses when the list is empty. Light, cheeky."
+ },
+ {
+  "id": "misses-cleared-1",
+  "text": "And that one's off the list!",
+  "context": "My misses: a champion just got its second right answer and leaves the list. Proud."
+ },
+ {
+  "id": "misses-cleared-2",
+  "text": "Cleared! You won't forget that one.",
+  "context": "My misses: a champion just got its second right answer and leaves the list. Proud."
+ },
+ {
+  "id": "misses-cleared-3",
+  "text": "Learned it. Off the list it goes.",
+  "context": "My misses: a champion just got its second right answer and leaves the list. Proud."
  }
 ]

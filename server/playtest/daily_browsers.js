@@ -18,10 +18,10 @@ const only = process.argv.slice(2);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
 
-async function open(browser, [w, h], game, { query = "", seed = {}, riot = true, noData = false, noSound = false } = {}) {
+async function open(browser, [w, h], game, { query = "", seed = {}, riot = true, noData = false, noSound = false, noCors = false, missing = null } = {}) {
   const phone = w < 600;
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: phone, isMobile: phone, deviceScaleFactor: 1 });
-  await mocks.route(ctx, { day: DAY, riot, noSound });
+  await mocks.route(ctx, { day: DAY, riot, noSound, noCors, missing });
   if (noData) await ctx.route(/ddragon|valorant-api/, r => r.abort());
   await ctx.addInitScript(s => {
     if (sessionStorage.getItem("seeded")) return;
@@ -118,22 +118,76 @@ const GAMES = {
   },
 
   async voices(b, size) {
-    let p = await open(b, size, "voices", { seed: { "voices-mode": "type" } });
+    const need = async (p, ok, what) => { if (!(await p.evaluate(ok))) errors.push(`voices ${size.join("x")}: ${what}`); };
+    // Endless, Type it: a miss, suggestions, a nickname, the right answer.
+    let p = await open(b, size, "voices", { seed: { "voices-mode": "\"type\"", "voices-set": "\"endless\"" }, missing: /champion-ban-vo/ });
     await p.waitForSelector("#playBtn");
     await p.shot("01-start");
-    await p.click("#playBtn"); await sleep(200); await p.shot("02-playing");
+    await need(p, () => !!document.querySelector("#wave"), "no real waveform drawn when the sound fetch works");
+    await need(p, () => window.voicesRound().kind !== "ban", "a missing (404) ban line was served instead of swapped");
+    await p.click("#playBtn"); await sleep(300); await p.shot("02-playing");
     const champ = (await p.evaluate(() => window.voicesRound().champ)).name;
     await p.fill("#guess", champ === "Ahri" ? "Annie" : "Ahri"); await p.keyboard.press("Enter");
     await p.shot("03-one-miss");
+    await p.fill("#guess", "mf");
+    await need(p, () => document.querySelector("#sugg li")?.textContent.includes("Miss Fortune"), "nickname mf didn't suggest Miss Fortune");
     await p.fill("#guess", champ.slice(0, 3)); await p.shot("04-suggestions");
+    await need(p, () => document.querySelector(".modes [data-m=choices]").disabled, "answer tabs not locked mid-sound");
     await p.keyboard.press("Escape");
     await p.fill("#guess", champ); await p.keyboard.press("Enter");
     await p.shot("05-right"); await p.full("05-right");
-    await p.click(".modes [data-m=choices]"); await p.shot("06-choices");
-    await p.keyboard.press("1"); await sleep(900); await p.shot("07-choice-picked");
+    // Choices, then a miss on purpose so My misses has something.
+    await p.click(".modes [data-m=choices]"); await p.waitForSelector(".choice"); await p.shot("06-choices");
+    const wrongAt = await p.evaluate(() => window.voicesRound().choices.findIndex(c => c.id !== window.voicesRound().champ.id));
+    await p.keyboard.press(String(wrongAt + 1)); await sleep(900); await p.shot("07-choice-missed");
+    // Short clip in Endless, Type it.
+    await p.click(".modes [data-m=type]"); await p.waitForSelector("#guess");
+    await p.check("#clipBox"); await sleep(100);
+    await p.click("#giveUp"); await p.click("#next"); await p.waitForSelector("#guess");
+    await need(p, () => !!document.querySelector(".clip-note"), "Short clip note missing");
+    await p.shot("08-short-clip");
+    // My misses.
+    await p.click(".modes [data-set=misses]"); await p.waitForSelector("#playBtn, .empty"); await sleep(200);
+    await need(p, () => window.voicesRound()?.set === "misses", "My misses didn't start a round");
+    await p.shot("09-misses");
     await p.ctx.close();
-    p = await open(b, size, "voices", { noSound: true });
-    await p.waitForSelector("#playBtn"); await p.click("#playBtn"); await sleep(800); await p.shot("08-sound-missing");
+    // My misses with nothing in it.
+    p = await open(b, size, "voices", { seed: { "voices-set": "\"misses\"" } });
+    await p.waitForSelector(".empty"); await p.shot("10-misses-empty");
+    await p.ctx.close();
+    // Today's 10: play all ten (first two by typing the answer, the rest skipped), refresh mid-way keeps it.
+    p = await open(b, size, "voices", { seed: { "voices-set": "\"daily\"" } });
+    await p.waitForSelector("#guess"); await p.shot("11-daily-start");
+    const first = (await p.evaluate(() => window.voicesRound().champ.name));
+    for (let i = 0; i < 10; i++) {
+      await p.waitForSelector("#guess");
+      if (i === 3) {                                   // refresh mid-sound: same sound comes back
+        const before = await p.evaluate(() => window.voicesRound().champ.id);
+        const wrong = await p.evaluate(() => window.voicesRound().champ.name === "Ahri" ? "Annie" : "Ahri");
+        await p.fill("#guess", wrong); await p.keyboard.press("Enter");
+        await p.reload(); await p.waitForSelector("#guess");
+        const after = await p.evaluate(() => window.voicesRound().champ.id);
+        if (before !== after) errors.push(`voices ${size.join("x")}: refresh rerolled Today's 10 sound`);
+        await p.shot("12-daily-after-refresh");
+      }
+      if (i < 2) { const n = await p.evaluate(() => window.voicesRound().champ.name); await p.fill("#guess", n); await p.keyboard.press("Enter"); }
+      else await p.click("#giveUp");
+      await p.waitForSelector("#next"); await p.click("#next");
+    }
+    await p.waitForSelector(".end"); await sleep(300); await p.shot("13-daily-end"); await p.full("13-daily-end");
+    await need(p, () => document.querySelector(".end h2").textContent.trim().startsWith("6"), "Today's 10 score isn't 6 after two first-try rights");
+    await p.ctx.close();
+    // Same day in a fresh browser: same first sound.
+    p = await open(b, size, "voices", { seed: { "voices-set": "\"daily\"" } });
+    await p.waitForSelector("#guess");
+    if ((await p.evaluate(() => window.voicesRound().champ.name)) !== first) errors.push(`voices ${size.join("x")}: Today's 10 differs between browsers`);
+    await p.ctx.close();
+    // No CORS: plain <audio> fallback still plays, no waveform.
+    p = await open(b, size, "voices", { noCors: true, seed: { "voices-set": "\"endless\"" } });
+    await p.waitForSelector("#playBtn"); await p.click("#playBtn"); await sleep(500); await p.shot("14-no-cors");
+    await p.ctx.close();
+    p = await open(b, size, "voices", { noSound: true, seed: { "voices-set": "\"endless\"" } });
+    await p.waitForSelector("#playBtn"); await p.click("#playBtn"); await sleep(800); await p.shot("15-sound-missing");
     await p.ctx.close();
   },
 

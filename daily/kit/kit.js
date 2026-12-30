@@ -198,7 +198,8 @@ window.AceDaily = (() => {
     { id: "squads", name: "Squads", icon: "🟪", status: d => { const s = store.get(`squads-day-${d}`, null); return !s ? 0 : s.solved?.length === 4 || s.mistakes >= 4 ? 2 : s.guesses?.length ? 1 : 0; } },
     { id: "mappin", name: "Map Pin", icon: "📍", status: d => { const n = ["valorant", "league"].map(k => store.get(`mappin-${k}-day-${d}`, { pins: [] }).pins.length); return n[0] >= 5 && n[1] >= 5 ? 2 : n[0] + n[1] ? 1 : 0; } },
     { id: "crossword", name: "ACE Mini", icon: "✏️", status: d => { const s = store.get(`mini-day-${d}`, null); return !s ? 0 : s.done ? 2 : s.letters?.flat().some(Boolean) ? 1 : 0; } },
-    { id: "voices", name: "Sound Check", icon: "🔊", status: () => -1 },
+    // Sound Check is endless, but Today's 10 is a daily: done once all ten are answered.
+    { id: "voices", name: "Sound Check", icon: "🔊", status: d => { const s = store.get(`voices-daily-${d}`, null); return !s ? -1 : s.res?.length >= 10 ? 2 : s.res?.length || s.cur ? 1 : -1; } },
   ];
   // Games hidden from the home page (hidden.json) only show here when you're on a hidden one yourself.
   let hidden = null;
