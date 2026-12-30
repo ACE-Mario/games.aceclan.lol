@@ -113,6 +113,8 @@ class H(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", str(len(b)))
             self.end_headers()
             return self.wfile.write(b)
+        if u.path == "/api/blueprints/deleted":
+            return self.send_json(200, {"deleted": bin_list()})
         if u.path == "/api/satisfactory":
             return self.send_json(200, {"at": int(time.time()), "storage": {"Concrete": 500, "Iron Plate": 60, "Iron Rod": 300},
                                         "factory": {"buildings": [{"name": "Constructor", "recipe": "Screw", "x": 1000 * i, "y": -200, "inputs": [], "outputs": [], "producing": True} for i in range(-3, 4)]},
@@ -172,6 +174,8 @@ class H(SimpleHTTPRequestHandler):
         except Exception:
             return self.send_json(400, {"ok": False, "error": "Bad JSON"})
         name = str(j.get("name", ""))
+        if u.path == "/api/blueprints/restore":
+            return self.restore(name, j)
         if BAD.search(name) or not os.path.exists(os.path.join(FOLDER, name + ".sbp")):
             return self.send_json(404, {"ok": False, "error": "No such blueprint"})
         m = meta()
@@ -183,12 +187,51 @@ class H(SimpleHTTPRequestHandler):
         if u.path == "/api/blueprints/delete":
             d = os.path.join(FOLDER, "_deleted")
             os.makedirs(d, exist_ok=True)
+            at = int(time.time())
             for ext in ("sbp", "sbpcfg"):
-                shutil.move(os.path.join(FOLDER, name + "." + ext), os.path.join(d, f"{name}.{int(time.time())}.{ext}"))
-            m.pop(name, None)
+                shutil.move(os.path.join(FOLDER, name + "." + ext), os.path.join(d, f"{name}.{at}.{ext}"))
+            # keep its library entry (maker, tags, note, versions) next to the files so Restore can bring it back
+            json.dump(m.pop(name, {}), open(os.path.join(d, f"{name}.{at}.json"), "w", encoding="utf-8"))
             save_meta(m)
             return self.send_json(200, {"ok": True})
         return self.send_json(404, {"ok": False, "error": "Unknown route"})
+
+    def restore(self, name, j):
+        """POST /api/blueprints/restore {name, at}: move a deleted blueprint back (409 if that name is taken again)."""
+        at = str(int(j.get("at") or 0))
+        d = os.path.join(FOLDER, "_deleted")
+        src = {ext: os.path.join(d, f"{name}.{at}.{ext}") for ext in ("sbp", "sbpcfg")}
+        if BAD.search(name) or not all(os.path.exists(x) for x in src.values()):
+            return self.send_json(404, {"ok": False, "error": "That one isn't in the bin"})
+        if os.path.exists(os.path.join(FOLDER, name + ".sbp")):
+            return self.send_json(409, {"ok": False, "error": "A blueprint with that name is on the server again. Rename or delete it first."})
+        for ext, x in src.items():
+            shutil.move(x, os.path.join(FOLDER, name + "." + ext))
+        m = meta()
+        side = os.path.join(d, f"{name}.{at}.json")
+        try:
+            m[name] = json.load(open(side, encoding="utf-8"))
+            os.remove(side)
+        except Exception:
+            m.setdefault(name, {"added": int(time.time())})
+        save_meta(m)
+        return self.send_json(200, {"ok": True, "name": name})
+
+
+def bin_list():
+    """Deleted blueprints, newest first: [{name, at, by}] from _deleted/<name>.<unix>.sbp (+ .json with its entry)."""
+    d = os.path.join(FOLDER, "_deleted")
+    out = []
+    for f in os.listdir(d) if os.path.isdir(d) else []:
+        mm = re.match(r"^(.*)\.(\d+)\.sbp$", f)
+        if not mm or not os.path.exists(os.path.join(d, f"{mm[1]}.{mm[2]}.sbpcfg")):
+            continue
+        try:
+            e = json.load(open(os.path.join(d, f"{mm[1]}.{mm[2]}.json"), encoding="utf-8"))
+        except Exception:
+            e = {}
+        out.append({"name": mm[1], "at": int(mm[2]), "by": e.get("by", "")})
+    return sorted(out, key=lambda x: -x["at"])
 
 
 if __name__ == "__main__":

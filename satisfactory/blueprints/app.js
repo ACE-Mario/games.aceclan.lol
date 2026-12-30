@@ -2,6 +2,8 @@
 // The ACE Stats mod on the server keeps the files and serves /api/blueprints (see API.md). Files dropped on the page
 // are read in the browser first, so the page also works as a plain .sbp viewer when the server is off.
 import { createViewer } from "./view3d.js";
+import { cacheKey, getCard, putCard, prune } from "./cache.js";
+import { thumb3d } from "./thumbs.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -11,6 +13,8 @@ const q = new URLSearchParams(location.search);
 const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 const API = (q.get("api") ?? (LOCAL ? "" : "https://map.aceclan.lol")).replace(/\/$/, "");
 const NAME_KEY = "ace-blueprints-name";
+// the recipe planner (same origin, so its "My recipes" ticks are readable here)
+const RECIPE_URL = location.hostname === "map.aceclan.lol" ? "/recipe" : new URL("../recipe/", import.meta.url).href;
 const MAP_URL = location.hostname === "map.aceclan.lol" ? "/" : new URL("../", import.meta.url).href;   // the live map page
 let pendingVersion = null;                                       // server blueprint the next picked files replace
 const BAD_NAME = /[\\/:*?"<>|\x00-\x1f]/;
@@ -20,7 +24,16 @@ let server = { ok: false, reason: "", session: "", list: [] };   // blueprints o
 const local = new Map();                                         // name -> { sbp, cfg, added } dropped on this page, not uploaded
 const parsed = new Map();                                        // key -> analysis (or { error })
 let stock = null;                                                // item name -> count in the server's storage
-let filter = { text: "", tag: "", mk: 0, sort: "new" };
+const sums = new Map();                                          // key -> summary (analyze.js summary()), from cache or a fresh read
+let filter = { text: "", tag: "", mk: 0, sort: "new", makes: "", uses: "", afford: false, canbuild: false };
+let binOk = false;                                               // the server's mod answers /api/blueprints/deleted
+let shownNow = [];                                               // the list as filtered on screen (Download shown)
+const FOLDER = "%LOCALAPPDATA%\\FactoryGame\\Saved\\SaveGames\\blueprints";
+// Alternates you've unlocked: the recipe planner's "My recipes" ticks (same site, same browser). null = none ticked.
+function myAlts() {
+  try { const st = JSON.parse(localStorage.getItem("ace-recipe-settings")) || {}; return Array.isArray(st.mine) && st.mine.length ? new Set(st.mine) : null; }
+  catch (e) { return null; }
+}
 let viewer = null;
 
 // ---------------- data ----------------
@@ -78,6 +91,43 @@ function entries() {
   return out;
 }
 
+// Summary of one blueprint for the list. Server blueprints come from the browser cache when the file hasn't changed
+// since last time (no download at all); otherwise the files are read once and the summary saved for next time.
+const reading = new Map();                                       // key -> promise, so two cards never read one file twice
+function getSummary(e) {
+  if (sums.has(e.key)) return Promise.resolve(sums.get(e.key));
+  if (reading.has(e.key)) return reading.get(e.key);
+  const p = (async () => {
+    if (!e.local) {
+      const hit = await getCard(cacheKey(e));
+      if (hit && hit.summary && hit.summary.v === 2) { sums.set(e.key, hit.summary); return hit.summary; }
+    }
+    const a = await analysis(e.key);
+    const sm = a.error ? { error: a.error } : window.AceBlueprint.summary(a);
+    sums.set(e.key, sm);
+    if (!e.local && !a.error) putCard(cacheKey(e), { summary: sm });
+    return sm;
+  })().finally(() => reading.delete(e.key));
+  reading.set(e.key, p);
+  return p;
+}
+// Read every blueprint's summary (3 at a time) so the filters and sorts that need them work on the whole library.
+let readAllRun = null;
+function readAll() {
+  if (readAllRun) return readAllRun;
+  const todo = entries().filter((e) => !sums.has(e.key));
+  if (!todo.length) return Promise.resolve();
+  const total = todo.length;
+  let done = 0;
+  const show = () => { $("reading").textContent = done < total ? `Reading blueprints ${done} of ${total}…` : ""; };
+  show();
+  const worker = async () => { while (todo.length) { const e = todo.shift(); await getSummary(e).catch(() => {}); done++; show(); } };
+  readAllRun = Promise.all([worker(), worker(), worker()]).then(() => { readAllRun = null; $("reading").textContent = ""; if (!$("list").hidden) renderList(); });
+  return readAllRun;
+}
+const needsAll = () => !!(filter.mk || filter.makes || filter.uses || filter.afford || filter.canbuild || !["new", "name"].includes(filter.sort));
+const affordable = (sm) => !!stock && sm.cost.every((c) => (stock.get(c.name) || 0) >= c.count);
+
 // ---------------- list ----------------
 const io = new IntersectionObserver((list) => list.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); fillCard(e.target); } }), { rootMargin: "300px" });
 
@@ -85,11 +135,44 @@ function renderList() {
   const all = entries();
   const tags = [...new Set(all.flatMap((e) => e.tags))].sort();
   $("tags").innerHTML = tags.length ? [`<button class="chip ${filter.tag ? "" : "on"}" data-tag="">All</button>`].concat(tags.map((t) => `<button class="chip ${filter.tag === t ? "on" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`)).join("") : "";
+  fillItemPickers();
   const f = filter.text.toLowerCase();
-  let shown = all.filter((e) => (!filter.tag || e.tags.includes(filter.tag))
-    && (!f || [e.name, e.note, e.by, ...e.tags].join(" ").toLowerCase().includes(f) || (parsed.get(e.key)?.description || "").toLowerCase().includes(f))
-    && (!filter.mk || parsed.get(e.key)?.designer?.mk === filter.mk || !parsed.has(e.key)));
-  shown.sort(filter.sort === "name" ? (a, b) => a.name.localeCompare(b.name) : (a, b) => (b.local - a.local) || (b.added || 0) - (a.added || 0));
+  const mine = myAlts();
+  const want = needsAll();
+  // a blueprint not read yet is left out while a filter that needs its contents is on (readAll() brings it back)
+  const test = (e) => {
+    const sm = sums.get(e.key);
+    if (filter.tag && !e.tags.includes(filter.tag)) return false;
+    if (f && ![e.name, e.note, e.by, ...e.tags, sm?.description || "", ...(sm?.outs || []).map((o) => o.name)].join(" ").toLowerCase().includes(f)) return false;
+    if (!want) return true;
+    if (!sm || sm.error) return false;
+    if (filter.mk && sm.designer.mk !== filter.mk) return false;
+    if (filter.makes && !sm.outs.some((o) => o.name === filter.makes)) return false;
+    if (filter.uses && !sm.ins.some((o) => o.name === filter.uses)) return false;
+    if (filter.afford && stock && !affordable(sm)) return false;
+    if (filter.canbuild && mine && window.AceBlueprint.altCheck(sm, game, mine).missing.length) return false;
+    return true;
+  };
+  const shown = all.filter(test);
+  const S = (e) => sums.get(e.key) || {};
+  const outOf = (e) => { const sm = S(e); if (!sm.outs) return 0; return filter.makes ? (sm.outs.find((o) => o.name === filter.makes) || { net: 0 }).net : sm.outs.reduce((t, o) => t + o.net, 0); };
+  const netPower = (e) => { const sm = S(e); return sm.power == null ? 1e12 : sm.power - (sm.generates || 0); };
+  const SORTS = {
+    name: (a, b) => a.name.localeCompare(b.name),
+    out: (a, b) => outOf(b) - outOf(a),
+    machines: (a, b) => (S(b).machines || 0) - (S(a).machines || 0),
+    cheap: (a, b) => (S(a).costTotal ?? 1e12) - (S(b).costTotal ?? 1e12),
+    power: (a, b) => netPower(a) - netPower(b),
+    new: (a, b) => (b.local - a.local) || (b.added || 0) - (a.added || 0),
+  };
+  shown.sort((a, b) => (SORTS[filter.sort] || SORTS.new)(a, b) || a.name.localeCompare(b.name));
+  if (want) readAll();
+  shownNow = shown;
+  // the two check chips: on/off look, and dimmed when they can't work yet (no storage reading / no alternates ticked)
+  $("afford-l").classList.toggle("on", filter.afford); $("canbuild-l").classList.toggle("on", filter.canbuild);
+  $("afford-l").classList.toggle("dim", !stock); $("canbuild-l").classList.toggle("dim", !mine);
+  $("bin").hidden = !binOk;
+  $("dlall").disabled = !shown.length;
 
   const st = $("serverstate");
   st.className = "serverstate " + (server.ok ? "ok" : "off");
@@ -99,16 +182,17 @@ function renderList() {
 
   const grid = $("grid");
   if (!shown.length) {
-    grid.innerHTML = `<div class="empty">${all.length ? "Nothing matches." : server.ok ? "No blueprints on the server yet. Drop your .sbp and .sbpcfg files here to add the first one." : "Drop a blueprint's .sbp and .sbpcfg files here to look at it."}</div>`;
+    grid.innerHTML = `<div class="empty">${all.length ? (readAllRun ? "Reading the blueprints…" : "Nothing matches." + (filter.canbuild && !mine ? " Tick the alternates you have on the Recipes page (My recipes) first." : "") + (filter.afford && !stock ? " The server's storage isn't readable right now." : "")) : server.ok ? "No blueprints on the server yet. Drop your .sbp and .sbpcfg files here to add the first one." : "Drop a blueprint's .sbp and .sbpcfg files here to look at it."}</div>`;
     return;
   }
   grid.innerHTML = shown.map((e) => `
     <a class="card" href="#bp=${encodeURIComponent(e.key)}" data-key="${esc(e.key)}">
-      <canvas class="thumb" width="320" height="200"></canvas>
+      <div class="thumb"><canvas width="320" height="200"></canvas></div>
       <div class="cbody">
         <div class="ctitle"><span class="swatch"></span><b>${esc(e.name)}</b></div>
         <div class="cmeta">${e.local ? `<span class="tag warn">Only on this computer</span>` : ""}<span class="mk"></span>${e.by ? `<span>by ${esc(e.by)}</span>` : ""}${e.added ? `<span>${ago(e.added)}</span>` : ""}</div>
         <div class="ccost">Reading…</div>
+        <div class="cflags"></div>
         ${e.tags.length ? `<div class="ctags">${e.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
       </div>
     </a>`).join("");
@@ -116,18 +200,62 @@ function renderList() {
 }
 
 async function fillCard(card) {
-  const a = await analysis(card.dataset.key);
+  const e = entries().find((x) => x.key === card.dataset.key);
+  if (!e) return;
+  const sm = await getSummary(e);
   if (!card.isConnected) return;
-  if (a.error) { card.querySelector(".ccost").textContent = "Couldn't read this file: " + a.error; card.classList.add("bad"); return; }
-  card.querySelector(".mk").textContent = `Mk.${a.designer.mk}`;
+  if (sm.error) { card.querySelector(".ccost").textContent = "Couldn't read this file: " + sm.error; card.classList.add("bad"); return; }
+  card.querySelector(".mk").textContent = `Mk.${sm.designer.mk}`;
   card.querySelector(".mk").className = "tag";
-  if (a.color) card.querySelector(".swatch").style.background = rgb(a.color);
-  const machines = a.buildings.filter((b) => b.kind === "machine").reduce((s, b) => s + b.count, 0);
+  if (sm.color) card.querySelector(".swatch").style.background = rgb(sm.color);
   card.querySelector(".ccost").innerHTML = [
-    machines ? `${machines} machine${machines === 1 ? "" : "s"}` : `${num(a.objectCount, 0)} parts`,
-    a.outs.length ? `makes ${a.outs.slice(0, 2).map((o) => `${num(o.net)} ${esc(o.name)}`).join(", ")}/min` : "",
+    sm.machines ? `${sm.machines} machine${sm.machines === 1 ? "" : "s"}` : `${num(sm.objectCount, 0)} parts`,
+    sm.outs.length ? `makes ${sm.outs.slice(0, 2).map((o) => `${num(o.net)} ${esc(o.name)}`).join(", ")}/min` : "",
   ].filter(Boolean).join(" · ");
-  drawThumb(card.querySelector("canvas"), a);
+  card.querySelector(".cflags").innerHTML = cardFlags(sm);
+  // picture: the cached 3D one if there is one; else the quick 2D sketch now and the 3D one once it's drawn
+  const box = card.querySelector(".thumb");
+  const hit = e.local ? null : await getCard(cacheKey(e));
+  if (hit && hit.thumb) { setThumb(box, hit.thumb); return; }
+  const a = await analysis(e.key);
+  if (!card.isConnected || a.error) return;
+  drawThumb(box.querySelector("canvas"), a);
+  const url = await thumb3d(a);
+  if (!url) return;
+  if (!e.local) putCard(cacheKey(e), { thumb: url });
+  if (card.isConnected) setThumb(box, url);
+}
+function setThumb(box, url) {
+  const img = new Image(); img.alt = ""; img.decoding = "async";
+  img.onload = () => { box.innerHTML = ""; box.appendChild(img); };
+  img.src = url;
+}
+// little notes on a card: what to know before placing it
+function cardFlags(sm) {
+  const f = [];
+  const alts = window.AceBlueprint.altCheck(sm, game, myAlts());
+  if (alts.missing.length) f.push(`<span class="flag warn" title="${esc(alts.missing.map((x) => x.name).join(", "))}">needs ${alts.missing.length} alt${alts.missing.length === 1 ? "" : "s"} you don't have</span>`);
+  else if (alts.alts.length) f.push(`<span class="flag" title="${esc(alts.alts.map((x) => x.name).join(", "))}">${alts.alts.length} alternate${alts.alts.length === 1 ? "" : "s"}</span>`);
+  if (sm.shards) f.push(`<span class="flag">${sm.shards} Power Shard${sm.shards === 1 ? "" : "s"}</span>`);
+  if (sm.sloops) f.push(`<span class="flag">${sm.sloops} Somersloop${sm.sloops === 1 ? "" : "s"}</span>`);
+  if (sm.belts) f.push(`<span class="flag warn">${sm.belts} slow belt${sm.belts === 1 ? "" : "s"}</span>`);
+  if (stock && sm.cost.length && affordable(sm)) f.push(`<span class="flag good">we can afford it</span>`);
+  return f.join("");
+}
+
+// "Makes" / "Uses" pickers list what the blueprints read so far make and need
+let pickerItems = "";
+function fillItemPickers() {
+  const made = new Set(), used = new Set();
+  sums.forEach((sm) => { if (!sm || sm.error) return; sm.outs.forEach((o) => made.add(o.name)); sm.ins.forEach((o) => used.add(o.name)); });
+  if (filter.makes) made.add(filter.makes);
+  if (filter.uses) used.add(filter.uses);
+  const sig = [...made].sort().join("|") + "#" + [...used].sort().join("|");
+  if (sig === pickerItems) return;
+  pickerItems = sig;
+  const opts = (set, none, cur) => `<option value="">${none}</option>` + [...set].sort().map((n) => `<option ${n === cur ? "selected" : ""}>${esc(n)}</option>`).join("");
+  $("makes").innerHTML = opts(made, "Makes anything", filter.makes);
+  $("uses").innerHTML = opts(used, "Uses anything", filter.uses);
 }
 
 function rgb(c) { const f = (v) => Math.round(Math.max(0, Math.min(1, v)) ** (1 / 2.2) * 255); return `rgb(${f(c.r)},${f(c.g)},${f(c.b)})`; }
@@ -173,6 +301,7 @@ async function openDetail(key) {
   if (location.hash !== "#bp=" + encodeURIComponent(key)) return;
   if (a.error) { $("info").innerHTML = `<div class="empty">Couldn't read this blueprint: ${esc(a.error)}</div>`; return; }
   viewer.show(a);
+  setupCut(a);
   $("pick").hidden = true;
   renderInfo(e, a);
 }
@@ -199,8 +328,10 @@ function renderInfo(e, a) {
     <div class="actions">
       <button class="btn primary" id="dl">Download</button>
       ${e.local ? `<button class="btn" id="up" ${server.ok ? "" : "disabled title=\"The server isn't sharing blueprints right now\""}>Put on the server</button><button class="btn ghost" id="forget">Remove from this page</button>`
-        : `<button class="btn" id="fit">Will it fit?</button><button class="btn" id="edit">Edit tags and note</button><button class="btn ghost" id="newver">Upload new version</button><button class="btn ghost danger" id="del">Delete</button>`}
+        : `<button class="btn" id="fit">Will it fit?</button><button class="btn ghost" id="link">Copy link</button><button class="btn" id="edit">Edit tags and note</button><button class="btn ghost" id="newver">Upload new version</button><button class="btn ghost danger" id="del">Delete</button>`}
+      <button class="btn ghost" id="cmp">Compare with…</button>
     </div>
+    ${placeCheck(a)}
     <div class="kpis">
       <div class="kpi"><b>${num(a.buildings.filter((b) => b.kind === "machine").reduce((s, b) => s + b.count, 0), 0)}</b><span>Machines</span></div>
       <div class="kpi"><b>${a.power ? num(a.power) + " MW" : a.generates ? "+" + num(a.generates) + " MW" : "–"}</b><span>${a.generates && !a.power ? "Makes power" : "Power at these clocks"}</span></div>
@@ -211,7 +342,8 @@ function renderInfo(e, a) {
     <h3>Feed it</h3>${a.ins.length ? flowRows(a.ins, "neg") : `<div class="empty">Nothing goes in${a.machines.length ? "" : " (no machines)"}.</div>`}
     <h3>Get out</h3>${a.outs.length ? flowRows(a.outs, "pos") : `<div class="empty">Nothing comes out.</div>`}
     ${a.inside.length ? `<p class="note">Made and used up inside: ${a.inside.map((x) => `${num(x.made)} ${esc(x.name)}`).join(", ")} per minute.</p>` : ""}
-    <p class="note">Per minute at each machine's clock speed, assuming every belt keeps up.</p>
+    <p class="note">Per minute at each machine's clock speed.</p>
+    <h3>Belts and pipes</h3>${beltCheck(a)}
     ${a.machines.length ? `<h3>Machines</h3>${mach}` : ""}
     <h3>Everything in it</h3>${a.buildings.map((b) => `<div class="row"><span>${esc(b.name)}</span><span class="r">${num(b.count, 0)}</span></div>`).join("")}
     ${e.versions ? `<h3>Older versions</h3><div id="vers"><div class="note">Loading…</div></div>` : ""}
@@ -222,10 +354,28 @@ function renderInfo(e, a) {
   if ($("edit")) $("edit").onclick = () => openMeta(e);
   if ($("del")) $("del").onclick = () => removeServer(e);
   if ($("fit")) $("fit").onclick = () => { location.href = MAP_URL + "?fit=" + encodeURIComponent(e.name); };
-  if ($("world3d")) $("world3d").onclick = () => { location.href = MAP_URL + "?ghostbp=" + encodeURIComponent(e.name) + "#3d"; };
+  if ($("link")) $("link").onclick = () => copy(location.href.split("#")[0] + "#bp=" + encodeURIComponent(e.key), "Link copied. Anyone with it opens this blueprint.");
+  $("cmp").onclick = () => openCompare(e.key);
   if ($("newver")) $("newver").onclick = () => { pendingVersion = e; $("file").click(); };
   if (e.versions) loadVersions(e, a);
   $("info").querySelectorAll("[data-m]").forEach((r) => (r.onclick = () => showPick({ ...a.machines[+r.dataset.m], kind: "machine", machine: a.machines[+r.dataset.m] })));
+}
+
+// floor cut slider: only for builds taller than one floor; 100 = no cut
+let cutRange = null;
+function setupCut(a) {
+  const lo = a.bounds ? a.bounds.min[2] : 0, hi = a.bounds ? a.bounds.max[2] + 400 : 0;
+  cutRange = hi - lo > 900 ? [lo, hi] : null;
+  $("vcut-l").hidden = !cutRange;
+  $("vcut").value = 100;
+  setCut();
+}
+function setCut() {
+  const v = +$("vcut").value;
+  if (!cutRange || v >= 100) { $("vcut-v").textContent = "off"; viewer && viewer.setCut(null); return; }
+  const cm = cutRange[0] + (cutRange[1] - cutRange[0]) * v / 100;
+  $("vcut-v").textContent = num(cm / 100, 0) + " m";
+  viewer && viewer.setCut(cm);
 }
 
 function showPick(d) {
@@ -426,13 +576,13 @@ async function loadVersions(e, now) {
     showDiff(e, old, now, +r.dataset.v);
   }));
 }
-function diffRows(a, b, key, label) {           // a = old list, b = new list of {name, [key]}
+function diffRows(a, b, key, label, heads = ["Then", "Now"]) {   // a = old list, b = new list of {name, [key]}
   const m = new Map();
   a.forEach((x) => m.set(x.name, [x[key], 0]));
   b.forEach((x) => m.set(x.name, [(m.get(x.name) || [0])[0], x[key]]));
   const rows = [...m.entries()].filter(([, [o, n]]) => Math.abs((n || 0) - (o || 0)) > 1e-6)
     .map(([name, [o, n]]) => `<tr><td>${esc(name)}</td><td class="n">${num(o || 0)}</td><td class="n">${num(n || 0)}</td><td class="n ${(n || 0) > (o || 0) ? "good" : "short"}">${(n || 0) > (o || 0) ? "+" : ""}${num((n || 0) - (o || 0))}</td></tr>`);
-  return `<h3>${label}</h3>` + (rows.length ? `<table class="t"><tr><th></th><th class="n">Then</th><th class="n">Now</th><th class="n">Change</th></tr>${rows.join("")}</table>` : `<div class="note">No change.</div>`);
+  return `<h3>${label}</h3>` + (rows.length ? `<table class="t"><tr><th></th><th class="n">${esc(heads[0])}</th><th class="n">${esc(heads[1])}</th><th class="n">Change</th></tr>${rows.join("")}</table>` : `<div class="note">No change.</div>`);
 }
 function showDiff(e, old, now, at) {
   const d = $("dlg");
@@ -482,6 +632,129 @@ async function removeServer(e) {
   } catch (err) { toast("Couldn't delete: " + err.message, true); }
 }
 
+// ---------------- before you place it: alternates, shards, Somersloops ----------------
+function placeCheck(a) {
+  const mine = myAlts();
+  const alts = window.AceBlueprint.altCheck(a, game, mine);
+  const rows = [];
+  if (alts.alts.length) {
+    rows.push(`<div class="row"><span>Alternate recipes</span><span class="r">${alts.alts.map((x) => `<span class="tag ${x.have === false ? "warn" : x.have ? "okt" : ""}" title="${x.have === false ? "You haven't ticked this one as unlocked" : x.have ? "You have it" : ""}">${esc(x.name)}</span>`).join(" ")}</span></div>`);
+  }
+  if (a.shards) rows.push(`<div class="row"><span>Power Shards to put in</span><span class="r">${a.shards}</span></div>`);
+  if (a.sloops) rows.push(`<div class="row"><span>Somersloops to put in</span><span class="r">${a.sloops}</span></div>`);
+  const noRecipe = a.machines.filter((m) => m.noRecipe).length;
+  if (noRecipe) rows.push(`<div class="row"><span>Machines with no recipe set</span><span class="r">${noRecipe}</span></div>`);
+  if (!rows.length) return "";
+  const notes = [];
+  if (alts.alts.length && !mine) notes.push(`Tick the alternates you've unlocked on the <a href="${RECIPE_URL}">Recipes</a> page (My recipes) and this says which ones you're missing.`);
+  else if (alts.missing.length) notes.push(`You haven't unlocked ${alts.missing.length === 1 ? "that alternate" : `${alts.missing.length} of these`} yet (going by your ticks on the Recipes page), so those machines will sit idle.`);
+  if (a.shards || a.sloops) notes.push("Shards and Somersloops aren't in the build cost: the game places the machines at 100 % and empty, so slot them in by hand.");
+  return `<h3>Before you place it</h3>${rows.join("")}${notes.map((n) => `<p class="note">${n}</p>`).join("")}`;
+}
+
+// ---------------- belts and pipes that can't keep up ----------------
+function beltCheck(a) {
+  const list = window.AceBlueprint.flowChecks(a);
+  const fastest = a.belts.filter((b) => !/Lift|Railroad|Hypertube/.test(b.cls)).reduce((m, b) => Math.max(m, b.mk || 0), 0);
+  if (!a.belts.length && !a.pipes.length) return `<div class="note">No belts or pipes in it.</div>`;
+  if (!list.length) return `<p class="note">Every belt and pipe next to a machine is fast enough for it${fastest ? ` (fastest belt Mk.${fastest})` : ""}. Splitters, mergers and belt-to-belt joins aren't followed, so check long shared lines by eye.</p>`;
+  return list.map((x) => `<div class="row warnrow"><span>${x.kind === "pipe" ? `Pipe Mk.${x.mk || 1} (${num(x.rate, 0)} m³/min)` : `Belt Mk.${x.mk} (${num(x.rate, 0)}/min)`}
+      <div class="note" style="margin:0">${x.side === "in" ? `feeds ${esc(x.machine)}, which needs ${num(x.need)}${x.item ? " " + esc(x.item) : ""}/min${x.item ? "" : " on its slowest input"}` : `${x.kind === "pipe" ? "at" : "out of"} ${esc(x.machine)}: ${num(x.need)} ${esc(x.item)}/min`}</div></span>
+      <span class="r neg">${num(x.need - x.rate)} short</span></div>`).join("")
+    + `<p class="note">Going by where each belt starts and ends: an upgrade to the next mark fixes most of these. Splitters and mergers aren't followed.</p>`;
+}
+
+// ---------------- compare any two ----------------
+async function openCompare(firstKey) {
+  const all = entries();
+  if (all.length < 2) { toast("Add a second blueprint to compare with.", true); return; }
+  const d = $("dlg");
+  const opt = (sel) => all.map((e) => `<option value="${esc(e.key)}" ${e.key === sel ? "selected" : ""}>${esc(e.name)}</option>`).join("");
+  const second = (all.find((e) => e.key !== firstKey) || all[0]).key;
+  d.innerHTML = `<form method="dialog" class="form wide">
+    <h2>Compare two blueprints</h2>
+    <div class="bar"><select id="cA">${opt(firstKey || all[0].key)}</select><span class="note">with</span><select id="cB">${opt(second)}</select></div>
+    <div id="cOut"><div class="note">Reading…</div></div>
+    <div class="actions"><button class="btn ghost" value="close">Close</button></div>
+  </form>`;
+  d.showModal();
+  const run = async () => {
+    const ka = $("cA").value, kb = $("cB").value;
+    const [A, B] = await Promise.all([analysis(ka), analysis(kb)]);
+    if (!d.open || ka !== $("cA").value || kb !== $("cB").value) return;
+    if (A.error || B.error) { $("cOut").innerHTML = `<div class="note">Couldn't read ${esc(A.error ? ka : kb)}.</div>`; return; }
+    const nA = all.find((e) => e.key === ka).name, nB = all.find((e) => e.key === kb).name;
+    const mach = (x) => x.buildings.filter((b) => b.kind === "machine").reduce((s, b) => s + b.count, 0);
+    const kp = [
+      { name: "Machines", A: mach(A), B: mach(B) }, { name: "Power (MW)", A: A.power - A.generates, B: B.power - B.generates },
+      { name: "Designer (m)", A: A.designer.metres, B: B.designer.metres }, { name: "Power Shards", A: A.shards, B: B.shards },
+      { name: "Somersloops", A: A.sloops, B: B.sloops }, { name: "Items to place", A: A.cost.reduce((s, c) => s + c.count, 0), B: B.cost.reduce((s, c) => s + c.count, 0) },
+    ];
+    const flows = (x) => x.outs.map((o) => ({ name: o.name, net: o.net })).concat(x.ins.map((o) => ({ name: o.name + " (in)", net: -o.net })));
+    const heads = [nA.length > 18 ? nA.slice(0, 17) + "…" : nA, nB.length > 18 ? nB.slice(0, 17) + "…" : nB];
+    $("cOut").innerHTML = `<h3>At a glance</h3><table class="t"><tr><th></th><th class="n">${esc(heads[0])}</th><th class="n">${esc(heads[1])}</th></tr>
+      ${kp.map((k) => `<tr><td>${k.name}</td><td class="n">${num(k.A)}</td><td class="n">${num(k.B)}</td></tr>`).join("")}</table>
+      ${diffRows(flows(A), flows(B), "net", "Per minute", heads)}${diffRows(A.cost, B.cost, "count", "Cost", heads)}${diffRows(A.buildings, B.buildings, "count", "Buildings", heads)}`;
+  };
+  $("cA").onchange = run; $("cB").onchange = run;
+  run();
+}
+
+// ---------------- download everything shown (a tag = a set) ----------------
+async function downloadShown() {
+  const list = shownNow.slice();
+  if (!list.length) return;
+  if (list.length > 40 && !confirm(`Download all ${list.length} blueprints in one zip?`)) return;
+  $("dlall").disabled = true;
+  const out = [];
+  try {
+    for (const e of list) {
+      $("reading").textContent = `Packing ${out.length / 2 + 1} of ${list.length}…`;
+      const f = await files(e.key);
+      out.push({ name: e.name + ".sbp", data: f.sbp }, { name: e.name + ".sbpcfg", data: f.cfg });
+    }
+    const label = filter.tag ? filter.tag : filter.makes ? filter.makes : "ACE blueprints";
+    const url = URL.createObjectURL(zip(out));
+    const link = Object.assign(document.createElement("a"), { href: url, download: label.replace(/[\\/:*?"<>|]/g, "") + ".zip" });
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    toast(`Unzip into ${FOLDER}\\<your world> (both files of each blueprint side by side).`);
+  } catch (err) { toast("Couldn't pack them: " + err.message, true); }
+  finally { $("reading").textContent = ""; $("dlall").disabled = false; }
+}
+
+// ---------------- Bin: deleted blueprints, with Restore (needs the mod's /deleted + /restore routes) ----------------
+async function probeBin() {
+  try { const r = await fetch(API + "/api/blueprints/deleted", { cache: "no-store" }); binOk = r.ok; } catch (e) { binOk = false; }
+}
+async function openBin() {
+  const d = $("dlg");
+  d.innerHTML = `<form method="dialog" class="form wide"><h2>Bin</h2><div id="binOut" class="note">Loading…</div>
+    <div class="actions"><button class="btn ghost" value="close">Close</button></div></form>`;
+  d.showModal();
+  let list = [];
+  try { list = (await getJSON(API + "/api/blueprints/deleted")).deleted || []; } catch (e) { $("binOut").textContent = "Couldn't load the bin."; return; }
+  $("binOut").outerHTML = list.length ? `<p class="note">Deleted blueprints are never really removed. Restore puts one back in the library (and in the game after the next restart).</p>
+    <div>${list.map((x) => `<div class="row"><span>${esc(x.name)}<div class="note" style="margin:0">deleted ${ago(x.at)}${x.by ? " · made by " + esc(x.by) : ""}</div></span><span class="r"><button class="btn small" data-r="${esc(x.name)}" data-at="${x.at}">Restore</button></span></div>`).join("")}</div>`
+    : `<div class="note">Nothing in the bin.</div>`;
+  d.querySelectorAll("[data-r]").forEach((b) => (b.onclick = async (ev) => {
+    ev.preventDefault(); b.disabled = true;
+    try {
+      const r = await fetch(API + "/api/blueprints/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: b.dataset.r, at: +b.dataset.at }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || "HTTP " + r.status);
+      b.closest(".row").remove();
+      await loadServer(); renderList();
+      toast(`${j.name || b.dataset.r} is back.`);
+    } catch (err) { b.disabled = false; toast("Couldn't restore: " + err.message, true); }
+  }));
+}
+
+async function copy(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg); }
+  catch (e) { prompt("Copy this:", text); }
+}
+
 let toastT = 0;
 function toast(msg, bad) {
   const t = $("toast"); t.textContent = msg; t.className = "toast show" + (bad ? " bad" : "");
@@ -499,6 +772,20 @@ function route() {
 addEventListener("hashchange", route);
 $("q").oninput = () => { filter.text = $("q").value.trim(); renderList(); };
 $("sort").onchange = () => { filter.sort = $("sort").value; renderList(); };
+$("makes").onchange = () => { filter.makes = $("makes").value; renderList(); };
+$("uses").onchange = () => { filter.uses = $("uses").value; renderList(); };
+$("afford").onchange = () => { filter.afford = $("afford").checked; renderList(); };
+$("canbuild").onchange = () => {
+  filter.canbuild = $("canbuild").checked;
+  if (filter.canbuild && !myAlts()) toast("Tick the alternates you have on the Recipes page (My recipes) first.", true);
+  renderList();
+};
+$("compare").onclick = () => openCompare("");
+$("dlall").onclick = () => downloadShown();
+$("bin").onclick = () => openBin();
+$("copypath").onclick = () => copy(FOLDER, "Folder path copied. Paste it in File Explorer's address bar, then open your world's folder.");
+$("vframe").onclick = () => { const on = !$("vframe").classList.contains("on"); $("vframe").classList.toggle("on", on); viewer && viewer.setFrame(on); };
+$("vcut").oninput = () => setCut();
 $("mk").onchange = () => { filter.mk = +$("mk").value; renderList(); };
 $("tags").onclick = (e) => { const b = e.target.closest("[data-tag]"); if (b) { filter.tag = b.dataset.tag; renderList(); } };
 $("add").onclick = () => { pendingVersion = null; $("file").click(); };
@@ -518,5 +805,8 @@ addEventListener("drop", (e) => { e.preventDefault(); dragDepth = 0; $("drop").h
   try { game = await getJSON(new URL("game.json", import.meta.url).href); } catch (e) { /* names fall back to class names */ }
   await loadServer();
   route();
-  loadStock().then(() => { if (stock && location.hash.startsWith("#bp=")) route(); });
+  // forget cached cards of blueprints that are gone or were replaced, and see if the mod has the Bin routes
+  if (server.ok) prune(new Set(entries().filter((e) => !e.local).map(cacheKey)));
+  probeBin().then(() => { if (binOk && !$("list").hidden) renderList(); });
+  loadStock().then(() => { if (stock) route(); });
 })();

@@ -14,6 +14,13 @@
   const prop = (o, k) => o && o.properties && o.properties[k];
   const val = (o, k) => { const p = prop(o, k); return p ? p.value : undefined; };
 
+  // Somersloop slots per machine (same numbers as the recipe planner's modelcalc.js SLOOPS): a machine's output
+  // boost is 1 + filled / slots, so the file's boost tells us how many Somersloops sit in it.
+  const SLOOP_SLOTS = { SmelterMk1: 1, ConstructorMk1: 1, AssemblerMk1: 2, FoundryMk1: 2, OilRefinery: 2, Converter: 2,
+    ManufacturerMk1: 4, Blender: 4, HadronCollider: 4, QuantumEncoder: 4 };
+  // Pipe flow limits (m3/min) by mark.
+  const PIPE = { Pipeline: 300, PipelineMK2: 600, PipelineMk2: 600, Pipeline_NoIndicator: 300, PipelineMK2_NoIndicator: 600 };
+
   // Belt speeds (items/min) and pipe flow (m3/min) by mark.
   const BELT = { ConveyorBeltMk1: 60, ConveyorBeltMk2: 120, ConveyorBeltMk3: 270, ConveyorBeltMk4: 480, ConveyorBeltMk5: 780, ConveyorBeltMk6: 1200 };
   const LIFT = { ConveyorLiftMk1: 60, ConveyorLiftMk2: 120, ConveyorLiftMk3: 270, ConveyorLiftMk4: 480, ConveyorLiftMk5: 780, ConveyorLiftMk6: 1200 };
@@ -90,7 +97,7 @@
     const blocks = [], belts = [], pipes = [], machines = [];
     const flow = new Map();         // item class -> { made, used } per minute
     const f = (c) => { if (!flow.has(c)) flow.set(c, { made: 0, used: 0 }); return flow.get(c); };
-    let power = 0, gen = 0;
+    let power = 0, gen = 0, otherShards = 0;
 
     (bp.objects || []).forEach((o) => {
       if (o.type && o.type !== "SaveEntity") return;           // components (inventories, connectors) aren't buildings
@@ -136,11 +143,15 @@
         const perCycle = (60 / r.t) * clock;
         r.i.forEach(([it, n]) => (f(it).used += n * perCycle));
         r.p.forEach(([it, n]) => (f(it).made += n * perCycle * boost));
-        machines.push({ cls: c, name: bName(c), recipe: r.n, recipeCls, clock, boost, x: t.x, y: t.y, z: t.z,
-          ins: r.i.map(([it, n]) => ({ item: itemName(it), perMin: n * perCycle })),
-          outs: r.p.map(([it, n]) => ({ item: itemName(it), perMin: n * perCycle * boost })) });
+        machines.push({ cls: c, name: bName(c), recipe: r.n, recipeCls, clock, boost, x: t.x, y: t.y, z: t.z, s: sz.s,
+          shards: shardsFor(clock), sloops: sloopsFor(c, boost),
+          // liquid flag per item so the belt/pipe check knows which port is a belt and which a pipe
+          ins: r.i.map(([it, n]) => ({ item: itemName(it), cls: it, liquid: !!(game.items[it] && game.items[it][1]), perMin: n * perCycle })),
+          outs: r.p.map(([it, n]) => ({ item: itemName(it), cls: it, liquid: !!(game.items[it] && game.items[it][1]), perMin: n * perCycle * boost })) });
       } else if (kind === "machine") {
-        machines.push({ cls: c, name: bName(c), recipe: null, clock, boost, x: t.x, y: t.y, z: t.z, ins: [], outs: [] });
+        machines.push({ cls: c, name: bName(c), recipe: null, clock, boost, x: t.x, y: t.y, z: t.z, s: sz.s, shards: shardsFor(clock), sloops: sloopsFor(c, boost), ins: [], outs: [], noRecipe: true });
+      } else if (kind === "extractor" || kind === "power") {
+        otherShards += shardsFor(clock);       // overclocked miners/pumps/generators take Power Shards too
       }
     });
 
@@ -159,14 +170,80 @@
     belts.concat(pipes).forEach((l) => l.pts.forEach((p) => { xs.push(p[0]); ys.push(p[1]); zs.push(p[2]); }));
     const bounds = xs.length ? { min: [Math.min(...xs), Math.min(...ys), Math.min(...zs)], max: [Math.max(...xs), Math.max(...ys), Math.max(...zs)] } : null;
 
+    // what has to go into the machines before it runs as saved: Power Shards for every 50 % over 100 %, Somersloops
+    // for the boost (neither is part of the file's build cost, so the game doesn't ask for them when you place it)
+    const shards = otherShards + machines.reduce((n, m) => n + (m.shards || 0), 0), sloops = machines.reduce((n, m) => n + (m.sloops || 0), 0);
+    const recipesUsed = [...new Set(machines.map((m) => m.recipeCls).filter(Boolean))];
+
     return {
       name: bp.name, description: cfg.description || "", iconID: cfg.iconID, color: cfg.color || null, by,
       designer: { mk, x: dim.x, y: dim.y, z: dim.z, metres: dim.x * 8 },
       gameBuild: hd.buildVersion, cost, buildings, machines, ins, outs, inside,
       power: Math.round(power * 10) / 10, generates: Math.round(gen * 10) / 10,
-      belts, pipes, blocks, bounds,
+      belts, pipes, blocks, bounds, shards, sloops, recipesUsed,
       objectCount: (bp.objects || []).length,
     };
+  }
+
+  // Power Shards a clock speed needs: each shard adds 50 % on top of 100 % (up to 250 % with three).
+  function shardsFor(clock) { return clock > 1 + 1e-4 ? Math.min(3, Math.ceil((clock - 1) / 0.5 - 1e-4)) : 0; }
+  // Somersloops behind a boost: boost = 1 + filled / slots.
+  function sloopsFor(c, boost) { const slots = SLOOP_SLOTS[c] || 0; return slots && boost > 1 + 1e-4 ? Math.round((boost - 1) * slots) : 0; }
+
+  // Belt and pipe check ("will the belts keep up?"). The file has no list of which belt plugs into which port that the
+  // parser hands us for every build, so this goes by position, like the live map does: a belt that STARTS next to a
+  // machine carries that machine's solid product, and a belt that ENDS next to a machine feeds one of its inputs.
+  // A pipe next to a machine carries its fluid. "Next to" = the end lies inside the machine's footprint plus 3 m.
+  // Only sure problems are flagged: an output faster than its belt, or a belt slower than the machine's SMALLEST
+  // solid input (whichever input it feeds, it's too slow). Splitters, mergers and belt-to-belt joins aren't followed.
+  function flowChecks(a) {
+    const out = [];
+    const near = (p) => {
+      let best = null, bd = Infinity;
+      (a.machines || []).forEach((m) => {
+        if (!m.recipe) return;
+        const s = m.s || [8, 8, 8];
+        const reach = (Math.max(s[0], s[1]) / 2 + 3) * 100;   // cm from the machine's middle
+        const d = Math.hypot(p[0] - m.x, p[1] - m.y);
+        if (d <= reach && p[2] >= m.z - 300 && p[2] <= m.z + s[2] * 100 + 300 && d < bd) { bd = d; best = m; }
+      });
+      return best;
+    };
+    (a.belts || []).forEach((b) => {
+      if (/Lift|Railroad|Hypertube/.test(b.cls) || !b.rate) return;   // lifts can run either way; rails/tubes carry no items
+      const start = b.pts[0], end = b.pts[b.pts.length - 1];
+      const from = near(start), to = near(end);
+      const solidOut = from && from.outs.filter((o) => !o.liquid);
+      if (solidOut && solidOut.length === 1 && solidOut[0].perMin > b.rate + 1e-6)
+        out.push({ kind: "belt", cls: b.cls, mk: b.mk, rate: b.rate, need: solidOut[0].perMin, item: solidOut[0].item, at: start, machine: from.name, side: "out" });
+      const solidIn = to && to !== from && to.ins.filter((o) => !o.liquid);
+      if (solidIn && solidIn.length) {
+        const least = solidIn.reduce((m, x) => (x.perMin < m.perMin ? x : m));
+        if (least.perMin > b.rate + 1e-6)
+          out.push({ kind: "belt", cls: b.cls, mk: b.mk, rate: b.rate, need: least.perMin, item: solidIn.length === 1 ? least.item : "", at: end, machine: to.name, side: "in" });
+      }
+    });
+    (a.pipes || []).forEach((p) => {
+      const cap = PIPE[p.cls] || (/MK2|Mk2/.test(p.cls) ? 600 : 300);
+      [p.pts[0], p.pts[p.pts.length - 1]].forEach((pt) => {
+        const m = near(pt); if (!m) return;
+        m.outs.concat(m.ins).filter((x) => x.liquid).forEach((x) => {
+          if (x.perMin > cap + 1e-6 && !out.some((o) => o.kind === "pipe" && o.machine === m.name && o.item === x.item && o.at === pt))
+            out.push({ kind: "pipe", cls: p.cls, mk: p.mk, rate: cap, need: x.perMin, item: x.item, at: pt, machine: m.name });
+        });
+      });
+    });
+    return out;
+  }
+
+  // "Can we build it yet?": which of the recipes in it are alternates, and which of those you haven't unlocked.
+  // Every alternate recipe in the game has an id starting "Alternate_" (Recipe_Alternate_...). mine = Set of the
+  // alternate ids you have (the recipe planner's "My recipes" list, same browser), or null when nobody has ticked any
+  // (then nothing counts as missing, the page just lists them).
+  function altCheck(a, game, mine) {
+    const alts = (a.recipesUsed || []).filter((id) => /^Alternate_/.test(id))
+      .map((id) => ({ id, name: (game && game.recipes[id] ? game.recipes[id].n : id.replace(/^Alternate_/, "").replace(/_/g, " ")).replace(/^Alternate:\s*/i, ""), have: mine ? mine.has(id) : null }));
+    return { alts, missing: mine ? alts.filter((x) => !x.have) : [] };
   }
 
   // The 3D factory view's blueprint ghost shape (satisfactory/3d/README.md): cm relative to the blueprint origin,
@@ -182,7 +259,22 @@
     };
   }
 
-  const api = { analyze, toGhost, cls, size, KIND };
+  // Small copy of an analysis for the library list: enough to draw a card, filter, sort and compare without
+  // downloading the .sbp again (kept in the browser's IndexedDB by cache.js, keyed by name + file date + size).
+  function summary(a) {
+    if (!a || a.error) return a;
+    const machines = a.buildings.filter((b) => b.kind === "machine").reduce((s, b) => s + b.count, 0);
+    const flows = (l) => l.map((x) => ({ name: x.name, net: Math.round(x.net * 1000) / 1000, liquid: x.liquid }));
+    return {
+      v: 2, name: a.name, description: a.description, color: a.color, designer: a.designer, machines, objectCount: a.objectCount,
+      outs: flows(a.outs), ins: flows(a.ins), cost: a.cost.map((c) => ({ name: c.name, count: c.count })),
+      costTotal: a.cost.reduce((s, c) => s + c.count, 0), power: a.power, generates: a.generates,
+      buildings: a.buildings.map((b) => ({ name: b.name, kind: b.kind, count: b.count })),
+      shards: a.shards, sloops: a.sloops, recipesUsed: a.recipesUsed, belts: flowChecks(a).length, by: a.by,
+    };
+  }
+
+  const api = { analyze, toGhost, summary, flowChecks, altCheck, shardsFor, cls, size, KIND };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.AceBlueprint = api;
 })(typeof window !== "undefined" ? window : globalThis);
