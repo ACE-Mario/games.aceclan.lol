@@ -208,5 +208,25 @@
   "id": "lose-2",
   "text": "That's the game. Those squads were mean today. Get 'em tomorrow.",
   "context": "Out of mistakes, the game's over. Sympathetic, a little cheeky."
+ },
+ {
+  "id": "rainbow-1",
+  "text": "Red, purple, teal, gold. No mistakes. A reverse rainbow! That is the hardest way to do it, and you made it look easy.",
+  "context": "Plays when someone wins with a reverse rainbow: red, purple, teal, gold, no mistakes. Over-the-top impressed game-show host."
+ },
+ {
+  "id": "rainbow-2",
+  "text": "Hold on. You went hardest first, all the way down, without a single slip? That's a reverse rainbow. Frame it.",
+  "context": "Plays when someone wins with a reverse rainbow: red, purple, teal, gold, no mistakes. Over-the-top impressed game-show host."
+ },
+ {
+  "id": "red-first-1",
+  "text": "You went for the red squad first. Bold. Very bold. And it paid off.",
+  "context": "Plays when someone wins after finding the hardest (red) squad first. Impressed, a bit cheeky."
+ },
+ {
+  "id": "red-first-2",
+  "text": "Straight in on the nasty one. I like the confidence.",
+  "context": "Plays when someone wins after finding the hardest (red) squad first. Impressed, a bit cheeky."
  }
 ]

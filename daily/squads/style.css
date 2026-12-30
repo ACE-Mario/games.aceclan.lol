@@ -209,3 +209,45 @@
 @media (max-width: 480px) { .end h2 { padding-right: 96px; } }
 
 @media (prefers-reduced-motion: reduce) { .group.fresh, .group.fresh .mem, .group.fresh b, #lives i.used { animation: none; } }
+
+/* ==== Dec 30 deep pass: marks, drag to swap, difficulty pips, squad notes, badges ==== */
+/* A marked tile wears its pencil colour as a thick left edge and a corner dot (shape + colour, so it reads in
+   colour-blind modes and next to a picked tile). */
+.tile[data-mark] { border-color: var(--mk); box-shadow: inset 5px 0 0 var(--mk), 0 3px 0 rgba(0,0,0,.42); }
+.tile[data-mark]::after { content: ""; position: absolute; top: 7px; right: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--mk); box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+.tile[data-mark="gold"] { --mk: var(--sq-gold); } .tile[data-mark="teal"] { --mk: var(--sq-teal); }
+.tile[data-mark="purple"] { --mk: var(--sq-purple); } .tile[data-mark="red"] { --mk: var(--sq-red); }
+.tile.on[data-mark] { box-shadow: inset 5px 0 0 var(--mk), inset 0 -4px 0 var(--dg); }
+.grid.marking .tile { cursor: crosshair; }
+/* Tiles can be dragged: no text selection or phone callout while holding one. */
+.tile { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tile.dragging { z-index: 5; transition: none; opacity: .92; box-shadow: 0 16px 30px -10px rgba(0,0,0,.8); cursor: grabbing; pointer-events: none; }
+.tile.drop { outline: 2px dashed var(--dg); outline-offset: 2px; }
+#markBtn.on { background: var(--surface-3, var(--card2)); border-color: var(--dg); }
+.mark-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.mark-bar .pen { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.mark-bar .pen.gold { background: var(--sq-gold); } .mark-bar .pen.teal { background: var(--sq-teal); }
+.mark-bar .pen.purple { background: var(--sq-purple); } .mark-bar .pen.red { background: var(--sq-red); }
+.mark-bar .pen.on { border-color: var(--text); transform: scale(1.15); box-shadow: 0 0 0 3px rgba(0,0,0,.4); }
+.mark-bar .mark-actions { display: inline-flex; gap: 8px; }
+.mark-bar .btn.small { min-width: 0; flex: none; padding: 7px 12px; font-size: .85rem; }
+@media (max-width: 520px) { .mark-bar .mark-actions { flex-basis: 100%; justify-content: center; } }
+.mark-bar .btn:disabled { opacity: .45; cursor: default; }
+/* Difficulty pips on a found squad (1 = gold, 4 = red). */
+.group .pips { position: absolute; top: 9px; left: 11px; display: inline-flex; gap: 3px; }
+.group .pips i { width: 7px; height: 7px; border-radius: 50%; background: rgba(0,0,0,.4); }
+/* Why a squad works (hand-made puzzles), under its members. */
+.group .why { margin: 6px 0 0; font-size: .82rem; line-height: 1.3; color: rgba(18,18,23,.82); font-style: italic; }
+/* Badges on the end card. */
+.badges { margin: 0 0 12px; }
+.badges > p { margin: 0 0 6px; }
+.badge-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.badge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; font: 700 .85rem/1 var(--display); letter-spacing: .5px;
+  background: var(--surface-2, var(--card2)); border: 1px solid var(--line); color: var(--muted); opacity: .55; }
+.badge.got { opacity: 1; color: var(--text); border-color: var(--dg); }
+.badge small { color: var(--muted); font-weight: 600; }
+.badge-all { margin-top: 8px; }
+.badge-all summary { cursor: pointer; }
+.badge-all .badge-row { margin-top: 6px; }
+.badge-all p { margin: 8px 0 0; }
+@media (max-width: 520px) { .mark-bar .pen { width: 34px; height: 34px; } .tile[data-mark]::after { top: 5px; right: 5px; width: 8px; height: 8px; } }

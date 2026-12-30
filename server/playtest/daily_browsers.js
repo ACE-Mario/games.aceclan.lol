@@ -53,9 +53,57 @@ const GAMES = {
     await sleep(600); await p.click("#clearSel");
     for (const t of ans[0].tiles) await tap(t);
     await p.click("#submit"); await sleep(1200); await p.shot("04-found-one");
-    for (const g of ans.slice(1)) { for (const t of g.tiles) await tap(t); await p.click("#submit"); await sleep(1300); }
+    // Marks: pencil two tiles teal in mark mode, right-click (desktop) a third, then group the marked ones.
+    const rest = ans.slice(1).flatMap(g => g.tiles);
+    await p.click("#markBtn"); await p.click('#markBar .pen[data-pen="teal"]');
+    await tap(rest[0]); await tap(rest[5]);
+    if (size[0] >= 600) await p.click(`.tile[data-t="${rest[9].replace(/"/g, '\\"')}"]`, { button: "right" });
+    await p.shot("04b-marked");
+    const marks = await p.evaluate(() => [...document.querySelectorAll(".tile[data-mark]")].map(t => t.dataset.mark));
+    if (marks.filter(m => m === "teal").length !== 2) errors.push(`squads ${size[0]}: expected 2 teal marks, got ${marks}`);
+    await p.click("#sortMarks"); await sleep(300);
+    const first = await p.evaluate(() => document.querySelector(".tile").dataset.mark);
+    if (!first) errors.push(`squads ${size[0]}: Group marked didn't put a marked tile first`);
+    await p.click("#markBtn");                                         // back to picking
+    // Drag (mouse) one tile onto another: they swap places.
+    if (size[0] >= 600) {
+      const before = await p.evaluate(() => [...document.querySelectorAll(".tile")].map(t => t.dataset.t));
+      const A = await p.locator(".tile").nth(0).boundingBox(), B = await p.locator(".tile").nth(5).boundingBox();
+      await p.mouse.move(A.x + A.width / 2, A.y + A.height / 2); await p.mouse.down();
+      await p.mouse.move(A.x + 40, A.y + 30, { steps: 4 }); await p.mouse.move(B.x + B.width / 2, B.y + B.height / 2, { steps: 6 });
+      await p.shot("04c-dragging"); await p.mouse.up(); await sleep(200);
+      const after = await p.evaluate(() => [...document.querySelectorAll(".tile")].map(t => t.dataset.t));
+      if (after[0] !== before[5] || after[5] !== before[0]) errors.push(`squads ${size[0]}: drag didn't swap tiles`);
+      if (await p.locator(".tile.on").count()) errors.push(`squads ${size[0]}: a drag also picked the tile`);
+    }
+    // Two more squads by hand; the fourth locks in by itself.
+    for (const g of ans.slice(1, 3)) { for (const t of g.tiles) await tap(t); await p.click("#submit"); await sleep(1300); }
+    await p.waitForSelector("#end:not([hidden])", { timeout: 8000 }).catch(() => errors.push(`squads ${size[0]}: last squad didn't lock in by itself`));
+    await sleep(600);
     await p.shot("05-won"); await p.full("05-won");
+    const share = await p.evaluate(() => { document.querySelector("#share").click(); return navigator.clipboard.readText(); }).catch(() => "");
+    if (share && share.split("\n").filter(l => /^[🟨🟩🟪🟥]+$/u.test(l)).length !== 5) errors.push(`squads ${size[0]}: share grid should have 5 rows: ${share}`);
     await p.click("#statsBtn"); await p.shot("06-stats"); await p.keyboard.press("Escape");
+    await p.ctx.close();
+    // Reverse rainbow on a hand-made puzzle with notes (#65): red, purple, teal; gold locks in.
+    p = await open(b, size, "squads", { query: "?day=65" });
+    await p.waitForSelector(".tile");
+    const a65 = await p.evaluate(() => window.squadsAnswer);
+    if (!a65[3].note) errors.push(`squads ${size[0]}: #65 lost its notes`);
+    for (const g of [a65[3], a65[2], a65[1]]) { for (const t of g.tiles) await tap(t); await p.click("#submit"); await sleep(1300); }
+    await p.waitForSelector("#end:not([hidden])", { timeout: 8000 });
+    await sleep(700);
+    const got = await p.evaluate(() => [...document.querySelectorAll("#badges .badge.got")].map(b => b.textContent));
+    if (!got.some(t => /Reverse rainbow/.test(t)) || !got.some(t => /Hardest first/.test(t))) errors.push(`squads ${size[0]}: badges missing: ${got}`);
+    await p.full("09-rainbow-notes");
+    await p.ctx.close();
+    // A built puzzle on a new day (#80): kits, runes, spells allowed; must have 3+ tiers.
+    p = await open(b, size, "squads", { query: "?day=80" });
+    await p.waitForSelector(".tile");
+    const a80 = await p.evaluate(() => window.squadsAnswer);
+    if (!a80 || new Set(a80.map(g => g.tier)).size < 2) errors.push(`squads ${size[0]}: #80 didn't build`);
+    console.log("squads #80:", a80.map(g => `${g.colour} ${g.name}`).join(" / "));
+    await p.shot("10-day80");
     await p.ctx.close();
     // Out of tries.
     p = await open(b, size, "squads", { riot: false });

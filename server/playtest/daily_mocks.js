@@ -44,6 +44,11 @@ for (const w of ITEM_WORDS) for (const k of ITEM_KINDS.slice(0, 4)) {
                  description: `<mainText><stats>${tags.map(t => `<attention>${10 + h % 40}</attention> ${t}`).join("<br>")}</stats></mainText>` };
   iid++;
 }
+// Summoner spells and keystone runes (real names, so hand-made Squads tiles find their pictures).
+const SPELLS = ["Flash", "Ignite", "Teleport", "Exhaust", "Heal", "Barrier", "Ghost", "Cleanse", "Smite"];
+const RUNES = [["Precision", ["Press the Attack", "Lethal Tempo", "Fleet Footwork", "Conqueror"]], ["Domination", ["Electrocute", "Dark Harvest", "Hail of Blades"]],
+  ["Sorcery", ["Summon Aery", "Arcane Comet", "Phase Rush"]], ["Resolve", ["Grasp of the Undying", "Aftershock", "Guardian"]],
+  ["Inspiration", ["Glacial Augment", "Unsealed Spellbook", "First Strike"]]];
 const ROLES = ["Duelist", "Initiator", "Controller", "Sentinel"];
 const agents = rows("daily/acedle/agents.txt").map(([name]) => {
   const h = hash(name), slug = name.toLowerCase().replace(/[^a-z]/g, "");
@@ -128,6 +133,8 @@ async function route(ctx, o = {}) {
     if (u.endsWith("/api/versions.json")) return json(r, [VER, "16.23.1"]);
     if (/champion\.json$/.test(u)) return json(r, { data: Object.fromEntries(champions.map(c => [c.id, c])) });
     if (/item\.json$/.test(u)) return json(r, { data: items });
+    if (/summoner\.json$/.test(u)) return json(r, { data: Object.fromEntries(SPELLS.map(n => [n, { name: n, modes: ["CLASSIC"], image: { full: `Summoner${n}.png` } }])) });
+    if (/runesReforged\.json$/.test(u)) return json(r, RUNES.map(([name, keys]) => ({ name, slots: [{ runes: keys.map(k => ({ name: k, icon: `perk-images/Styles/${name}/${k.replace(/\W/g, "")}.png` })) }] })));
     const one = /\/champion\/(\w+)\.json$/.exec(u);
     if (one) {
       const c = champions.find(x => x.id === one[1]) || champions[0];

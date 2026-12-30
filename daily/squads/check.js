@@ -1,5 +1,6 @@
-// Checks squads/puzzles.txt: every hand-made puzzle has four squads of four, 16 different tiles, and no day
-// is written twice. Run it after editing the file:   node daily/squads/check.js
+// Checks squads/puzzles.txt: every hand-made puzzle has four squads of four, 16 different tiles, no day
+// is written twice, and no line has more than the three parts (name | tiles | why).
+// Run it after editing the file:   node daily/squads/check.js
 const fs = require("fs");
 const path = require("path");
 const text = fs.readFileSync(path.join(__dirname, "puzzles.txt"), "utf8");
@@ -17,9 +18,12 @@ text.split(/\r?\n/).forEach((raw, i) => {
     return;
   }
   if (!day) return fail(n, "a squad line before any @number");
-  const [name, tiles = ""] = line.split("|").map(s => s.trim());
+  // Group name | four tiles | (optional) why it works
+  const parts = line.split("|").map(s => s.trim());
+  const [name, tiles = ""] = parts;
   const t = tiles.split(",").map(s => s.trim()).filter(Boolean);
   if (!name) fail(n, "squad has no name");
+  if (parts.length > 3) fail(n, `"${name}" has more than three | parts (put any | inside the note somewhere else)`);
   if (t.length !== 4) fail(n, `"${name}" has ${t.length} tiles, not 4`);
   days[day].groups.push({ name, tiles: t });
 });

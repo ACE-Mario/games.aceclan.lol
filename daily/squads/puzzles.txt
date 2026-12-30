@@ -1,7 +1,8 @@
 # Squads: hand-made puzzles. Any day not written here gets one built from the League and VALORANT data.
 #
 # Start a puzzle with  @  and the puzzle number (the same number as ACEdle that day), then four lines,
-# easiest group first:     Group name | four, tiles, split, with commas
+# easiest group first:     Group name | four, tiles, split, with commas | why it works (optional)
+# The "why" is shown on the squad's bar once it's found: use it for wordplay and red herrings.
 # Each tile must belong to only one group, and all 16 must be different. Lines starting with # are notes.
 #
 # Example (not used, because it's a note):
@@ -17,8 +18,8 @@
 @41
 VALORANT Controllers | Brimstone, Astra, Clove, Harbor
 Freljord champions | Ashe, Sejuani, Braum, Tryndamere
-VALORANT guns named after jobs | Judge, Sheriff, Marshal, Operator
-Champions whose names are everyday words | Karma, Talon, Poppy, Jinx
+VALORANT guns named after jobs | Judge, Sheriff, Marshal, Operator | All four are jobs people do.
+Champions whose names are everyday words | Karma, Talon, Poppy, Jinx | Karma, a talon, a poppy and a jinx are all ordinary words.
 
 @42
 VALORANT sidearms | Classic, Shorty, Frenzy, Ghost
@@ -48,7 +49,7 @@ Pentakill band members | Karthus, Mordekaiser, Olaf, Sona
 VALORANT Initiators | Sova, Skye, Fade, Gekko
 Void champions | Cho'Gath, Kog'Maw, Vel'Koz, Malzahar
 Ultimates with "Death" in the name | Death Lotus, Death Mark, Death from Below, Super Mega Death Rocket!
-An animal is hiding in it | Rammus, Pantheon, Caitlyn, Bucky
+An animal is hiding in it | Rammus, Pantheon, Caitlyn, Bucky | RAMmus, pANThEon, CAITlyn hides a CAT, BUCKy hides a BUCK.
 
 @47
 VALORANT Sentinels | Killjoy, Cypher, Sage, Chamber
@@ -60,31 +61,31 @@ Champions' sidekicks | Tibbers, Valor, Daisy, Skaarl
 VALORANT shotguns and SMGs | Bucky, Judge, Stinger, Spectre
 Shurima champions | Azir, Nasus, Sivir, Xerath
 Jett's abilities | Updraft, Tailwind, Cloudburst, Blade Storm
-Ghostly names | Phantom, Ghost, Banshee's Veil, Haunt
+Ghostly names | Phantom, Ghost, Banshee's Veil, Haunt | Two guns, a League item and Fade's ability, all spooky.
 
 @49
 League jungle camps | Gromp, Krugs, Raptors, Murk Wolves
 Heartsteel band members | Ezreal, Kayn, Yone, Sett
 VALORANT agents from Europe | Phoenix, Killjoy, Breach, Chamber
-A body part is hiding in it | Heartsteel, Warmog's Armor, Shear, Eclipse
+A body part is hiding in it | Heartsteel, Warmog's Armor, Shear, Eclipse | HEARTsteel, Warmog's ARMor, sHEAR (ear), ecLIPse.
 
 @50
 Bilgewater champions | Gangplank, Miss Fortune, Graves, Twisted Fate
 VALORANT ultimates | Lockdown, Resurrection, Empress, Blade Storm
 Sova's abilities | Owl Drone, Shock Bolt, Recon Bolt, Hunter's Fury
-Champions with a double letter | Annie, Ziggs, Rammus, Yuumi
+Champions with a double letter | Annie, Ziggs, Rammus, Yuumi | aNNie, ziGGs, raMMus, yUUmi.
 
 @51
 VALORANT maps | Breeze, Icebox, Fracture, Sunset
 Demacia champions | Garen, Jarvan IV, Fiora, Quinn
 Viper's abilities | Snake Bite, Poison Cloud, Toxic Screen, Viper's Pit
-Stormy weather in the name | Hail of Blades, Stormbringer, Cloudburst, Rolling Thunder
+Stormy weather in the name | Hail of Blades, Stormbringer, Cloudburst, Rolling Thunder | Hail, storm, cloud and thunder.
 
 @52
 League epic monsters | Baron Nashor, Rift Herald, Void Grubs, Atakhan
 Ionia champions | Irelia, Shen, Zed, Master Yi
 Dragons | Shyvana, Aurelion Sol, Smolder, Elder Dragon
-VALORANT agents with one-syllable names | Jett, Sage, Fade, Skye
+VALORANT agents with one-syllable names | Jett, Sage, Fade, Skye | Say them out loud: one beat each.
 
 @53
 VALORANT heavies and snipers | Ares, Odin, Marshal, Outlaw
@@ -102,7 +103,7 @@ Abilities that play with time | Chronobreak, Chronoshift, Bullet Time, Time Warp
 Rift drakes | Infernal Drake, Ocean Drake, Mountain Drake, Cloud Drake
 Piltover champions | Caitlyn, Jayce, Heimerdinger, Camille
 Killjoy's gadgets | Alarmbot, Turret, Nanoswarm, Lockdown
-A flower in the name | Poppy, Lotus, Arc Rose, Daisy
+A flower in the name | Poppy, Lotus, Arc Rose, Daisy | Poppy the champion, Lotus the map, Vyse's Arc Rose, Ivern's Daisy.
 
 @56
 VALORANT Controllers | Omen, Viper, Brimstone, Astra
@@ -126,7 +127,7 @@ Champions whose names are everyday words | Bard, Fizz, Brand, Vex
 League jungle camps | Gromp, Krugs, Raptors, Scuttle Crab
 Shadow Isles champions | Thresh, Hecarim, Kalista, Yorick
 Skye's abilities | Regrowth, Trailblazer, Guiding Light, Seekers
-Luck and fate | Ace in the Hole, Twisted Fate, Miss Fortune, Destiny
+Luck and fate | Ace in the Hole, Twisted Fate, Miss Fortune, Destiny | Ace in the Hole is Caitlyn's ult and Destiny is Twisted Fate's: luck, fate, fortune and destiny.
 
 @60
 Ranks in both games | Iron, Silver, Gold, Platinum
@@ -156,4 +157,79 @@ Champions who wear a mask | Jhin, Yone, Zed, Kindred
 VALORANT Sentinels | Deadlock, Vyse, Sage, Cypher
 Void champions | Kai'Sa, Kha'Zix, Rek'Sai, Bel'Veth
 Vyse's abilities | Razorvine, Shear, Arc Rose, Steel Garden
-Champions whose names are anagrams of words | Shen, Nami, Talon, Sett
+Champions whose names are anagrams of words | Shen, Nami, Talon, Sett | Shen = hens, Nami = main, Talon = tonal, Sett = test.
+
+# ---- Hand-made puzzles (Dec 30), #65 to #76. Every one has at least one red herring, explained in the
+# "why" so players learn the trick once they've found it.
+
+@65
+Noxus champions | Darius, Swain, Draven, Katarina
+VALORANT Initiators | Breach, KAY/O, Tejo, Skye
+Royalty | Azir, Jarvan IV, Qiyana, Viego | An emperor, a prince, the self-crowned Empress of the Elements and the Ruined King.
+Reyna's abilities | Leer, Devour, Dismiss, Empress | Qiyana calls herself an Empress, but Empress is Reyna's ultimate.
+
+@66
+VALORANT Controllers | Omen, Viper, Astra, Brimstone
+Freljord champions | Lissandra, Volibear, Ornn, Sejuani
+Clove's abilities | Pick-Me-Up, Meddle, Ruse, Not Dead Yet | Not Dead Yet sounds like the next squad, but it's Clove's ultimate.
+Passives that cheat death | Sion, Karthus, Kog'Maw, Anivia | Anivia is from the Freljord too, but she turns into an egg when she dies.
+
+@67
+Piltover champions | Jayce, Heimerdinger, Ezreal, Camille
+Champions who use guns | Graves, Lucian, Jhin, Samira
+Iso's abilities | Contingency, Undercut, Double Tap, Kill Contract
+Keeping the law | Judge, Sheriff, Marshal, Caitlyn | Caitlyn is from Piltover and fires a gun, but she's the Sheriff of Piltover.
+
+@68
+VALORANT maps | Bind, Haven, Split, Corrode
+Champions who turn invisible | Twitch, Akali, Kha'Zix, Rengar
+Deadlock's abilities | GravNet, Sonic Sensor, Barrier Mesh, Annihilation
+Horror monsters | Fiddlesticks, Nocturne, Shaco, Evelynn | A scarecrow, a nightmare, a clown and a demon. Shaco and Evelynn can go invisible too.
+
+@69
+VALORANT sidearms | Classic, Sheriff, Frenzy, Shorty
+League summoner spells | Heal, Barrier, Ghost, Cleanse | Ghost is a VALORANT sidearm as well, but the sidearms already have four.
+Dogs and wolves | Nasus, Warwick, Naafiri, Kindred | A jackal, a wolf, a pack of darkin hounds and Wolf (with Lamb).
+Harbor's abilities | Cove, High Tide, Cascade, Reckoning
+
+@70
+VALORANT Duelists | Jett, Raze, Yoru, Waylay
+Bilgewater champions | Gangplank, Pyke, Illaoi, Nautilus
+Tejo's abilities | Stealth Drone, Special Delivery, Guided Salvo, Armageddon
+A weapon in the name | Black Cleaver, Spear of Shojin, Statikk Shiv, Blade of The Ruined King | A cleaver, a spear, a shiv (a knife) and a blade.
+
+@71
+VALORANT rifles | Vandal, Phantom, Bulldog, Guardian
+Ixtal champions | Nidalee, Zyra, Skarner, Neeko
+Waylay's abilities | Saturate, Lightspeed, Refract, Convergent Paths
+Keystone runes | Grasp of the Undying, Electrocute, Conqueror, Aftershock | Guardian is a keystone too, but the rifles need it. Aftershock is also Breach's.
+
+@72
+VALORANT SMGs and machine guns | Stinger, Spectre, Ares, Odin
+Zaun champions | Ekko, Viktor, Zac, Renata Glasc
+Champions who are birds | Anivia, Azir, Xayah, Rakan
+Robots | Blitzcrank, Orianna, KAY/O, Boom Bot | Two League robots, VALORANT's robot agent and Raze's little Boom Bot. Viktor is mostly machine, but he's from Zaun.
+
+@73
+Demacia champions | Lux, Galio, Shyvana, Vayne
+VALORANT agents released in 2021 | Yoru, Astra, KAY/O, Chamber
+Creepy crawlies | Elise, Skarner, Kha'Zix, Rek'Sai | A spider, a scorpion-like brackern, a mantis-like hunter and a burrowing void bug.
+Cold as ice | Frozen Heart, Icebox, Iceborn Gauntlet, Glacial Augment | A League item, a VALORANT map, another item and a keystone rune.
+
+@74
+VALORANT Sentinels | Killjoy, Cypher, Chamber, Deadlock
+Shadow Isles champions | Karthus, Viego, Gwen, Thresh
+Plant life | Ivern, Zyra, Maokai, Arc Rose | Maokai lives in the Shadow Isles, but he's a tree. Arc Rose is one of Vyse's abilities.
+Treasures | Pearl, Emerald, Diamond, Gold | Pearl is a VALORANT map, the other three are ranks.
+
+@75
+VALORANT maps | Lotus, Fracture, Icebox, Abyss
+Ionia champions | Ahri, Syndra, Lee Sin, Kennen
+VALORANT agents who can heal | Skye, Phoenix, Reyna, Clove
+Three letters | Zed, Vex, Zoe, Iso | Zed is from Ionia, but Ionia already has four. Iso is VALORANT's three-letter agent.
+
+@76
+VALORANT Duelists | Phoenix, Neon, Yoru, Reyna
+Zaun champions | Jinx, Singed, Twitch, Urgot
+Things you wear | Rabadon's Deathcap, Banshee's Veil, Iceborn Gauntlet, Thornmail | A hat, a veil, a glove and a coat of mail.
+An animal in the name | Snake Bite, Owl Drone, Bulldog, Kraken Slayer | Viper's Snake Bite, Sova's Owl Drone, a rifle and an item. Phoenix is a mythical bird, but he's a Duelist.

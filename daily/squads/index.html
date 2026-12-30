@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../../shared/board.css?v=20261225a">
 <link rel="stylesheet" href="../kit/kit.css?v=20261227v">
 <link rel="stylesheet" href="../kit/scene.css?v=20261227v">
-<link rel="stylesheet" href="style.css?v=20261227v">
+<link rel="stylesheet" href="style.css?v=20261230a">
 </head>
 <body>
 <header class="sitebar">
@@ -39,9 +39,22 @@
   <div id="controls" class="controls" hidden>
     <div class="lives"><span class="muted small">Mistakes left</span> <span id="lives"></span> <span id="picked" class="muted small"></span></div>
     <div class="row">
+      <button id="markBtn" class="btn" type="button" aria-pressed="false" title="Pencil tiles in a colour while you think (right-click a tile works too)">🖍 Mark</button>
       <button id="shuffle" class="btn" type="button">Shuffle</button>
       <button id="clearSel" class="btn" type="button">Deselect</button>
       <button id="submit" class="btn primary" type="button">Submit</button>
+    </div>
+    <!-- Mark mode: pick a pencil colour, then tap tiles. Marks are only your notes, never a guess. -->
+    <div id="markBar" class="mark-bar" hidden>
+      <span class="muted small">Mark with</span>
+      <button class="pen gold" type="button" data-pen="gold" aria-label="Gold pencil"></button>
+      <button class="pen teal" type="button" data-pen="teal" aria-label="Teal pencil"></button>
+      <button class="pen purple" type="button" data-pen="purple" aria-label="Purple pencil"></button>
+      <button class="pen red" type="button" data-pen="red" aria-label="Red pencil"></button>
+      <span class="mark-actions">
+        <button id="sortMarks" class="btn small" type="button">Group marked</button>
+        <button id="clearMarks" class="btn small" type="button">Clear marks</button>
+      </span>
     </div>
   </div>
   </section>
@@ -50,6 +63,7 @@
     <h2 id="endTitle"></h2>
     <p id="endText" class="muted"></p>
     <div id="guessLog" class="guess-log" aria-label="Your guesses"></div>
+    <div id="badges" class="badges"></div>
     <div class="row end-btns"><button id="share" class="btn primary" type="button">Copy result</button><button id="statsBtn" class="btn" type="button">📊 Your stats</button></div>
     <p id="shareNote" class="muted small" aria-live="polite"></p>
     <div id="board"></div>
@@ -63,7 +77,10 @@
       <li>Tap four tiles you think share something, then Submit.</li>
       <li>Right: that squad is revealed in its colour. Gold is the easiest, then teal, purple, and red is the hardest.</li>
       <li>"One away…" means three of your four belong together.</li>
-      <li>On a keyboard: arrow keys move between tiles, Space picks one, Enter submits, Escape clears your picks.</li>
+      <li>Find three squads and the last four lock in by themselves.</li>
+      <li>Thinking it through? Tap 🖍 Mark, pick a colour and tap tiles to pencil them in (right-click a tile does it too). Marks are just your notes. Drag a tile onto another to swap them (on a phone, hold the tile first), and Group marked puts your marked tiles side by side.</li>
+      <li>On a keyboard: arrow keys move between tiles, Space picks one, 1-4 marks it (0 clears), Enter submits, Escape clears your picks.</li>
+      <li>Badges for how you solved it: 🟥 Hardest first (red before anything else), 🌈 Reverse rainbow (red, purple, teal, gold with no mistakes), ✨ Perfect and 😅 Close call. They show on your result.</li>
       <li>Watch out for red herrings: a tile can look like it fits two squads, but it only belongs to one.</li>
       <li>📊 Stats keeps your streak and results in this browser. 📅 Past plays earlier puzzles as practice (not on the leaderboard).</li>
       <li>When you finish, add your score to the clan leaderboard: 100 points for solving it, minus 20 for each mistake. If you run out of tries, 10 for each squad you found.</li>
@@ -81,6 +98,6 @@
 <script src="../kit/voice.js?v=20261227w"></script>
 <script src="../kit/kit.js?v=20261229"></script>
 <script src="../kit/scene.js?v=20261227v"></script>
-<script src="squads.js?v=20261227v"></script>
+<script src="squads.js?v=20261230a"></script>
 </body>
 </html>
