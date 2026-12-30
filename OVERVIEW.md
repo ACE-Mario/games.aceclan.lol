@@ -237,7 +237,12 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 
 **together/** (named, saved rooms: `?b=` / `?c=` slugs, saved under `server/saved/`)
 - `board/`: ACE Board, live whiteboard (PDF/Word pages as pictures). `board.py`
-- `bingo/`: ACE Bingo, prediction bingo made together (Game Awards). `bingo.py`
+- `bingo/`: ACE Bingo, prediction bingo made together (Game Awards). `bingo.py`. Odds: everyone rates predictions
+  likely/maybe/long shot (`odds`); dealt cards take an even spread of odds and are laid out so every line is about as
+  hard (`_stratified`, `_arrange`, "balance" for the shared card); the race box in Play simulates the rest of the show
+  in the page (`raceOdds` in bingo.js) for who's likely next; recap has biggest upsets + "who read the show best"
+  (`_reads`, Brier score). Big screen (`#tvBtn`, `?c=<slug>&tv=1`) for a TV or stream. Checks: `tools/check.py`
+  (rules) + `server/playtest/bingo_browsers.js` (3 browsers)
 - `dnd/`: ACE Tabletop, online D&D table. `dnd.js` (main, 5k lines), `charsheet.js` (sheets + SRD builder),
   `encounter.js`, `npcgen.js`, `treasure.js`, `gen/` (dungeon/town/wild map generators on `gen/core.js`),
   `srd/` (SRD 5.1 data, `window.ACE_SRD`), `adventures/` (Ready-made adventures shelf on the start screen: campaign files

@@ -565,3 +565,73 @@ body.on-card .bg-dock { animation: bg-dock-in .45s cubic-bezier(.2, 1.2, .4, 1) 
 @media (prefers-reduced-motion: reduce) {
   body.on-card .bg-card, body.on-card .bg-ideas, body.on-card .bg-dock { animation: none !important; }
 }
+
+/* ==== Dec 29 deep pass: odds tags, the race box, glowing "this wins it" squares, fresh stamps, big screen ==== */
+/* Odds tag: green likely, amber maybe, purple long shot, dashed when nobody's rated it. Ringed = you rated it. */
+.sq-odds {
+  --oc: #8f8670; display: inline-flex; align-items: center; gap: 4px; flex: none; order: 1; padding: 2px 8px; border-radius: 999px; cursor: pointer;
+  border: 1.5px dashed var(--oc); background: transparent; color: #6f6754; font: 700 .66rem/1.4 var(--display); letter-spacing: .8px; text-transform: uppercase;
+}
+.sq-odds.t0 { --oc: #1f9d55; } .sq-odds.t1 { --oc: #c98a12; } .sq-odds.t2 { --oc: #8b4fd8; }
+.sq-odds.t0, .sq-odds.t1, .sq-odds.t2 { border-style: solid; background: var(--oc); color: #fff; }
+.sq-odds.mine { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--oc); }
+.sq-odds:disabled { cursor: default; }
+.sq-odds[hidden] { display: none !important; }
+/* On a square the tag is a small dot in the bottom corner (the text stays readable); hover shows the word. */
+.sq .sq-odds { position: absolute; z-index: 3; right: 5px; bottom: 5px; width: 11px; height: 11px; padding: 0; border-width: 1.5px; overflow: hidden; }
+.sq .sq-odds span { display: none; }
+.sq .sq-odds:not(.t0):not(.t1):not(.t2) { display: none; }
+body[data-mode="make"] .bg-grid.can-edit .sq:not(.free):not(.blank):hover .sq-odds:not([hidden]) { display: inline-flex; }
+.sq:hover .sq-odds, .sq .sq-odds:focus-visible { width: auto; height: auto; padding: 1px 7px; }
+.sq:hover .sq-odds span, .sq .sq-odds:focus-visible span { display: inline; }
+.sq.marked .sq-odds { opacity: .55; }
+
+/* A square that would win the game for this card right now: a gold dashed ring that breathes */
+.sq.need { box-shadow: 0 3px 0 #c9bfa6, 0 0 0 3px var(--gold); }
+.sq.need::before { content: ""; position: absolute; inset: -6px; border-radius: 11px; border: 2px dashed var(--gold2); pointer-events: none; animation: bg-need 1.4s ease-in-out infinite; }
+@keyframes bg-need { 50% { opacity: .25; transform: scale(.97); } }
+/* Someone else just stamped it */
+.sq.fresh, .idea.fresh { animation: bg-fresh 1.5s ease-out; }
+@keyframes bg-fresh { 0%, 30% { box-shadow: 0 0 0 4px var(--stamp, #ff4655), 0 0 0 9px color-mix(in srgb, var(--stamp, #ff4655) 30%, transparent); } }
+
+/* The race */
+.bg-race, .bg-recent { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.bg-race[hidden], .bg-recent[hidden] { display: none; }
+.bg-race-list, .bg-recent-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.race-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name need" "bar pct"; gap: 4px 10px; align-items: center;
+  padding: 8px 10px; border-radius: 10px; cursor: pointer; background: rgba(255,255,255,.04); border-left: 4px solid var(--pc, var(--gold));
+}
+.race-row:hover, .race-row.on { background: rgba(227,179,65,.12); }
+.race-row .r-name { grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race-row .r-need { grid-area: need; font: 700 .78rem/1 var(--display); letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.race-row.hot .r-need { color: var(--gold2); }
+.race-row.done .r-need { color: var(--gold2); }
+.race-row .r-bar { grid-area: bar; height: 6px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.race-row .r-bar i { display: block; height: 100%; border-radius: inherit; background: var(--pc, var(--gold)); transition: width .5s; }
+.race-row .r-pct { grid-area: pct; font: 700 .85rem/1 var(--display); color: #e9dcae; min-width: 3ch; text-align: right; }
+.bg-recent-list li { display: grid; grid-template-columns: 14px 1fr; gap: 2px 10px; align-items: start; }
+.bg-recent-list .dot { grid-row: span 2; width: 14px; height: 14px; margin-top: 3px; border-radius: 50%; background: var(--stamp, #ff4655); }
+.bg-recent-list b { font-weight: 650; overflow-wrap: anywhere; }
+.bg-recent-list .t { font-size: .78rem; color: var(--muted); }
+.bg-recent-list li.fresh b { color: var(--gold2); }
+.bg-recent-list li.muted { display: block; font-size: .85rem; }
+
+/* Recap: upsets */
+.bg-upsets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bg-upsets li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(139,79,216,.14); border-left: 4px solid #8b4fd8; }
+.bg-upsets .pct { flex: none; min-width: 3.4ch; font: 700 1.1rem/1 var(--display); color: #d8b4fe; }
+.bg-upsets b { font-weight: 650; }
+.bg-upsets li.muted { display: block; border: 0; background: none; padding: 4px 0; font-size: .85rem; }
+
+/* Big screen: a bigger card, the race and the latest stamps beside it, no tools */
+body.bg-tv .bg-dock, body.bg-tv .bg-seg, body.bg-tv #callCount, body.bg-tv #views, body.bg-tv #shareBtn, body.bg-tv #panelBtn,
+body.bg-tv .bg-faces, body.bg-tv .bg-home, body.bg-tv #ideasHelp, body.bg-tv #ideas, body.bg-tv #addForm, body.bg-tv .bg-tick,
+body.bg-tv #ideasBox > .bg-ideas-head, body.bg-tv .sq-call, body.bg-tv .sq-odds, body.bg-tv .bg-notes .bg-note { display: none !important; }
+body.bg-tv .bg-scroll { padding-top: 64px; padding-bottom: 24px; }
+body.bg-tv .bg-col { width: min(calc((100dvh - 150px) * .84), 64vw); }
+body.bg-tv .bg-ideas { flex-basis: min(380px, 30vw); max-height: calc(100dvh - 110px); margin-top: 40px; font-size: 1.08rem; }
+body.bg-tv .race-row { padding: 11px 12px; }
+body.bg-tv #tvBtn { border-color: var(--gold); color: var(--gold2); }
+@media (max-width: 640px) { #tvBtn span { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sq.need::before, .sq.fresh, .idea.fresh { animation: none; } }
