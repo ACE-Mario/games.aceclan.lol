@@ -441,7 +441,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 
 | Room | File | Server side |
 | --- | --- | --- |
-| Lounge (arrival) | `lounge.js` | |
+| Lounge (arrival): game picker at the coffee/card tables, playable shared pool, who's-where + on-now screens | `lounge.js`, `lounge/picker.js` (games read from the home page), `lounge/pool.js` (pool physics + kit.net sync) | |
 | Hallway (door per room: flag sign + live "who's inside" plate per door, clickable room list, bench seats, shut doors for free slots) | `hallway.js` | |
 | Arcade (cabinet per party, show and cards game; Find a game kiosk, Latest results board, playable claws) | `arcade.js` | `/api/live`, `/api/arcade/results` (`server/arcade_results.py`) |
 | Trophy Room (clan records, leaderboards, member banners, trophy table, multikills + milestones boards; NEW ribbons from localStorage `ace.trophies.seen`) | `trophies.js` | clan API via `/api/hangout/lookup/clan` (records with match ids, leaderboard, multikills, milestones, members, played) |
