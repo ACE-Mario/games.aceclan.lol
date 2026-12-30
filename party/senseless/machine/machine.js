@@ -15,6 +15,17 @@ import { makeAudio } from "./audio.js?v=20261229m";
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const COL = { red: "#e0453a", blue: "#3b7be0", yellow: "#f2c232", white: "#eeece6", black: "#1d1d20", green: "#3fae5a", purple: "#9b6be0" };
 const GREY = "#6d7077";
+// Colourblind help: every colour the deaf player sees also carries a letter, and fuses a pattern too, so red/green
+// (and blue/purple) never have to be told apart by colour alone.
+const LETTER = { red: "R", blue: "B", yellow: "Y", white: "W", black: "K", green: "G", purple: "P" };
+const INK = { yellow: "#2a2410", white: "#2a2a2a" };            // dark letters on the light colours, white elsewhere
+const PATTERN = { blue: "mxpStripe", yellow: "mxpDots", green: "mxpDiag", white: "mxpCheck" };
+const PATTERN_DEFS = `<defs>
+  <pattern id="mxpStripe" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="3" fill="rgba(0,0,0,.35)"/></pattern>
+  <pattern id="mxpDots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.8" fill="rgba(0,0,0,.35)"/></pattern>
+  <pattern id="mxpDiag" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="8" fill="rgba(0,0,0,.3)"/></pattern>
+  <pattern id="mxpCheck" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="rgba(0,0,0,.18)"/><rect x="5" y="5" width="5" height="5" fill="rgba(0,0,0,.18)"/></pattern></defs>`;
+const tag = (col, x, y, size = 15) => col && LETTER[col] ? `<text class="mx-cb" x="${x}" y="${y}" style="fill:${INK[col] || "#fff"};font-size:${size}px">${LETTER[col]}</text>` : "";
 const SHAPE_NAMES = ["circle", "triangle", "square", "star", "moon", "wave"];
 const ROLE_LINE = {
   blind: ["You're the hands", "Only you can touch the machine. You see its shape, but no colours, symbols, lamps or screens. You hear everything. Listen to the deaf player, tell the mute what you hear."],
@@ -41,7 +52,7 @@ export function shapeSvg(sym, size = 28, fill = "currentColor", x = null, y = nu
 function gestureHtml(g) {
   const [k, v] = g.split(":");
   if (k === "num") return `<b class="mx-gnum">${esc(v)}</b><small>number</small>`;
-  if (k === "col") return `<i class="mx-gcol" style="background:${COL[v] || GREY}"></i><small>${esc(v)}</small>`;
+  if (k === "col") return `<i class="mx-gcol" style="background:${COL[v] || GREY};color:${INK[v] || "#fff"}">${esc(LETTER[v] || "")}</i><small>${esc(v)}</small>`;
   if (k === "sym") return `${shapeSvg(v, 54)}<small>${esc(v)}</small>`;
   const ARROW = { up: "↑", down: "↓", left: "←", right: "→" };
   if (ARROW[k]) return `<b class="mx-gnum">${ARROW[k]}</b><small>${k}</small>`;
@@ -164,14 +175,14 @@ export function mount({ root, api }) {
           <rect class="mx-hit" x="${x - 20}" y="30" width="40" height="154"/>
           <rect class="mx-cap" x="${x - 13}" y="46" width="26" height="18" rx="3"/><rect class="mx-cap" x="${x - 13}" y="150" width="26" height="18" rx="3"/>
           ${cut ? `<path class="mx-stub" d="M${x - 9} 64 l5 22 l6 -9 l4 14" /><path class="mx-stub" d="M${x - 8} 150 l6 -18 l5 8 l5 -12"/>`
-                : `<rect class="mx-glass" x="${x - 11}" y="62" width="22" height="90" rx="9" style="fill:${c}"/><rect class="mx-shine" x="${x - 6}" y="68" width="4" height="76" rx="2"/>`}
+                : `<rect class="mx-glass" x="${x - 11}" y="62" width="22" height="90" rx="9" style="fill:${c}"/>${!blind && PATTERN[(m.cols || [])[i]] ? `<rect x="${x - 11}" y="62" width="22" height="90" rx="9" fill="url(#${PATTERN[m.cols[i]]})"/>` : ""}<rect class="mx-shine" x="${x - 6}" y="68" width="4" height="76" rx="2"/>${blind ? "" : tag((m.cols || [])[i], x, 113)}`}
           <text class="mx-num" x="${x}" y="196">${i + 1}</text></g>`;
       }
     } else if (m.type === "valve") {
       const ang = (m.pos || 0) * 36;
       const lit = !blind && m.colour ? COL[m.colour] : "#2a2c31";
       body += `<g class="mx-gauge"><circle cx="82" cy="96" r="58" class="mx-bezel"/><circle cx="82" cy="96" r="49" class="mx-face${blind ? " blank" : ""}"/>
-        <circle cx="82" cy="70" r="11" style="fill:${lit}" class="mx-lamp${blind ? "" : " on"}"/>
+        <circle cx="82" cy="70" r="11" style="fill:${lit}" class="mx-lamp${blind ? "" : " on"}"/>${blind ? "" : tag(m.colour, 82, 75, 13)}
         <rect x="56" y="98" width="52" height="34" rx="5" class="mx-lcd"/><text x="82" y="125" class="mx-lcdt">${blind ? "" : esc(m.number ?? "")}</text></g>
         <g class="mx-wheel" style="transform:rotate(${ang}deg);transform-origin:226px 88px"><circle cx="226" cy="88" r="52" class="mx-rim"/>
           ${[0, 60, 120].map(a => `<rect x="222" y="40" width="8" height="96" rx="3" class="mx-spoke" transform="rotate(${a} 226 88)"/>`).join("")}
@@ -189,7 +200,7 @@ export function mount({ root, api }) {
           ${sym ? shapeSvg(sym, 40, "#f2efe9", x + 11, 110) : ""}</g>`;
       }
     } else if (m.type === "lamp") {
-      body += `<circle cx="160" cy="58" r="40" class="mx-bulb" data-lamp="${idx}"/><circle cx="160" cy="58" r="46" class="mx-cage"/>`;
+      body += `<circle cx="160" cy="58" r="40" class="mx-bulb" data-lamp="${idx}"/><circle cx="160" cy="58" r="46" class="mx-cage"/><text class="mx-cb mx-bulbtag" x="160" y="70" data-lamptag="${idx}"></text>`;
       (m.switches || []).forEach((up, i) => {
         const x = 50 + i * 70;
         body += `<g class="mx-switch${up ? " up" : ""}" data-a="flip" data-i="${i}"><rect class="mx-hit" x="${x - 26}" y="112" width="52" height="84"/>
@@ -203,7 +214,7 @@ export function mount({ root, api }) {
         <g class="mx-big" data-a="buzz"><circle cx="200" cy="104" r="50" class="mx-bigring"/><circle cx="200" cy="100" r="40" class="mx-bigtop${blind ? " blind" : ""}"/></g>
         <g class="mx-presses">${Array.from({ length: Math.min(9, m.presses || 0) }, (_, i) => `<circle cx="${64 + i * 12}" cy="150" r="4"/>`).join("")}</g>`;
     }
-    return `<svg viewBox="0 0 320 214" class="mx-svg">${body}${led}${solvedStamp}</svg>`;
+    return `<svg viewBox="0 0 320 214" class="mx-svg">${blind ? "" : PATTERN_DEFS}${body}${led}${solvedStamp}</svg>`;
   }
   let machineSig = "";
   function drawMachine() {
@@ -282,7 +293,7 @@ export function mount({ root, api }) {
         <div class="mx-padrow">${btn("yes", "Yes", "w")}${btn("no", "No", "w")}${btn("wait", "Wait", "w")}${btn("again", "Again", "w")}${btn("done", "Done", "w")}</div>
         <div class="mx-padrow">${btn("first", "First", "w")}${btn("middle", "Middle", "w")}${btn("last", "Last", "w")}${btn("up", "↑")}${btn("down", "↓")}${btn("left", "←")}${btn("right", "→")}</div>
         <div class="mx-padrow">${SHAPE_NAMES.map(s => btn("sym:" + s, shapeSvg(s, 24))).join("")}</div>
-        <div class="mx-padrow">${["red", "blue", "yellow", "white", "black", "green"].map(c => btn("col:" + c, `<i style="background:${COL[c]}"></i>`, "c")).join("")}</div>
+        <div class="mx-padrow">${["red", "blue", "yellow", "white", "black", "green"].map(c => btn("col:" + c, `<i style="background:${COL[c]};color:${INK[c] || "#fff"}">${LETTER[c]}</i>`, "c")).join("")}</div>
         <h4>Knock for the blind player</h4>
         <button type="button" class="btn primary mx-knock">Knock (Space)</button>
         <p class="mx-padtip">Keys 1-9 sign numbers, Y yes, N no. Knock a number: three knocks = 3.</p></div>`;
@@ -473,6 +484,12 @@ export function mount({ root, api }) {
       if (m && m.seq && !m.solved && st.phase === "play") { const k = Math.floor(ph / 0.9); if (k < 3 && ph % 0.9 < 0.62) c = COL[m.seq[k]]; }
       b.style.fill = c || "";
       b.classList.toggle("on", !!c);
+      const lt = b.parentNode.querySelector(`[data-lamptag="${b.dataset.lamp}"]`);
+      if (lt) {
+        const k = Math.floor(ph / 0.9), col = c && m ? m.seq[k] : null;
+        lt.textContent = col ? LETTER[col] : "";
+        lt.style.fill = INK[col] || "#fff";
+      }
     });
     // talking rings
     if (voice) {

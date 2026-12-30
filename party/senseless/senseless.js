@@ -5,7 +5,7 @@
 import { ROLES, roleBadge } from "./ui/icons.js?v=20261223m";
 import { GUIDE, guideHtml, commsMap } from "./ui/guide.js?v=20261229m";
 import { loadingHtml } from "./ui/screens.js?v=20261223m";
-import { resultsHtml } from "./machine/machine.js?v=20261229m";
+import { resultsHtml } from "./machine/machine.js?v=20261230a";
 import "./ui/settings.js?v=20261223m";
 
 const $ = id => document.getElementById(id);
@@ -82,7 +82,7 @@ function render(s, api) {
     if (!loading) {
       $("play").innerHTML = loadingHtml("The Kettle", "Firing up the machine");
       requestAnimationFrame(() => $("play").querySelector(".sl-loading")?.classList.add("show"));
-      loading = import("./machine/machine.js?v=20261229m").then(m => {
+      loading = import("./machine/machine.js?v=20261230a").then(m => {
         $("play").innerHTML = "";
         game = m.mount({ root: $("play"), api });
         game.update(api.state || s);

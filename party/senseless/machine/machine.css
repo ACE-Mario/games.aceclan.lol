@@ -227,3 +227,9 @@
 @keyframes mx-steam { to { transform: translateY(-30px); opacity: .7; } }
 
 .mx-gate { z-index: 45; background: rgba(6, 6, 8, .9); }
+
+/* colourblind letters on coloured parts (machine.js LETTER) */
+.mx-cb { font: 800 15px var(--display); text-anchor: middle; pointer-events: none; }
+.mx-bulbtag { font-size: 34px !important; }
+.mx-sig.c i, .mx-gcol { display: inline-grid; place-items: center; font: 800 .8rem/1 var(--display); font-style: normal; }
+.mx-gcol { font-size: 1.3rem; }

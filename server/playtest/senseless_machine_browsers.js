@@ -82,6 +82,12 @@ function solveValve(col, n) {
     for (const x of d.modules) if (x.notes || x.pattern) fail(`deaf got ${x.type} sound`);
     const fills = await pages.blind.evaluate(() => [...document.querySelectorAll(".mx-glass")].map(e => e.style.fill));
     if (fills.some(f => f && !/109, 112, 119|6d7077/.test(f))) fail("blind page shows fuse colours: " + fills.join(","));
+    // colourblind letters: one per fuse on the deaf screen, none on the blind screen
+    const fuses = d.modules.filter(x => x.type === "fuses").reduce((a, x) => a + x.cols.length, 0);
+    const deafTags = await pages.deaf.evaluate(() => [...document.querySelectorAll(".mx-fuse .mx-cb")].filter(t => t.textContent).length);
+    const blindTags = await pages.blind.evaluate(() => [...document.querySelectorAll(".mx-cb")].filter(t => t.textContent).length);
+    if (deafTags !== fuses) fail(`deaf screen has ${deafTags} fuse letters for ${fuses} fuses`);
+    if (blindTags) fail(`blind screen shows ${blindTags} colour letters`);
     await Promise.all(ROLES.map(r => pages[r].screenshot({ path: `${SHOTS}/r${round}-${r}.png` })));
 
     if (round === 1) {        // a hand signal from the mute reaches the deaf screen
