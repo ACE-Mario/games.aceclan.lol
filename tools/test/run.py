@@ -111,6 +111,8 @@ TESTS = [
          "Sketch & Guess: word picker tiers, hints cap, idle drawer, word memory, awards"),
     Test("court-cases", {"quick"}, py("party/court/tools/check_cases.py"), "Kangaroo Court cases.json shape + house rules"),
     Test("minecraft-rooms", {"quick"}, py("minecraft/rooms/check_all.py"), "hand-built Minecraft rooms use real 26.x blocks"),
+    Test("history-hall", {"quick"}, py("server/playtest/history_hall_check.py"),
+         "Hangout History Hall data from a fake RIOT API: every month, per-month LP + end rank, moments"),
     Test("casino-rules", {"quick"}, py("server/playtest/casino_rules.py"),
          "ACE Casino round tables: prices, Undo, saved layouts, Banker commission, money adds up"),
     Test("casino-coach", {"quick"}, node("cards-and-boards/casino/tables/test_coach.js"),

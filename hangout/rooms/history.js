@@ -8,6 +8,11 @@
 // it), where the right wall switches to real LP.
 //
 // The plaques focus on change over time, so they don't repeat the Trophy Room's single-game records and leaderboard.
+//
+// Finding your way (Dec 29 pass): a bar at the bottom says which month you're standing in, with Newer / Older buttons
+// ([ and ] keys) to step a month at a time; "Follow" picks one player and dims everyone else's ribbons; hovering a
+// ribbon reads out its number for that month; each year starts with name tags lined up with every ribbon; months
+// with no games are short; each board and plaque has its own small picture lamp; LP months show net LP and end rank.
 // Data: /api/hangout/lookup/history (server/history_hall.py), built from the clan stats API on the clan PC.
 
 import { batch, BRASS, parquet, nameBoard, bench, pendant, sconce } from "./_clubhouse.js?v=20261223r";
@@ -20,6 +25,7 @@ const DAY_M = 0.8;         // metres per day in months with real LP (so the LP r
 const ENTRY = 9;           // the entrance area: title, legend, "jump to a month"
 const GATE = 3;            // a year gate between December and January
 const MAX_PLAQUES = 8;     // per month on the walls (the month's board lists them all)
+const QUIET = 3.8;         // length of a month nobody played (no need to walk 6 m past an empty board)
 const NEAR = 24, FAR = 34; // plaque pictures are drawn when you're this close and freed past FAR
 const RIB = { lo: 2.75, hi: 4.55 };   // ribbon band on the walls (plaques sit below at eye level)
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -29,7 +35,9 @@ const KIND = {
   milestone: ["#69db7c", "MILESTONE"], clanmilestone: ["#69db7c", "CLAN MILESTONE"], busiest: ["#ffa94d", "BUSIEST MONTH"],
   clanbusiest: ["#ffa94d", "CLAN'S BUSIEST"], turnaround: ["#38d9a9", "TURNAROUND"], slump: ["#ff8787", "ROUGH MONTH"],
   bestmonth: ["#ffd43b", "BEST MONTH"], goty: ["#da77f2", "#YEARINLOL"], promo: ["#f4d35e", "PROMOTED"], climb: ["#63e6be", "LP CLIMB"],
+  lpmonth: ["#63e6be", "MOST LP"],
 };
+const WALL = "#4a2e2a";    // the hall's wall paint (wallTex): a ribbon that isn't followed fades most of the way into it
 
 // ?export=1 is the Roblox/Minecraft map export (tools/hangout_map_export.mjs): every plaque is drawn up front (not only
 // the ones near you), and while the history is still being gathered the room tells the exporter to wait for it.
@@ -39,6 +47,9 @@ let cache = null;           // the last answer, kept between visits (the server 
 let polling = null;
 let shown = null;           // what the "can't open" stub says now: "building" or "error"
 const SAVED = "ace-hangout-history";   // the last full history this browser saw, so the hall still opens while the stats server is off
+const FOLLOW = "ace-hangout-history-follow";   // the player whose ribbons stay bright (kept between visits)
+let follow = null;
+try { follow = localStorage.getItem(FOLLOW) || null; } catch { /* storage blocked: start with everyone */ }
 
 function savedCopy() {
   try { const d = JSON.parse(localStorage.getItem(SAVED) || "null"); return d && d.months && d.months.length ? d : null; } catch { return null; }
@@ -120,6 +131,7 @@ function hall(kit, data) {
   const name = Object.fromEntries(members.map(m => [m.id, m.name]));
   const lpStart = data.lpStart || null;
   const lpYM = lpStart ? ym(lpStart) : null;
+  const clean = n => String(n || "").toLowerCase().replace(/^ace\s+/, "").trim();   // "ACE Mario" and "Mario" are the same person
   const nowT = Date.now() / 1000;
 
   // Moments per month, the weightiest first
@@ -146,7 +158,8 @@ function hall(kit, data) {
     const lpMonth = lpYM && k >= lpYM;
     const plaques = (byMonth.get(k) || []).slice(0, MAX_PLAQUES);
     const slots = Math.ceil((plaques.length + 1) / 2);   // +1: the month's own board on the left wall
-    let len = Math.max(6, slots * SLOT + 1.4);
+    const quiet = !mo.games && !plaques.length;
+    let len = quiet ? QUIET : Math.max(6, slots * SLOT + 1.4);
     if (lpMonth) len = Math.max(len, ((t1 - t0) / 86400) * DAY_M);
     segs.push({ type: "month", mo, k, t0, t1, from: z, to: z + len, lp: lpMonth, plaques, all: byMonth.get(k) || [] });
     z += len;
@@ -195,12 +208,13 @@ function hall(kit, data) {
     const ry = s < 0 ? Math.PI / 2 : -Math.PI / 2;
     kit.canvas({ w: 3.4, h: 1.6, px: 640, x: s * (W / 2 - 0.06), y: 1.65, z: legendZ, ry, lit: true,
       draw: (ctx, cw, ch) => legend(ctx, cw, ch, members, s < 0
-        ? ["THE LEFT WALL", "Win rate each month", "Higher is better. A gap means fewer than 3 games that month."]
+        ? ["THE LEFT WALL", "Win rate each month", "Higher is better. A gap means fewer than 3 games that month. Hover a ribbon to read it."]
         : ["THE RIGHT WALL", lpStart ? "Games each month, then real LP" : "Games played each month",
           lpStart ? `Riot keeps no LP history. The clan PC has saved every rank since ${fmtDate(lpStart)}.` : "LP appears once the clan PC saves ranks."]) });
   }
   const jumps = bays.map(b => ({ label: `${MONTHS[b.mo.m - 1]} ${b.mo.y}`, p: [0, 0, +(midOf(b) + (b.to - b.from) / 2 - 1.2).toFixed(3)], yaw: Math.PI }));
   kiosk(kit, -2.6, zDoor - 6.8, "Jump to a month", () => jumpPanel(kit, bays, midOf), Math.PI, { jump: jumps });
+  kiosk(kit, 2.6, zDoor - 6.8, "Follow one player", () => followPanel(), Math.PI);
   kit.text({ text: `${MONTHS[months[0].m - 1]} ${months[0].y}  →  ${MONTHS[months[months.length - 1].m - 1]} ${months[months.length - 1].y}`,
     size: 54, w: 5, h: 0.4, x: 0, y: 4.1, z: zDoor - 0.12, ry: Math.PI, color: "#e9c88a", px: 900, lit: true });
   if (data.stale && data.savedAt) {                     // opened from this browser's last copy while the stats server is off
@@ -220,6 +234,19 @@ function hall(kit, data) {
   const yLp = s => RIB.lo + ((s - sLo) / Math.max(1, sHi - sLo)) * (RIB.hi - RIB.lo);
   const lpEdge = lpStart ? zOfT(lpStart) + 0.3 : null;      // the right wall's games ribbons stop here
 
+  const ribs = [];                                          // every ribbon: { id, kind: "rate" | "games" | "lp", mesh, mat, col, lp }
+  // Each player's runs on one wall are merged into one mesh (one draw call each, not one per run), and every shadow
+  // strip into one. The map export (?export=1) keeps them separate: it reads each run's own shape.
+  const sink = EXPORT ? null : { runs: new Map(), shadows: [] };
+  const addRib = (id, kind, mesh, col, lp) => {
+    if (sink) {                                             // collected now, merged below
+      const k = id + "|" + kind;
+      if (!sink.runs.has(k)) sink.runs.set(k, { id, kind, col, lp, geos: [], shadows: sink.shadows });
+      return;
+    }
+    if (mesh) ribs.push({ id, kind, mesh, mat: mesh.material, col, lp });
+  };
+  const run = (id, kind, pts, x, into, col, smooth, lp) => { addRib(id, kind, null, col, lp); addRib(id, kind, ribbon(kit, pts, x, into, col, smooth, sink && sink.runs.get(id + "|" + kind)), col, lp); };
   members.forEach((m, i) => {
     const off = 0.06 + (i % 12) * 0.035;                    // each member a little further off the wall
     // Left wall: monthly win rate (3+ games), broken where there's a gap
@@ -229,7 +256,7 @@ function hall(kit, data) {
       if (r && r.g >= 3) left[left.length - 1].push([midOf(b), yRate(r.w / r.g)]);
       else if (left[left.length - 1].length) left.push([]);
     }
-    left.forEach(pts => ribbon(kit, pts, -W / 2 + off, 1, m.color, true));
+    left.forEach(pts => run(m.id, "rate", pts, -W / 2 + off, 1, m.color, true));
     // Right wall: games each month before LP tracking
     const right = [[]];
     for (const b of bays) {
@@ -238,15 +265,28 @@ function hall(kit, data) {
       if (r && r.g) right[right.length - 1].push([midOf(b), yGames(r.g)]);
       else if (right[right.length - 1].length) right.push([]);
     }
-    right.forEach(pts => ribbon(kit, pts, W / 2 - off, -1, m.color, true));
+    right.forEach(pts => run(m.id, "games", pts, W / 2 - off, -1, m.color, true));
     // Right wall: real LP, one point per saved rank change
     const lp = lpPts[m.id];
     if (lp && lp.length) {
       const pts = lp.map(p => [zOfT(p[0]), yLp(p[1])]);
       pts.push([zOfT(nowT), pts[pts.length - 1][1]]);       // carry on flat to today
-      ribbon(kit, pts, W / 2 - off, -1, m.color, false);
+      run(m.id, "lp", pts, W / 2 - off, -1, m.color, false, lp.map(p => ({ z: zOfT(p[0]), at: p[0], rank: p[2], lp: p[3] })));
     }
   });
+  if (sink) {
+    for (const r of sink.runs.values()) {
+      if (!r.geos.length) continue;
+      const mesh = new THREE.Mesh(kit.pk.merge(r.geos.map(g => [g, null])), ribbonMat(THREE, r.col));
+      kit.moving(mesh);
+      kit.add(mesh);
+      ribs.push({ id: r.id, kind: r.kind, mesh, mat: mesh.material, col: r.col, lp: r.lp });
+    }
+    if (sink.shadows.length) {
+      const sh = new THREE.Mesh(kit.pk.merge(sink.shadows.map(g => [g, null])), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+      kit.add(sh);
+    }
+  }
   // guide lines: 50% on the left; tier lines across the LP stretch on the right
   const mid50 = yRate(0.5);
   kit.box({ x: -W / 2 + 0.03, z: 0, y: mid50 - 0.006, w: 0.02, d: L - 2, h: 0.012, color: "#c89b3c", shadow: false });
@@ -273,6 +313,161 @@ function hall(kit, data) {
 
   // ---- Months and gates ----
   const lazy = lazyCanvases(kit);
+
+  // ---- Name tags at the start of each year, lined up with every ribbon (which colour is who, without the legend) ----
+  // y of a member's ribbon on a wall at the newest month of a year (null: no ribbon there)
+  const lpAt = (id, t) => { const l = lpPts[id]; if (!l || !l.length) return null; let v = null; for (const p of l) { if (p[0] <= t) v = p[1]; else break; } return v ?? l[0][1]; };
+  const ribY = (id, b, wall) => {
+    const r = b.mo.by && b.mo.by[id];
+    if (wall < 0) return r && r.g >= 3 ? yRate(r.w / r.g) : null;
+    if (lpEdge !== null && midOf(b) > lpEdge) { const v = lpAt(id, b.t1); return v === null ? null : yLp(v); }
+    return r && r.g ? yGames(r.g) : null;
+  };
+  const tags = [];
+  for (const g of segs.filter(s => s.type === "gate")) {
+    const b = bays.find(b => b.from >= g.to);
+    if (!b) continue;
+    for (const wall of [-1, 1]) {
+      const rows = members.map(m => ({ id: m.id, y: ribY(m.id, b, wall) })).filter(r => r.y !== null);
+      if (!rows.length) continue;
+      const tagH = RIB.hi - RIB.lo + 0.5, tagW = 2;
+      const cz = wz(b.from) - 1.05;                          // just inside the year's newest month, past the gate
+      // just in front of the outermost ribbon, so no ribbon runs across a name
+      const standOff = 0.06 + Math.min(members.length - 1, 11) * 0.035 + 0.09 + 0.03;
+      tags.push(lazy.add({ w: tagW, h: tagH, x: wall * (W / 2 - standOff), y: (RIB.lo + RIB.hi) / 2, z: cz, ry: wall < 0 ? Math.PI / 2 : -Math.PI / 2,
+        px: 360, alpha: true, draw: (ctx, cw, ch) => ribbonTags(ctx, cw, ch, rows.map(r => ({ ...r, py: (1 - (r.y - (RIB.lo - 0.25)) / tagH) * ch })), name, color, follow) }));
+    }
+  }
+
+  // ---- Follow one player: their ribbons stay in colour, everyone else's go a dull brown ----
+  function setFollow(id) {
+    follow = id && color[id] ? id : null;
+    try { follow ? localStorage.setItem(FOLLOW, follow) : localStorage.removeItem(FOLLOW); } catch { /* fine */ }
+    for (const r of ribs) {
+      const on = !follow || r.id === follow;
+      r.mat.color.set(r.col);
+      if (!on) r.mat.color.lerp(new THREE.Color(WALL), 0.72);   // faded paint, not a black line
+      r.mat.emissive.copy(r.mat.color);
+      r.mat.emissiveIntensity = on ? 0.22 : 0.1;
+    }
+    for (const t of tags) t.redraw();
+    hudUpdate(true);
+  }
+  function followPanel() {
+    const me = kit.me && kit.me();
+    const mine = me && members.find(m => clean(m.name) === clean(me.name));
+    const panel = kit.panel({ title: "Follow one player", html: `
+      <p class="muted" style="margin:0 0 10px">Their ribbons stay in colour all the way down the hall; everyone else's go quiet. Only on your screen.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <button type="button" class="btn" data-f="" style="${!follow ? "outline:2px solid #c89b3c" : ""}">Everyone</button>
+        ${mine ? `<button type="button" class="btn" data-f="${esc(mine.id)}">Just me</button>` : ""}
+        ${members.map(m => `<button type="button" class="btn" data-f="${esc(m.id)}" style="${follow === m.id ? "outline:2px solid #c89b3c" : ""}">
+          <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${esc(m.color)};margin-right:6px"></span>${esc(m.name)}</button>`).join("")}
+      </div>` });
+    panel.el.addEventListener("click", e => {
+      const btn = e.target.closest("button[data-f]");
+      if (!btn) return;
+      panel.close();
+      setFollow(btn.dataset.f || null);
+    });
+  }
+
+  // ---- Hover a ribbon: what it says at that spot ----
+  const bayAt = z => bays.find(b => z <= wz(b.from) && z >= wz(b.to)) || null;
+  const label = b => `${MONTHS[b.mo.m - 1]} ${b.mo.y}`;
+  for (const r of ribs) {
+    kit.hover(r.mesh, hit => {
+      if (!hit) { hudTip(""); return; }
+      const z = hit.point.z, who = name[r.id] || r.id;
+      if (r.kind === "lp") {
+        let best = r.lp[0];
+        for (const p of r.lp) if (Math.abs(p.z - z) < Math.abs(best.z - z)) best = p;
+        hudTip(`${who}: ${best.rank} ${best.lp} LP · ${fmtDate(best.at)}`, color[r.id]);
+        return;
+      }
+      const b = bayAt(z), row = b && b.mo.by && b.mo.by[r.id];
+      if (!b || !row) { hudTip(""); return; }
+      hudTip(r.kind === "rate" ? `${who} · ${label(b)}: ${Math.round(100 * row.w / row.g)}% won in ${row.g} games`
+        : `${who} · ${label(b)}: ${row.g} games, ${row.h} hours`, color[r.id]);
+    });
+  }
+
+  // ---- The bar at the bottom: which month you're in, Newer / Older, Follow ----
+  let hud = null, hudBay = undefined, hudNext = 0;
+  const goBay = b => b && kit.teleport({ x: 0, z: wz(b.from) - 1.2, facing: Math.PI });
+  function hudMake() {
+    hudCss();
+    hud = document.createElement("div");
+    hud.className = "hh-hud";
+    hud.innerHTML = `
+      <button type="button" class="hh-btn" data-a="newer" title="Newer month ([)"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg><span>Newer</span><kbd>[</kbd></button>
+      <div class="hh-here"><small data-y>Entrance</small><b data-m>Now</b></div>
+      <button type="button" class="hh-btn" data-a="older" title="Older month (])"><kbd>]</kbd><span>Older</span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button type="button" class="hh-btn" data-a="jump" title="Jump to any month"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span>Months</span></button>
+      <button type="button" class="hh-btn" data-a="follow" title="Follow one player's ribbons"><i data-dot></i><span data-f>Everyone</span></button>
+      <p class="hh-tip" data-tip></p>`;
+    document.body.appendChild(hud);
+    hud.addEventListener("click", e => {
+      const a = e.target.closest("[data-a]");
+      if (!a) return;
+      a.blur();
+      step(a.dataset.a);
+    });
+    hudBay = undefined;
+    hudUpdate(true);
+  }
+  // newer / older from where you stand (from the entrance, "older" is the newest month)
+  function step(a) {
+    if (a === "jump") return jumpPanel(kit, bays, midOf);
+    if (a === "follow") return followPanel();
+    const i = hudBay ? bays.indexOf(hudBay) : -1;
+    if (a === "older") goBay(bays[Math.min(bays.length - 1, i + 1)]);
+    if (a === "newer") i > 0 ? goBay(bays[i - 1]) : kit.teleport({ x: 0, z: zDoor - 3, facing: Math.PI });
+  }
+  function hudUpdate(force) {
+    if (!hud) return;
+    const me = window.hangout && window.hangout.player;
+    // the month you're in; a year gate counts as the month just past it, the entrance and the far end as none
+    const b = me && me.z <= zStart ? bays.find(b => me.z >= wz(b.to)) || null : null;
+    if (b !== hudBay || force) {
+      if (b !== hudBay) hudTip("");                         // a number from somewhere else would be confusing
+      hudBay = b;
+      hud.querySelector("[data-y]").textContent = b ? (b.mo.games ? `${b.mo.games} games · ${Math.round(100 * b.mo.wins / b.mo.games)}% won` : "Nobody played") : (me && me.z < wz(bays[bays.length - 1].to) ? "The far end" : "Entrance");
+      hud.querySelector("[data-m]").textContent = b ? label(b) : (me && me.z < wz(bays[bays.length - 1].to) ? "The beginning" : "Now");
+      hud.querySelector('[data-a="newer"]').disabled = !b;
+      hud.querySelector('[data-a="older"]').disabled = b === bays[bays.length - 1];
+    }
+    hud.querySelector("[data-f]").textContent = follow ? (name[follow] || follow) : "Everyone";
+    const dot = hud.querySelector("[data-dot]");
+    dot.style.background = follow ? color[follow] : "conic-gradient(" + members.slice(0, 6).map(m => m.color).join(",") + ")";
+  }
+  let tipTimer = 0;
+  function hudTip(text, col) {
+    if (!hud) return;
+    const t = hud.querySelector("[data-tip]");
+    t.textContent = text;
+    t.style.borderColor = col || "transparent";
+    clearTimeout(tipTimer);
+    if (text) tipTimer = setTimeout(() => hudTip(""), 5000);   // the hover can end without a "left" (a teleport, a panel)
+  }
+  const onKey = e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable)) return;   // typing in chat
+    if (e.key === "[") step("newer");
+    else if (e.key === "]") step("older");
+  };
+  kit.onEnter(() => {
+    if (EXPORT) return;
+    hudMake();
+    addEventListener("keydown", onKey);
+    if (follow) setFollow(follow);
+  });
+  kit.onLeave(() => {
+    removeEventListener("keydown", onKey);
+    clearTimeout(tipTimer);
+    if (hud) { hud.remove(); hud = null; }
+  });
+  kit.onFrame((dt, t) => { if (hud && t >= hudNext) { hudNext = t + 0.25; hudUpdate(false); } });
   for (const s of segs) {
     if (s.type === "gate") yearGate(kit, lazy, s, wz, data.years && data.years[s.y], name, color, () => jumpPanel(kit, bays, midOf), jumps);
     else monthBay(kit, lazy, s, wz, name, color, data);
@@ -293,6 +488,7 @@ function hall(kit, data) {
     bench(kit, B, { x: i % 4 ? 2.3 : -2.3, z: midOf(b), facing: Math.PI / 2, len: 2.0, label: "Sit for a while" });
   });
   B.done(); Bn.done();
+  if (follow) setFollow(follow);                            // the player followed last visit (a room can be built before you walk in)
 }
 
 // ---- A month: banner overhead, its board, its plaques --------------------------------------------------------------------
@@ -321,7 +517,7 @@ function monthBay(kit, lazy, s, wz, name, color, data) {
   // the month's board
   const boardSlot = slots.shift();
   plaqueAt(kit, lazy, boardSlot, 2.2, 1.6, (ctx, cw, ch) => monthBoard(ctx, cw, ch, mo, s, name, color),
-    `${MONTHS[mo.m - 1]} ${mo.y}`, () => monthPanel(kit, s, name, color));
+    `${MONTHS[mo.m - 1]} ${mo.y}`, () => monthPanel(kit, s, name, color), true);
   s.plaques.forEach((p, i) => {
     const slot = slots[i];
     if (!slot) return;
@@ -330,12 +526,25 @@ function monthBay(kit, lazy, s, wz, name, color, data) {
   void THREE; void data;
 }
 
-function plaqueAt(kit, lazy, slot, w, h, draw, label, onUse) {
+function plaqueAt(kit, lazy, slot, w, h, draw, label, onUse, big = false) {
   const x = slot.x * (W / 2 - 0.07), ry = slot.x < 0 ? Math.PI / 2 : -Math.PI / 2;   // 1 cm clear of the mat (its face is 0.06 off the wall)
   lazy.B.box({ x: slot.x * (W / 2 - 0.03), z: slot.z, y: PY - h / 2 - 0.08, w: 0.05, d: w + 0.16, h: h + 0.16, color: "#5a3e1a" });
   lazy.B.box({ x: slot.x * (W / 2 - 0.055), z: slot.z, y: PY - h / 2 - 0.025, w: 0.01, d: w + 0.05, h: h + 0.05, color: "#1a120c" });
   const mesh = lazy.add({ w, h, x, y: PY, z: slot.z, ry, px: Math.round(380 * w / 1.8), draw });
+  pictureLamp(kit, lazy.B, slot, w, h, big);
   kit.use({ x: slot.x * (W / 2 - 1.1), z: slot.z, r: 1.15, label, onUse }).picture = mesh;   // the export shows it up close
+}
+
+// A brass picture light over a board or plaque: a bar on a short arm, and a small baked spot washing down the picture.
+// Baked lamps cost nothing per frame but each one adds to the bake when the room is built, so the month boards always
+// get one and the plaques only on High graphics.
+function pictureLamp(kit, B, slot, w, h, big) {
+  const sx = slot.x, top = PY + h / 2 + 0.12;
+  B.box({ x: sx * (W / 2 - 0.09), z: slot.z, y: top, w: 0.12, d: 0.05, h: 0.05, color: "#8a6a32", matOpts: { metalness: 0.4, roughness: 0.55 } });   // arm
+  B.box({ x: sx * (W / 2 - 0.17), z: slot.z, y: top + 0.01, w: 0.07, d: Math.min(1.1, w * 0.55), h: 0.06, color: "#a07c3a", matOpts: { metalness: 0.45, roughness: 0.55 } });   // bar
+  if (!big && (kit.mobile || kit.quality !== "high")) return;
+  kit.lamp({ color: "#ffd9a0", intensity: big ? 5 : 3.5, distance: 3.2, decay: 2, x: sx * (W / 2 - 0.3), y: top - 0.04, z: slot.z,
+    cone: { target: [sx * (W / 2), PY - 0.1, slot.z], angle: 0.75, penumbra: 0.7 } });
 }
 
 // ---- A year gate: a banner across the corridor with that year's #yearinlol ------------------------------------------------
@@ -380,7 +589,8 @@ function kiosk(kit, x, z, label, onUse, facing = Math.PI, more = {}) {
 }
 
 // ---- 3D ribbons: a tilted glowing band standing off the wall -----------------------------------------------------------------
-function ribbon(kit, pts, x, into, col, smooth) {
+// sink: { geos, shadows }: hand the geometry back to be merged instead of adding meshes
+function ribbon(kit, pts, x, into, col, smooth, sink) {
   const { THREE } = kit;
   if (pts.length < 2) {
     // a month on its own: a short level dash (not a ball), so it still reads as part of the ribbon
@@ -406,20 +616,27 @@ function ribbon(kit, pts, x, into, col, smooth) {
   // for the Roblox/Minecraft export: the band as a chain of straight pieces (it isn't a primitive, and cut into grid
   // boxes it came out as long blocky slabs), across the wall from x to x + into * depth, hw either side of each point
   g.userData.aceRibbon = { x, into, depth, hw, pts: samples };
-  const mat = kit.glow(col, 0.95).clone();
-  mat.side = THREE.DoubleSide;
-  const mesh = new THREE.Mesh(g, mat);
-  mesh.frustumCulled = true;
-  kit.add(mesh);
+  const mesh = sink ? null : new THREE.Mesh(g, ribbonMat(THREE, col));
+  if (mesh) {
+    kit.moving(mesh);                // not baked: Follow recolours it
+    kit.add(mesh);
+  } else sink.geos.push(g);
   // a dark shadow strip on the wall behind it, so it reads as standing off the wall
   const sp = [];
   samples.forEach(([z, y]) => sp.push(x - into * 0.015, y - hw - 0.05, z, x - into * 0.015, y + hw - 0.03, z));
   const sg = new THREE.BufferGeometry();
   sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
   sg.setIndex(idx);
+  if (sink) { sink.shadows.push(sg); return null; }
   const sh = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
   sh.userData.aceSkip = true;        // a soft shadow: left out of the export (it came out as solid black blocks)
   kit.add(sh);
+  return mesh;
+}
+
+// A ribbon's paint: matte (no glow, no bloom), with a little of its own colour so it still reads in the dim hall
+function ribbonMat(THREE, col) {
+  return new THREE.MeshStandardMaterial({ color: col, roughness: 0.72, metalness: 0, emissive: col, emissiveIntensity: 0.22, side: THREE.DoubleSide });
 }
 
 // ---- Canvases drawn only when you're near (a long hall would otherwise hold hundreds of pictures) -----------------------------
@@ -436,8 +653,13 @@ function lazyCanvases(kit) {
     it.tex = new THREE.CanvasTexture(c);
     it.tex.colorSpace = THREE.SRGBColorSpace;
     it.tex.anisotropy = 4;
-    it.mesh.material = it.basic ? new THREE.MeshBasicMaterial({ map: it.tex, toneMapped: false }) : new THREE.MeshStandardMaterial({ map: it.tex, roughness: 0.75 });
+    it.mesh.material = it.alpha ? new THREE.MeshBasicMaterial({ map: it.tex, transparent: true, depthWrite: false })
+      : it.basic ? new THREE.MeshBasicMaterial({ map: it.tex, toneMapped: false }) : new THREE.MeshStandardMaterial({ map: it.tex, roughness: 0.75 });
+    it.mesh.visible = true;
   };
+  // back to the blank board, hidden: the frame's dark backing reads the same from far off, and a long hall of hidden
+  // pictures saves a draw call each
+  const free = it => { it.mesh.material.dispose(); it.tex.dispose(); it.tex = null; it.mesh.material = blank; it.mesh.visible = false; };
   kit.onFrame((dt, t) => {
     if (EXPORT || t < next || !cam) return;          // the export draws every plaque once (see add) and keeps them
     next = t + 0.3;
@@ -445,25 +667,23 @@ function lazyCanvases(kit) {
     for (const it of list) {
       const d = Math.hypot(p.x - it.x, p.z - it.z);
       if (!it.tex && d < NEAR) draw(it);
-      else if (it.tex && d > FAR) {
-        it.mesh.material.dispose();
-        it.tex.dispose();
-        it.tex = null;
-        it.mesh.material = blank;
-      }
+      else if (it.tex && d > FAR) free(it);
     }
   });
-  kit.onLeave(() => { if (EXPORT) return; for (const it of list) if (it.tex) { it.mesh.material.dispose(); it.tex.dispose(); it.tex = null; it.mesh.material = blank; } next = 0; });
+  kit.onLeave(() => { if (EXPORT) return; for (const it of list) if (it.tex) free(it); next = 0; });
   return {
     B: batch(kit, { cast: false }),
     add(o) {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(o.w, o.h), blank);
       mesh.position.set(o.x, o.y, o.z);
       mesh.rotation.y = o.ry || 0;
+      mesh.visible = EXPORT;                                // shown once drawn (see free)
+      if (o.alpha) mesh.userData.aceSkip = true;            // name tags: not in the Roblox/Minecraft export
       kit.add(mesh);
       const it = { ...o, mesh, tex: null };
       list.push(it);
-      if (EXPORT) draw(it);
+      if (EXPORT && !o.alpha) draw(it);
+      mesh.redraw = () => { if (it.tex) { free(it); draw(it); } };   // draw again (Follow changed) if it's showing
       return mesh;
     },
   };
@@ -516,10 +736,15 @@ function monthBoard(ctx, cw, ch, mo, s, name, color) {
     ctx.fillStyle = color[id] || "#fff"; ctx.fillRect(30, y - 17, 10, 21);
     ctx.fillStyle = "#fff"; ctx.font = "700 24px Rajdhani, sans-serif"; ctx.textAlign = "left";
     ctx.fillText((name[id] || id).slice(0, 14), 50, y);
-    ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fillRect(230, y - 16, cw - 400, 18);
-    ctx.fillStyle = color[id] || "#c89b3c"; ctx.fillRect(230, y - 16, (cw - 400) * r.g / max, 18);
+    const bw = r.lp != null ? cw - 490 : cw - 400;     // narrower bars when there's an LP column
+    ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fillRect(230, y - 16, bw, 18);
+    ctx.fillStyle = color[id] || "#c89b3c"; ctx.fillRect(230, y - 16, bw * r.g / max, 18);
     ctx.fillStyle = "#ffe8c4"; ctx.textAlign = "right"; ctx.font = "600 22px system-ui, sans-serif";
-    ctx.fillText(`${r.g} · ${Math.round(100 * r.w / Math.max(1, r.g))}%`, cw - 30, y);
+    ctx.fillText(`${r.g} · ${Math.round(100 * r.w / Math.max(1, r.g))}%`, r.lp != null ? cw - 120 : cw - 30, y);
+    if (r.lp != null) {                                 // LP months: the month's net LP
+      ctx.fillStyle = r.lp > 0 ? "#63e6be" : r.lp < 0 ? "#ff8787" : "#c9b79c";
+      ctx.fillText(`${r.lp > 0 ? "+" : ""}${r.lp} LP`, cw - 30, y);
+    }
   });
   if (s.lp) { ctx.fillStyle = "#63e6be"; ctx.textAlign = "left"; ctx.font = "600 20px system-ui, sans-serif"; ctx.fillText("Real LP on the right wall this month", 30, ch - 28); }
   else if (s.all.length > s.plaques.length) { ctx.fillStyle = "#8a7a66"; ctx.textAlign = "left"; ctx.font = "600 20px system-ui, sans-serif"; ctx.fillText(`+${s.all.length - s.plaques.length} more: press E`, 30, ch - 28); }
@@ -565,6 +790,63 @@ function legend(ctx, cw, ch, members, [head, title, note]) {
   });
 }
 
+// Name tags for the ribbons at the start of a year: each name sits just above its ribbon (pushed apart when two are
+// close, with a short line back to the ribbon). rows: [{ id, py }] (py = the ribbon's height on this canvas).
+function ribbonTags(ctx, cw, ch, rows, name, color, follow) {
+  ctx.clearRect(0, 0, cw, ch);
+  const gap = 46, top = 40, bottom = ch - 8;
+  // each tag just above its ribbon, then pushed apart top to bottom, then the whole stack moved up if it ran off
+  const list = rows.map(r => ({ ...r, ty: Math.max(top, r.py - 14) })).sort((a, b) => a.ty - b.ty);
+  for (let i = 1; i < list.length; i++) list[i].ty = Math.max(list[i].ty, list[i - 1].ty + gap);
+  const over = list.length ? list[list.length - 1].ty - bottom : 0;
+  if (over > 0) for (const r of list) r.ty = Math.max(top, r.ty - over);
+  ctx.textAlign = "left";
+  for (const r of list) {
+    const on = !follow || r.id === follow;
+    ctx.globalAlpha = on ? 1 : 0.35;
+    ctx.font = "700 40px Rajdhani, sans-serif";
+    const txt = (name[r.id] || r.id).slice(0, 12), tw = Math.min(cw - 60, ctx.measureText(txt).width);
+    if (Math.abs(r.ty + 14 - r.py) > 6) {                // pushed away: a thin line back to the ribbon
+      ctx.strokeStyle = color[r.id] || "#c89b3c"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(14, r.py); ctx.lineTo(14, r.ty - 10); ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(20,14,9,.85)";
+    ctx.fillRect(20, r.ty - 34, tw + 30, 42);
+    ctx.fillStyle = color[r.id] || "#c89b3c"; ctx.fillRect(20, r.ty - 34, 7, 42);
+    ctx.fillStyle = "#f1e2c4"; ctx.fillText(txt, 36, r.ty + 1, cw - 60);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// The bottom bar's look (same family as the Map Room's bar)
+function hudCss() {
+  if (document.getElementById("hh-css")) return;
+  const s = document.createElement("style");
+  s.id = "hh-css";
+  s.textContent = `
+.hh-hud{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;
+  padding:7px;border-radius:16px;background:rgba(14,12,10,.86);border:1px solid rgba(200,155,60,.45);box-shadow:0 10px 30px rgba(0,0,0,.45);
+  backdrop-filter:blur(8px);color:#f1e2c4;font:600 14px Rajdhani,system-ui,sans-serif;width:max-content;max-width:calc(100vw - 20px);box-sizing:border-box}
+.hh-hud button{font:inherit;color:inherit;cursor:pointer}
+.hh-btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;height:40px;padding:0 12px;border-radius:11px;border:1px solid rgba(200,155,60,.35);background:rgba(255,255,255,.05);font-size:16px;letter-spacing:.03em}
+.hh-btn:hover:not(:disabled){border-color:#f0c463}
+.hh-btn:disabled{opacity:.35;cursor:default}
+.hh-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.hh-btn kbd{font:700 11px system-ui;padding:2px 6px;border-radius:5px;background:rgba(0,0,0,.25);color:inherit;box-shadow:none;opacity:.8}
+.hh-btn i{display:inline-block;width:12px;height:12px;border-radius:50%}
+.hh-here{display:flex;flex-direction:column;align-items:center;line-height:1.05;min-width:150px;padding:0 6px}
+.hh-here small{font-size:12px;letter-spacing:.06em;color:#c89b3c;white-space:nowrap}
+.hh-here b{font-size:19px;white-space:nowrap}
+.hh-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);margin:0;padding:5px 12px;border-radius:10px;background:rgba(14,12,10,.88);
+  border:1px solid transparent;border-left-width:5px;font-size:15px;white-space:nowrap;pointer-events:none}
+.hh-tip:empty{display:none}
+body.touch .hh-hud{bottom:auto;top:58px;gap:5px;padding:5px}
+body.touch .hh-btn kbd,body.touch .hh-btn span{display:none}
+body.touch .hh-btn{width:40px;padding:0;justify-content:center}
+@media (max-width:860px){.hh-btn kbd{display:none}.hh-btn span{display:none}.hh-btn{width:40px;padding:0;justify-content:center}}`;
+  document.head.appendChild(s);
+}
+
 function wrap(ctx, text, x, y, max, lh) {
   let line = "";
   for (const w of text.split(" ")) {
@@ -580,12 +862,15 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 function monthPanel(kit, s, name, color) {
   const mo = s.mo;
   const rows = Object.entries(mo.by || {}).sort((a, b) => b[1].g - a[1].g);
+  const hasLp = rows.some(([, r]) => r.lp != null);
+  const lpCells = r => !hasLp ? "" : r.lp == null ? "<td></td><td></td>"
+    : `<td style="color:${r.lp > 0 ? "#63e6be" : r.lp < 0 ? "#ff8787" : "inherit"}">${r.lp > 0 ? "+" : ""}${r.lp}</td><td>${esc(r.rank || "")}${r.rankLp != null ? ` <span class="muted">${r.rankLp} LP</span>` : ""}</td>`;
   kit.panel({ title: `${MONTHS[mo.m - 1]} ${mo.y}`, wide: true, html: `
     <p class="muted" style="margin:0 0 10px">${mo.games ? `${mo.games} games between everyone, ${Math.round(100 * mo.wins / mo.games)}% won, ${mo.hours} hours` : "Nobody played this month."}</p>
     ${rows.length ? `<table style="width:100%;border-collapse:collapse">
-      <tr style="text-align:left;opacity:.7"><th></th><th>Games</th><th>Won</th><th>Win rate</th><th>Hours</th></tr>
+      <tr style="text-align:left;opacity:.7"><th></th><th>Games</th><th>Won</th><th>Win rate</th><th>Hours</th>${hasLp ? "<th>LP</th><th>Ended on</th>" : ""}</tr>
       ${rows.map(([id, r]) => `<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${esc(color[id])};margin-right:8px"></span>${esc(name[id] || id)}</td>
-        <td>${r.g}</td><td>${r.w}</td><td>${Math.round(100 * r.w / Math.max(1, r.g))}%</td><td>${r.h}</td></tr>`).join("")}
+        <td>${r.g}</td><td>${r.w}</td><td>${Math.round(100 * r.w / Math.max(1, r.g))}%</td><td>${r.h}</td>${lpCells(r)}</tr>`).join("")}
     </table>` : ""}
     ${s.all.length ? `<h3 style="margin:16px 0 6px">What changed</h3><ul style="margin:0;padding-left:18px">${s.all.map(p =>
       `<li><b>${esc(p.title)}</b>: ${esc(p.big)}${p.sub ? ` <span class="muted">(${esc(p.sub)})</span>` : ""}</li>`).join("")}</ul>` : ""}

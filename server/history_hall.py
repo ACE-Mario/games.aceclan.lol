@@ -127,6 +127,7 @@ def shape(people, now=None):
     clean = lambda n: n[4:] if n.lower().startswith("ace ") else n
     members, by_month, moments = [], collections.defaultdict(dict), []
     lp, lp_start = {}, None
+    lp_month = {}                                                  # ((y, m), member) -> {lp, rank, rankLp}
     years_out = collections.defaultdict(dict)                      # year -> member -> #yearinlol summary
 
     def moment(at_or_ym, kind, member, title, big, sub="", weight=1, at=None):
@@ -227,6 +228,14 @@ def shape(people, now=None):
                         lo = q
                 if gain >= 75:
                     moment(ym, "climb", mid, f"{name}'s climb", f"+{gain} LP", f"{best_pair[0][2]} → {best_pair[1][2]}", 3)
+            # Each month's net LP and the rank it ended on, for the month boards and panels. The month starts from
+            # the last rank saved before it (so a month's first game counts), or its own first row for the first month.
+            prev = None
+            for ym in sorted(per):
+                qs = per[ym]
+                start = prev if prev is not None else qs[0]
+                lp_month[(ym, mid)] = {"lp": qs[-1][1] - start[1], "rank": qs[-1][2], "rankLp": qs[-1][3]}
+                prev = qs[-1]
 
     if not by_month:
         return {"members": members, "months": [], "moments": [], "years": {}, "lp": lp, "lpStart": lp_start, "updated": int(now)}
@@ -240,8 +249,18 @@ def shape(people, now=None):
         rows = by_month.get((y, mo), {})
         g = sum(r["g"] for r in rows.values())
         w = sum(r["w"] for r in rows.values())
-        months.append({"y": y, "m": mo, "games": g, "wins": w, "hours": round(sum(r["h"] for r in rows.values()), 1),
-                       "by": {k: {"g": r["g"], "w": r["w"], "h": r["h"]} for k, r in rows.items()}})
+        by = {k: {"g": r["g"], "w": r["w"], "h": r["h"]} for k, r in rows.items()}
+        for k, row in by.items():                                  # LP months: net LP and the rank the month ended on
+            extra = lp_month.get(((y, mo), k))
+            if extra:
+                row.update(extra)
+        months.append({"y": y, "m": mo, "games": g, "wins": w, "hours": round(sum(r["h"] for r in rows.values()), 1), "by": by})
+        # The month's biggest LP gain in the clan (LP months only, and only a real gain)
+        gains = [(r["lp"], k) for k, r in by.items() if r.get("lp", 0) > 0]
+        if gains and len(by) >= 2:
+            top = max(gains)
+            who = next((m["name"] for m in members if m["id"] == top[1]), top[1])
+            moment((y, mo), "lpmonth", top[1], f"{who}: most LP this month", f"+{top[0]} LP", f"ended on {by[top[1]]['rank']}", 2)
         clan_total += g
         while cm and clan_total >= cm[0]:
             moment((y, mo), "clanmilestone", None, f"The clan's {cm[0]:,}th game", f"{cm[0]:,}", "games between everyone, on record", 3)
