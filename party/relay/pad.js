@@ -1,4 +1,5 @@
 // The paper for ACE Relay: draws Sketch & Guess style strokes on a 1000 x 750 canvas.
+// Also borrowed by Back of the Napkin, Ink Brawl and ACE Forgery, so keep make()/picture()/draw() working the same.
 // A stroke is { c: "#rrggbb", w: width, p: [x, y, x, y, ...] } or a paint-bucket fill { c, fill: true, p: [x, y] }.
 //
 //   const pad = AcePad.make(canvas);   pad.set(strokes); pad.add(stroke); pad.extend(from); pad.replay(strokes, ms)
@@ -12,6 +13,18 @@ window.AcePad = (() => {
     ctx.fillRect(0, 0, W, H);
   }
   // Part of a line: points from index a (inclusive, in numbers) to b (exclusive).
+  //
+  // Lines are smoothed: instead of joining the pen's points with straight bits (which shows as little corners on
+  // curves), each point is used as the control point of a curve from the middle of the bit before it to the middle
+  // of the bit after it. The curve still starts on the first point and ends on the last one, so taps, short dashes
+  // and the ends of lines are exactly where the pen put them.
+  //
+  // Drawing a line a bit at a time (while the pen moves, and in replays) starts from the middle of the bit before
+  // `a`, so the new piece joins the old one smoothly; it then ends with a straight bit to the newest point, which
+  // the next piece draws over. At a sharp corner that can leave the tip of the straight bit showing, which is
+  // exactly where the pen went, so it looks right.
+  const SHARP = 40;                                     // bits longer than this (x + y) are joined with a sharp corner
+  const mid = (p, i) => [(p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2];   // middle of point i/2 -> i/2 + 1
   function line(ctx, st, a = 0, b = st.p.length) {
     const p = st.p;
     ctx.strokeStyle = st.c;
@@ -24,11 +37,21 @@ window.AcePad = (() => {
       ctx.fill();
       return;
     }
-    const start = Math.max(0, a - 2);
-    if (b - start < 4) return;
+    const first = Math.max(0, a - 4);                     // point (in numbers) the new piece's first curve leaves from
+    if (b - first < 4) return;
     ctx.beginPath();
-    ctx.moveTo(p[start], p[start + 1]);
-    for (let i = start + 2; i < b; i += 2) ctx.lineTo(p[i], p[i + 1]);
+    if (first === 0) ctx.moveTo(p[0], p[1]);
+    else { const m = mid(p, first); ctx.moveTo(m[0], m[1]); }
+    // Curve through every point between the first and the last, ending at the middle of the bit after it.
+    // Points far apart weren't a hand's wobble but a deliberate corner (a shape typed in as points, like the
+    // lobby's goose or a bot's stick figure), so those keep their sharp corner.
+    const far = (i, j) => Math.abs(p[i] - p[j]) + Math.abs(p[i + 1] - p[j + 1]) > SHARP;
+    for (let i = first + 2; i < b - 2; i += 2) {
+      const m = mid(p, i);
+      if (far(i - 2, i) || far(i, i + 2)) { ctx.lineTo(p[i], p[i + 1]); ctx.lineTo(m[0], m[1]); }
+      else ctx.quadraticCurveTo(p[i], p[i + 1], m[0], m[1]);
+    }
+    ctx.lineTo(p[b - 2], p[b - 1]);                       // and the last bit straight to the newest point
     ctx.stroke();
   }
   // Paint bucket: fill the area of (about) the same colour around the point.
@@ -40,19 +63,28 @@ window.AcePad = (() => {
     const c = [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
     if (Math.abs(t[0] - c[0]) + Math.abs(t[1] - c[1]) + Math.abs(t[2] - c[2]) < 8) return;
     const same = i => Math.abs(d[i] - t[0]) + Math.abs(d[i + 1] - t[1]) + Math.abs(d[i + 2] - t[2]) < 90;
-    const seen = new Uint8Array(W * H), stack = [sy * W + sx];
+    // seen: 0 = not looked at, 1 = filled, 2 = looked at and not the same colour (an edge)
+    const seen = new Uint8Array(W * H), stack = [sy * W + sx], edges = [];
     while (stack.length) {
       const n = stack.pop();
       if (seen[n]) continue;
-      seen[n] = 1;
       const i = n * 4;
-      if (!same(i)) continue;
+      if (!same(i)) { seen[n] = 2; edges.push(n); continue; }
+      seen[n] = 1;
       d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
       const px = n % W;
       if (px > 0) stack.push(n - 1);
       if (px < W - 1) stack.push(n + 1);
       if (n >= W) stack.push(n - W);
       if (n < W * (H - 1)) stack.push(n + W);
+    }
+    // Lines are drawn smooth, so their edges are a pixel of half-way colour that the fill stops at, leaving a pale
+    // ring between the fill and the line. Paint those edge pixels too, but only the pale ones (still nearer the
+    // old colour than a solid line would be), so thin lines don't get thinner.
+    const near = i => Math.abs(d[i] - t[0]) + Math.abs(d[i + 1] - t[1]) + Math.abs(d[i + 2] - t[2]) < 250;
+    for (const n of edges) {
+      const i = n * 4;
+      if (seen[n] === 2 && near(i)) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; seen[n] = 3; }
     }
     ctx.putImageData(img, 0, 0);
   }
@@ -115,7 +147,7 @@ window.AcePad = (() => {
             if (pi >= n) { si++; pi = 0; }
           }
           if (si < strokes.length) anim = requestAnimationFrame(step);
-          else { anim = 0; if (done) done(); }
+          else { anim = 0; all(ctx, strokes); if (done) done(); }   // one clean redraw at the end (no corner tips)
         };
         anim = requestAnimationFrame(step);
       },
