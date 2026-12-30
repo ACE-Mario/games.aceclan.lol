@@ -3,7 +3,7 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261227rf";
-import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261224hq";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261229hw";
 import { dressLook } from "./look.js?v=20261211sq";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261223ss2";
@@ -11,7 +11,7 @@ import { makeAudio } from "./audio.js?v=20261208snd";
 import { makeBaker, makeLightPool, setBakeScale } from "./bake.js?v=20261223k";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261227rf";
 
-const V = "20261227pf";
+const V = "20261229hw";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
