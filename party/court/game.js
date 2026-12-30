@@ -879,16 +879,28 @@ export function mount({ root, api }) {
     if (f) setTimeout(() => f.focus(), 20);
   }
   function closeModal() { hud.modal.hidden = true; hud.modal.innerHTML = ""; }
+  // can I put a card on the table right now? (my evidence turn, nothing presented yet) and what the button says
+  const canPresent = () => myFloor() && st.phase === "turn" && st.presented == null;
+  const presentLabel = () => canPresent() ? "Present as evidence" : myFloor() && st.phase === "turn" ? "One exhibit a turn" : "Present it on your evidence turn";
   function openCard(id) {
     const c = (st.hand || []).find(x => x.id === id);
     if (!c) return;
-    const can = myFloor() && st.phase === "turn" && st.presented == null;
+    const can = canPresent();
     play("open");
     modal(`${cardHtml(c, { size: "lg", side: role() })}
       <div class="kc-mbtns"><button type="button" class="btn" data-close>Keep it</button>
-      <button type="button" class="btn primary" data-present${can ? "" : " disabled"}>${can ? "Present as evidence" : myFloor() && st.phase === "turn" ? "One exhibit a turn" : "Present it on your evidence turn"}</button></div>`, e => {
+      <button type="button" class="btn primary" data-present${can ? "" : " disabled"}>${presentLabel()}</button></div>`, e => {
       if (e.target.closest("[data-present]") && !e.target.closest("[disabled]")) { api.send("present", { card: id }); closeModal(); }
     });
+  }
+  /** A card left open across a turn change: its Present button follows the court (turns on when my evidence turn starts,
+   *  off when it ends) instead of keeping whatever it said when the card was opened. */
+  function refreshCardModal() {
+    const b = hud.modal.hidden ? null : hud.modal.querySelector("[data-present]");
+    if (!b) return;
+    const can = canPresent(), text = presentLabel();
+    if (b.disabled === can) b.disabled = !can;
+    if (b.textContent !== text) b.textContent = text;
   }
   function openWrite() {
     let icon = WRITE_ICONS[0];
@@ -1565,7 +1577,7 @@ export function mount({ root, api }) {
     drawPhase(); drawSide(); drawBottom();
     drawSays(firstUpdate);
     drawSigns(firstUpdate);
-    applyPowers(); drawPowers(); drawStatus(); drawTips();
+    applyPowers(); drawPowers(); drawStatus(); drawTips(); refreshCardModal();
     if (!hud.drawer.hidden) refreshCaseFile();
     processEvents(firstUpdate);
     if (s.press && firstUpdate) pressShown = s.press.n;
