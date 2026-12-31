@@ -346,3 +346,131 @@ kbd { font: 700 11px/1 var(--display); padding: 2px 5px; border-radius: 3px; bac
   .h-row { grid-template-columns: 44px 1fr 1fr 1fr; }
   .h-row > :nth-child(5) { display: none; }
 }
+
+/* ---- Dec 31: areas, save safety, Fusion (area 2) -------------------------------------------------------------- */
+:root { --he: #e3d39a; --tri: #a3c08a; --flux: #9f93c6; --plasma: #8cc2bb; }
+/* Area switch in the header (shows once Fusion is open) */
+.areas { display: flex; gap: 2px; padding: 3px; background: #141311; border: 1px solid var(--line); border-radius: 7px; }
+.areas button { position: relative; display: grid; padding: 5px 14px 6px; border: 0; border-radius: 5px; background: none; color: var(--muted); font: 700 15px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; text-align: left; }
+.areas button span { font: 600 10px/1.2 var(--body); letter-spacing: .04em; text-transform: none; }
+.areas button:hover { color: var(--text); }
+.areas button.on { background: var(--steel-3); color: var(--text); box-shadow: inset 0 -3px 0 var(--amber); }
+.areas button[data-area="fusion"].on { box-shadow: inset 0 -3px 0 var(--plasma); }
+.areas button.has::after { content: ""; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
+/* Fusion numbers in the header */
+.fu-only { display: none; }
+body.fu-on .fu-only { display: grid; }
+.r-he { border-top: 3px solid var(--he); }
+.r-tri { border-top: 3px solid var(--tri); }
+.r-flux { border-top: 3px solid var(--flux); }
+.r small.bad, .fu-stat b.bad { color: #e08b78; }
+/* On the Fusion screen the reactor's Energy/Steam boxes get smaller */
+body[data-area="fusion"] .r-energy { min-width: 0; }
+body[data-area="fusion"] .goal { display: none; }
+
+/* Save problem / other tab / move-your-save bars */
+.alert { display: flex; align-items: center; gap: 14px; margin: 12px 22px 0; padding: 10px 14px; border-radius: 6px; background: var(--red); color: var(--paper); font-weight: 600; }
+.alert span { flex: 1; }
+.alert .btn { background: var(--paper); color: var(--paper-dark); border-color: var(--paper); text-decoration: none; }
+.alert.move { background: var(--paper); color: var(--paper-dark); font-weight: 500; }
+.alert.move .btn { background: var(--paper-dark); color: var(--paper); border-color: var(--paper-dark); }
+/* Dead Man's Switch target on the Meltdown card */
+.melt-auto { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--text-2); font-size: 12.5px; }
+.melt-auto input, .field { background: #141311; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; font: 600 13px var(--body); user-select: text; }
+.melt-auto input { width: 62px; }
+.field { flex: 1; min-width: 200px; font-family: monospace; }
+/* Cloud save + backups in the Logbook */
+.cloudrow { align-items: center; margin-bottom: 8px; }
+.code { padding: 7px 10px; background: #141311; border: 1px dashed var(--line); border-radius: 5px; font: 600 13px monospace; letter-spacing: .04em; color: var(--text); user-select: all; }
+.backups { display: grid; gap: 4px; }
+.bk { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 8px 7px 12px; background: var(--steel-1); border: 1px solid var(--line); border-radius: 6px; }
+.bk b { display: block; font-weight: 600; font-size: 13px; }
+.bk small { color: var(--muted); font-size: 11.5px; }
+.bk .btn { padding: 6px 12px; }
+
+/* The tokamak card */
+.fu-card { grid-template-columns: 1fr 108px; }
+#tokamak { width: 100%; height: auto; display: block; border-radius: 6px; background: #23211e; }
+#tokamak.flinch { animation: flinch .35s ease-out; }
+@keyframes flinch { 0%, 100% { translate: 0 0; } 25% { translate: -3px 1px; } 50% { translate: 3px -1px; } 75% { translate: -2px 0; } }
+.tk-q { font: 700 22px var(--display); fill: var(--text); }
+.tk-qsub { font: 700 11px var(--display); letter-spacing: .2em; fill: var(--muted); }
+.slot { cursor: pointer; outline: none; }
+.slot-base { fill: #1a1816; stroke: #3d3832; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.slot.filled .slot-base { stroke-dasharray: none; stroke: #0e0d0c; }
+.slot.pickable:hover .slot-base, .slot:focus-visible .slot-base { stroke: var(--amber); stroke-dasharray: none; }
+.slot.filled:hover .slot-part { opacity: .8; }
+.fu-side { display: grid; gap: 6px; align-content: start; }
+.fu-stat { padding: 8px 9px; background: var(--steel-1); border: 1px solid var(--line); border-radius: 6px; }
+.fu-stat span { display: block; font: 700 10px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.fu-stat b { display: block; font: 700 21px/1.15 var(--display); font-variant-numeric: tabular-nums; }
+.fu-stat small { display: block; font-size: 10.5px; line-height: 1.25; color: var(--text-2); }
+
+/* Trim: the timing track and the big button */
+.trim-card { position: relative; display: grid; gap: 8px; margin-top: 12px; }
+.trim-track { position: relative; height: 16px; border-radius: 8px; background: #141311; border: 2px solid var(--edge); overflow: hidden; }
+.trim-warn { position: absolute; left: 60%; width: 22%; top: 0; bottom: 0; background: repeating-linear-gradient(-45deg, rgba(217,164,65,.28) 0 5px, transparent 5px 10px); }
+.trim-win { position: absolute; left: 82%; right: 0; top: 0; bottom: 0; background: rgba(127,166,106,.5); border-left: 2px solid var(--green); }
+.trim-mark { position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px; background: var(--paper); border-radius: 2px; }
+.vent.trim .wheel { width: 54px; height: 54px; }
+.vent.trim.warn { border-color: var(--amber); }
+.vent.trim.ready { border-color: var(--green); box-shadow: var(--shadow), inset 0 0 0 2px var(--green); background: #33402c; }
+.floater.fu { position: absolute; left: 50%; top: 10px; translate: -50% 0; padding: 2px 10px; border-radius: 3px; font: 700 16px var(--display); letter-spacing: .04em; white-space: nowrap; pointer-events: none; animation: rise 1.1s ease-out forwards; }
+.floater.fu.good { background: var(--green); color: var(--paper-dark); }
+.floater.fu.bad { background: var(--red); color: var(--paper); }
+
+/* Fusion desk */
+.fpane { display: none; padding: 14px; }
+.fpane.on { display: block; }
+.fline .t-buy { min-width: 190px; }
+.qmeter { padding: 12px 14px; margin-bottom: 12px; background: var(--steel-1); border: 1px solid var(--line); border-radius: 8px; }
+.q-k { font: 700 11px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.q-bar { position: relative; height: 12px; margin: 0 8px 18px 0; border-radius: 6px; background: #141311; border: 1px solid var(--edge); }
+.q-bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: var(--plasma); transition: width .3s; }
+.q-mk { position: absolute; top: 14px; translate: -50% 0; font: 700 11px/1 var(--display); color: var(--text-2); }
+.q-mk::before { content: ""; position: absolute; left: 50%; top: -15px; height: 12px; width: 2px; background: var(--paper); opacity: .6; }
+.q-miles { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--muted); }
+.q-miles b { font: 700 13px var(--display); letter-spacing: .06em; }
+.q-miles .got { color: var(--green); }
+.crit.quench { margin-bottom: 12px; }
+.crit.quench.ready { border-color: var(--flux); box-shadow: inset 0 0 0 1px var(--flux); }
+.crit.quench .crit-bar i { background: var(--flux); }
+.btn-quench { background: var(--flux); border-color: var(--flux); color: var(--paper-dark); min-width: 150px; }
+.cost.t { color: var(--tri); } .cost.x { color: var(--flux); }
+.palette { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.card.part.picked { border-color: var(--pc, var(--amber)); box-shadow: inset 0 0 0 2px var(--pc, var(--amber)); }
+.card.part.remove.picked { --pc: #e08b78; }
+.ringstats { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-top: 12px; }
+.ring-note { grid-column: 1 / -1; margin: 0; padding: 8px 12px; background: var(--paper); color: var(--paper-dark); border-radius: 5px; font-weight: 600; }
+.rbranches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.rbranch h4 { margin: 0 0 8px; font: 700 13px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); }
+.rbranch { display: grid; gap: 8px; align-content: start; }
+.rb-active h4 { color: var(--amber); } .rb-idle h4 { color: var(--plasma); }
+.rcard { text-align: left; }
+.rcard.blocked { opacity: .6; }
+.rcard .why { color: var(--muted); font-style: italic; }
+.card-next.tier-tag { background: var(--steel-3); color: var(--text-2); }
+.wash.quench { background: rgba(140,194,187,.22); }
+@media (max-width: 920px) {
+  .rbranches { grid-template-columns: 1fr; }
+  .areas button { padding: 5px 10px; }
+}
+@media (max-width: 640px) {
+  .fu-card { grid-template-columns: 1fr; }
+  .fu-side { grid-template-columns: repeat(4, 1fr); }
+  .fu-stat small { display: none; }
+  .alert { margin: 10px 12px 0; flex-wrap: wrap; }
+}
+/* Phone, Fusion screen: the reactor's Vent dock steps aside and the Trim bar sits at the bottom of the screen
+   instead, so the thumb is always on it. The reactor's Energy/Isotopes boxes hide to keep the header short. */
+body[data-area="fusion"] .dock { display: none; }
+@media (max-width: 640px) {
+  body[data-area="fusion"] .trim-card {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 12; margin: 0;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: var(--steel-1); border-top: 2px solid var(--edge);
+  }
+  body[data-area="fusion"] .vent.trim { padding: 8px 14px; }
+  body[data-area="fusion"] .vent.trim .wheel { width: 40px; height: 40px; }
+  body[data-area="fusion"] .fusion-wrap { padding-bottom: 130px; }
+  body[data-area="fusion"] .r-energy, body[data-area="fusion"] .r-iso { display: none; }
+}

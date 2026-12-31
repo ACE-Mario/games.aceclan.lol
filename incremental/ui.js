@@ -5,10 +5,21 @@
   const CM = window.CM;
   const $ = (id) => document.getElementById(id);
   const fmt = CM.fmt;   // reads CM.notation each call, so the Numbers option applies everywhere at once
-  const SAVE_KEY = "critical-mass-save";
   const OPT_KEY = "critical-mass-options";
+  const CMSave = window.CMSave, CMF = window.CMF;
 
-  let s = loadGame();
+  // localStorage that never throws (private windows, blocked storage): the game still runs, it just can't keep.
+  const store = {
+    getItem(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    setItem(k, v) { localStorage.setItem(k, v); },       // write() catches and reports this one
+    removeItem(k) { try { localStorage.removeItem(k); } catch (e) { /* blocked */ } },
+  };
+  // Load through save.js: newest good save, old v1 key, or a backup. If nothing could be read, `readOnly` stops
+  // this tab from saving over the broken save until the player picks what to do.
+  const boot = CMSave.load(store);
+  let s = boot.state;
+  let readOnly = !!boot.readOnly;
+  let writer = true;            // false while another tab holds the save (see the writer lock below)
   let opts = Object.assign({ sound: true, notation: "letters", chime: true }, JSON.parse(localStorage.getItem(OPT_KEY) || "{}"));
   CM.notation = opts.notation;           // how fmt() writes big numbers (letters / scientific / engineering)
   let buyMode = "1";                     // tiers: "1", "10" (up to the next 10) or "max"
@@ -54,6 +65,9 @@
     clean2: `<path d="M17 4c6 8 9 12 9 17a9 9 0 0 1-18 0c0-5 3-9 9-17z" fill="#7fa66a" stroke="${INK}" stroke-width="1.5"/><path d="M13 21l3 3 6-7" fill="none" stroke="${INK}" stroke-width="2.5"/>`,
     head: `<path d="M5 26L17 6l12 20z" fill="none" stroke="#c7795a" stroke-width="3"/><path d="M17 14v6" stroke="#c7795a" stroke-width="3"/><circle cx="17" cy="23" r="1.8" fill="#c7795a"/>`,
     keeplab: `<rect x="7" y="4" width="20" height="26" rx="2" fill="#d8cdb4" stroke="${INK}" stroke-width="2"/><path d="M11 11h12M11 16h12M11 21h8" stroke="${INK}" stroke-width="2"/>`,
+    autocrit: `<g fill="none" stroke="#c7795a" stroke-width="2.5"><circle cx="9" cy="17" r="5"/><circle cx="25" cy="9" r="4"/><circle cx="25" cy="25" r="4"/></g><path d="M14 15l7-4M14 19l7 4" stroke="#d9a441" stroke-width="2.5"/>`,
+    automelt: `<rect x="6" y="6" width="22" height="22" rx="3" fill="none" stroke="#c7795a" stroke-width="2.5"/><circle cx="17" cy="17" r="6" fill="#b5432f" stroke="${INK}" stroke-width="1.5"/><path d="M10 28v3h14v-3" stroke="#c7795a" stroke-width="2"/>`,
+    enrich: `<path d="M12 4h10v6l6 16a3 3 0 0 1-3 4H9a3 3 0 0 1-3-4l6-16z" fill="none" stroke="#c7795a" stroke-width="2.5"/><path d="M8 22h18l1.5 4a2 2 0 0 1-2 3H8.5a2 2 0 0 1-2-3z" fill="#9fbf5a"/>`,
     fusion: `<circle cx="13" cy="17" r="8" fill="none" stroke="#c7795a" stroke-width="3"/><circle cx="21" cy="17" r="8" fill="none" stroke="#d9a441" stroke-width="3"/>`,
   };
   const upIcon = (id) => `<svg class="card-icon" viewBox="0 0 34 34">${UP_ICONS[id] || ""}</svg>`;
@@ -112,6 +126,9 @@
         <button class="btn t-buy" data-tier="${i}">Buy<small class="t-cost"></small></button>
       </div>`);
   });
+
+  // Fallout upgrades that become on/off switches once owned -> their key in s.auto.
+  const FALL_SWITCH = { autocrit: "crit", automelt: "melt" };
 
   function card(kind, u) {
     const next = u.next ? `<span class="card-next">Next area</span>` : "";
@@ -207,6 +224,13 @@
       tone(s.auto[id] ? 700 : 420, 0.08, 0.04, "square");
       return;
     }
+    // Chain Reaction / Dead Man's Switch, once owned: same on/off switch.
+    if (c.dataset.kind === "fallout" && s.perm[id] && FALL_SWITCH[id]) {
+      const k = FALL_SWITCH[id];
+      s.auto[k] = s.auto[k] === false;
+      tone(s.auto[k] ? 700 : 420, 0.08, 0.04, "square");
+      return;
+    }
     const ok = c.dataset.kind === "shop"
       ? (shopMode === "max" || e.shiftKey ? CM.buyShopMax(s, id) > 0 : CM.buyShop(s, id))
       : c.dataset.kind === "lab" ? CM.buyLab(s, id) : CM.buyFallout(s, id);
@@ -229,7 +253,8 @@
     if (CM.meltdown(s)) { thump(); klaxon(); bigMoment("melt", `Meltdown +${f} Fallout`); switchTab("fallout"); }
   }));
   $("wipeBtn").addEventListener("click", () => twoClick($("wipeBtn"), "Wipe save", () => {
-    s = CM.newState(); saveGame();
+    CMSave.snapshot(store, s, "reset");     // even a wipe can be undone from Backups
+    adopt(CM.newState(), "Wiped. The old save is in Backups as \"Before the last reset\".");
   }));
   function bigMoment(kind, text) {
     const w = document.createElement("div"); w.className = "wash " + kind; document.body.appendChild(w);
@@ -237,16 +262,34 @@
     setTimeout(() => { w.remove(); b.remove(); }, 2100);
   }
 
+  // ---- Areas: Reactor (here) and Fusion (fusion-ui.js). The reactor runs either way; only the screen changes. ----
+  let area = "fission";
+  document.body.dataset.area = "fission";
+  function switchArea(name) {
+    if (name === "fusion" && !(s.fusion && s.fusion.on)) name = "fission";
+    area = name;
+    document.body.dataset.area = name;
+    $("fissionView").hidden = name !== "fission";
+    $("fusionView").hidden = name !== "fusion";
+    document.querySelectorAll("#areas button").forEach(b => b.classList.toggle("on", b.dataset.area === name));
+    opts.area = name; saveOpts();
+  }
+  $("areas").addEventListener("click", (e) => { const b = e.target.closest("button[data-area]"); if (b) switchArea(b.dataset.area); });
+  window.CMUI = { get state() { return s; }, switchArea, get area() { return area; }, blip: () => blip(), tone: (...a) => tone(...a), fmtTime: (t) => fmtTime(t),
+    snapshotReset: () => CMSave.snapshot(store, s, "reset") };
+
   // tabs
   function switchTab(name) {
-    document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+    document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
     document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id === "pane-" + name));
   }
   $("tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-tab]"); if (b) switchTab(b.dataset.tab); });
 
   // keys: Space vent, M max all, C critical, 1-6 buy a tier
   document.addEventListener("keydown", (e) => {
-    if (e.target.tagName === "TEXTAREA" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.ctrlKey || e.metaKey || e.altKey) return;
+    // On the Fusion screen fusion-ui.js has its own keys (Space trims, 1-3 buy lines, M buys max).
+    if (area === "fusion") return;
     if (e.code === "Space" || e.key === "v") { e.preventDefault(); if (!e.repeat) doVent(); }
     else if (e.key === "m") maxAll();
     else if (e.key === "c") goCritical();
@@ -258,15 +301,40 @@
 
   // save box
   $("exportBtn").addEventListener("click", () => {
-    const t = $("saveText"); t.hidden = false; t.value = btoa(unescape(encodeURIComponent(CM.save(s))));
+    const t = $("saveText"); t.hidden = false; t.value = CMSave.exportText(s);
     t.select(); try { navigator.clipboard.writeText(t.value); $("exportBtn").textContent = "Copied"; } catch (e) { /* select is enough */ }
     setTimeout(() => { $("exportBtn").textContent = "Copy save"; }, 1500);
+    keepStorage(); opts.exportedAt = Date.now(); saveOpts();
   });
+  $("downloadBtn").addEventListener("click", () => {
+    const d = new Date(), pad = (n) => String(n).padStart(2, "0");
+    const name = `critical-mass-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.txt`;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([CMSave.exportText(s)], { type: "text/plain" }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    keepStorage(); opts.exportedAt = Date.now(); saveOpts();
+  });
+  // Load a pasted save (or a dropped save file). Your current game goes to Backups first.
+  function importFrom(text, where) {
+    let next;
+    try { next = CMSave.importText(text); }
+    catch (e) { const t = $("saveText"); t.hidden = false; t.value = ""; t.placeholder = "That isn't a Critical Mass save (" + e.message + "). Paste one here."; return false; }
+    CMSave.snapshot(store, s, "import");
+    adopt(next, `Loaded ${where}. What you had before is in Backups as "Before the last import / load".`);
+    return true;
+  }
   $("importBtn").addEventListener("click", () => {
     const t = $("saveText");
     if (t.hidden || !t.value.trim()) { t.hidden = false; t.focus(); return; }
-    try { const txt = decodeURIComponent(escape(atob(t.value.trim()))); JSON.parse(txt); s = CM.load(txt); saveGame(); t.value = ""; t.hidden = true; }
-    catch (e) { t.value = ""; t.placeholder = "That isn't a Critical Mass save. Paste one here."; }
+    if (importFrom(t.value, "the pasted save")) { t.value = ""; t.hidden = true; }
+  });
+  document.addEventListener("dragover", (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) e.preventDefault(); });
+  document.addEventListener("drop", (e) => {
+    const file = e.dataTransfer && e.dataTransfer.files[0];
+    if (!file) return;
+    e.preventDefault();
+    file.text().then(t => importFrom(t, file.name));
   });
   $("soundBtn").addEventListener("click", () => { opts.sound = !opts.sound; saveOpts(); drawOptions(); });
   $("chimeBtn").addEventListener("click", () => { opts.chime = !opts.chime; saveOpts(); drawOptions(); });
@@ -282,26 +350,245 @@
     $("notationBtn").textContent = "Numbers: " + opts.notation;
   }
   drawOptions();
+  $("meltAt").addEventListener("change", () => {
+    const v = Math.round(+$("meltAt").value);
+    if (v >= 1 && v <= 999) s.autoMeltAt = v;
+  });
   $("welcomeOk").addEventListener("click", () => { $("welcome").hidden = true; });
 
-  // ---- Saving ----------------------------------------------------------------------------------------------------
-  function saveGame() {
+  // ---- Saving (rules in save.js) -----------------------------------------------------------------------------------
+  let lastSave = { ok: true, at: 0, reason: "" };
+  function saveGame(opts2 = {}) {
+    if (readOnly || !writer) return;
     s.savedAt = Date.now();
-    try { localStorage.setItem(SAVE_KEY, CM.save(s)); } catch (e) { /* storage full or blocked */ }
+    const res = CMSave.write(store, s, opts2);
+    lastSave = { ok: res.ok, at: Date.now(), reason: res.reason || "" };
+    if (!res.ok) showAlert(`Not saved: ${res.reason}. Your last good save and its backups are untouched.`, "Copy this game as text", () => { switchArea("fission"); switchTab("log"); $("exportBtn").click(); });
+    else if (alertKind === "save") hideAlert();
   }
-  function loadGame() {
-    const raw = localStorage.getItem(SAVE_KEY);
-    return raw ? CM.load(raw) : CM.newState();
+  // Swap in another state (import, backup, cloud, wipe) and save it straight away (it may be "behind" on purpose).
+  function adopt(next, note) {
+    s = next;
+    readOnly = false;
+    saveGame({ allowDrop: true });
+    lastHistory = "";
+    flash(note);
   }
-  setInterval(saveGame, 10000);
-  window.addEventListener("beforeunload", saveGame);
+  function flash(text) { if (text) $("saveStatus").textContent = text; }
+  setInterval(saveGame, 15000);
+  // Leaving the page (closing, switching apps on a phone): save now. pagehide fires where beforeunload doesn't.
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { saveGame(); cloudSync(); } });
+  window.addEventListener("pagehide", () => saveGame());
+
+  // Ask the browser to keep this site's storage when space runs low (Safari otherwise clears it after 7 days
+  // without a visit). Asked on the first Meltdown or export, when the save is worth keeping.
+  function keepStorage() { try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* not offered */ } }
+
+  // Before any reset (by hand or by the Dead Man's Switch) the run goes to the "Before the last reset" backup.
+  let lastResetSnap = 0;
+  CM.HOOKS.push({ beforeMeltdown: (st) => {
+    if (st !== s) return;
+    if (Date.now() - lastResetSnap > 60000) { CMSave.snapshot(store, s, "reset"); lastResetSnap = Date.now(); }
+    if (!s.meltdowns) keepStorage();
+  } });
+  window.CMSaveHooks = { snapshotReset: () => CMSave.snapshot(store, s, "reset") };
+
+  // One tab saves at a time. A second tab shows a bar with "Play here", which takes the save over (re-reading it,
+  // so nothing the first tab made is lost) and the first tab stops saving.
+  const LOCK = "criticalmass-writer";
+  function holdLock(steal) {
+    if (!navigator.locks) return;
+    navigator.locks.request(LOCK, steal ? { steal: true } : { ifAvailable: true }, (lock) => {
+      if (!lock) {
+        writer = false;
+        showAlert("Critical Mass is open in another tab, so this tab won't save.", "Play here instead", () => {
+          const fresh = CMSave.load(store);
+          if (!fresh.readOnly) s = fresh.state;
+          writer = true; hideAlert(); holdLock(true);
+        }, "tab");
+        return;
+      }
+      writer = true;
+      return new Promise(() => {});           // hold it for as long as this tab is open
+    }).catch(() => {                          // another tab took it with "Play here"
+      writer = false;
+      showAlert("You're playing in another tab now, so this tab stopped saving.", "Play here instead", () => {
+        const fresh = CMSave.load(store);
+        if (!fresh.readOnly) s = fresh.state;
+        writer = true; hideAlert(); holdLock(true);
+      }, "tab");
+    });
+  }
+  holdLock(false);
+
+  // The alert bar under the header (save problems, other tab, cloud conflicts).
+  let alertKind = "";
+  function showAlert(text, btnText, onBtn, kind = "save") {
+    alertKind = kind;
+    $("saveAlertText").textContent = text;
+    const b = $("saveAlertBtn");
+    b.hidden = !btnText; b.textContent = btnText || ""; b.onclick = onBtn || null;
+    $("saveAlert").hidden = false;
+  }
+  function hideAlert() { $("saveAlert").hidden = true; alertKind = ""; }
+  if (readOnly) {
+    showAlert(`Your save couldn't be read (${boot.problem}) and no backup worked either. It's kept safe and this game won't save over it.`,
+      "Start fresh (keeps the broken save)", () => { readOnly = false; hideAlert(); saveGame({ allowDrop: true }); }, "broken");
+  } else if (boot.from && boot.from.startsWith("backup")) {
+    flash(`Your newest save couldn't be read, so the game loaded the ${boot.from.slice(7)} backup. The unreadable save is kept too.`);
+  }
+
+  // Backups list in the Logbook
+  let lastBackups = "";
+  function drawBackups() {
+    const list = CMSave.listBackups(store).sort((a, b) => b.t - a.t);
+    const key = list.map(b => b.id + b.t).join() + Math.floor(Date.now() / 30000);
+    if (key === lastBackups) return;
+    lastBackups = key;
+    $("backupList").innerHTML = list.length ? list.map(b =>
+      `<div class="bk"><span><b>${b.label}</b><small>${ago(b.t)} · ${fmtTime(b.play || 0)} played</small></span>` +
+      `<button class="btn ghost" data-bk="${b.id}">Load</button></div>`).join("") : `<p class="pane-note">The first backup is made a minute after you start.</p>`;
+  }
+  $("backupList").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-bk]");
+    if (!b) return;
+    twoClick(b, "Load", () => {
+      let next;
+      try { next = CMSave.readBackup(store, b.dataset.bk); } catch (err) { flash("That backup couldn't be read."); return; }
+      CMSave.snapshot(store, s, "import");
+      adopt(next, `Loaded the backup. What you had is in "Before the last import / load".`);
+      lastBackups = "";
+    });
+  });
+  function ago(t) {
+    const sec = Math.max(0, (Date.now() - t) / 1000);
+    return sec < 90 ? "just now" : sec < 5400 ? Math.round(sec / 60) + " min ago" : sec < 172800 ? Math.round(sec / 3600) + " h ago" : Math.round(sec / 86400) + " days ago";
+  }
+
+  // ---- Cloud save (server/incremental_cloud.py on the ACE PC) -------------------------------------------------------
+  // A private 128-bit save code, made in this browser. Sync every minute and when the page is left. A conflict (the
+  // cloud copy was saved by another device since we last synced) is never settled by "newest wins": the save that's
+  // further along is offered, and nothing is replaced without the player choosing it.
+  const CLOUD_KEY = "criticalmass.cloud";
+  const host = location.hostname;
+  const API = host === "incremental.aceclan.lol" || host === "localhost" || host === "127.0.0.1" ? location.origin : "https://play.aceclan.lol";
+  let cloud = Object.assign({ code: "", rev: 0, on: true, at: 0 }, JSON.parse(store.getItem(CLOUD_KEY) || "{}"));
+  const saveCloudCfg = () => { try { localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud)); } catch (e) { /* blocked */ } };
+  let cloudState = "";
+  function newCode() { return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join(""); }
+  async function api(path, body) {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const r = await fetch(API + "/api/incremental/" + path, { method: "POST", body: JSON.stringify(body), signal: ctl.signal,
+        headers: { "Content-Type": "text/plain" } });
+      const j = await r.json().catch(() => ({}));
+      return { status: r.status, j };
+    } finally { clearTimeout(t); }
+  }
+  let syncing = false;
+  async function cloudSync(force) {
+    if (!cloud.on || readOnly || !writer || syncing) return;
+    if (!cloud.code) { cloud.code = newCode(); cloud.rev = 0; saveCloudCfg(); }
+    syncing = true;
+    try {
+      const body = { code: cloud.code, base: force ? force : cloud.rev, score: CMSave.score(s), save: CMSave.wrap(s) };
+      const { status, j } = await api("save", body);
+      if (status === 200) { cloud.rev = j.rev; cloud.at = Date.now(); saveCloudCfg(); cloudState = "ok"; }
+      else if (status === 409) {
+        // Another device saved. If it's further along, offer it; otherwise ours goes up on top of it.
+        if (j.score > CMSave.score(s) + 1) offerCloud(j.rev);
+        else { syncing = false; return cloudSync(j.rev); }
+      } else cloudState = "error";
+    } catch (e) { cloudState = "offline"; }
+    syncing = false;
+    drawCloud();
+  }
+  async function offerCloud(rev) {
+    showAlert("Your cloud save (from another device) is further along than this one.", "Load the cloud save", async () => {
+      try {
+        const { status, j } = await api("load", { code: cloud.code });
+        if (status !== 200) return;
+        const next = CMSave.unwrap(j.save);
+        CMSave.snapshot(store, s, "import");
+        cloud.rev = j.rev; saveCloudCfg(); hideAlert();
+        adopt(next, "Loaded your cloud save. What this browser had is in Backups.");
+      } catch (e) { flash("The cloud save couldn't be read."); }
+    }, "cloud");
+  }
+  // At start: if the cloud is further along (played on another device), offer it; if this browser has nothing
+  // yet (a brand-new game), just load it.
+  async function cloudStart() {
+    if (!cloud.on || !cloud.code) return;
+    try {
+      const { status, j } = await api("load", { code: cloud.code });
+      if (status !== 200) { cloudState = status === 404 ? "ok" : "error"; return; }
+      const mine = CMSave.score(s);
+      if (j.score > mine + 1) {
+        if (boot.from === "new" && mine < 1) { const next = CMSave.unwrap(j.save); cloud.rev = j.rev; saveCloudCfg(); adopt(next, "Loaded your cloud save."); }
+        else offerCloud(j.rev);
+      } else cloud.rev = j.rev;
+      cloudState = "ok";
+    } catch (e) { cloudState = "offline"; }
+    drawCloud();
+  }
+  function drawCloud() {
+    $("cloudCode").textContent = cloud.code ? cloud.code.replace(/(.{8})/g, "$1 ").trim() : "made on the first sync";
+    $("cloudToggle").textContent = "Cloud save: " + (cloud.on ? "on" : "off");
+    const when = cloud.at ? `Last synced ${ago(cloud.at)}.` : "";
+    $("cloudStatus").textContent = !cloud.on ? "Cloud save is off. Your save is only in this browser (and its backups)."
+      : cloudState === "offline" ? `Can't reach the ACE server right now, so this browser is keeping your save. ${when}`
+      : cloudState === "error" ? `The ACE server didn't take the save. It'll try again in a minute. ${when}`
+      : `Your save is also kept on the ACE server under this private code. On another device, put it in below to carry on. Keep it secret: anyone with it can load your save. ${when}`;
+  }
+  $("cloudCopy").addEventListener("click", () => { try { navigator.clipboard.writeText(cloud.code); $("cloudCopy").textContent = "Copied"; setTimeout(() => { $("cloudCopy").textContent = "Copy code"; }, 1500); } catch (e) { /* shown on screen anyway */ } });
+  $("cloudToggle").addEventListener("click", () => { cloud.on = !cloud.on; saveCloudCfg(); drawCloud(); if (cloud.on) cloudSync(); });
+  $("cloudLink").addEventListener("click", async () => {
+    const code = $("cloudInput").value.replace(/[^0-9a-f]/gi, "").toLowerCase();
+    if (code.length !== 32) { $("cloudInput").value = ""; $("cloudInput").placeholder = "A save code is 32 letters and numbers"; return; }
+    try {
+      const { status, j } = await api("load", { code });
+      if (status !== 200) { $("cloudInput").value = ""; $("cloudInput").placeholder = status === 404 ? "No save with that code" : "The ACE server didn't answer"; return; }
+      const next = CMSave.unwrap(j.save);
+      CMSave.snapshot(store, s, "import");
+      cloud = { code, rev: j.rev, on: true, at: Date.now() }; saveCloudCfg();
+      $("cloudInput").value = "";
+      adopt(next, "Loaded the save from that code. This browser now syncs with it. What you had is in Backups.");
+    } catch (e) { $("cloudInput").placeholder = "Can't reach the ACE server right now"; $("cloudInput").value = ""; }
+  });
+  setInterval(() => cloudSync(), 60000);
+  setTimeout(() => cloudStart().then(() => setTimeout(() => cloudSync(), 5000)), 1500);
+  drawCloud();
+
+  // ---- One address: incremental.aceclan.lol. The GitHub Pages copy offers to carry its save across. ---------------
+  // Browsers keep a separate save per address, so the copy at games.aceclan.lol/incremental sends its save (and
+  // cloud code) along in the link. The hash part of a link never reaches any server.
+  if (host === "games.aceclan.lol") {
+    $("moveAlert").hidden = !(s.tiers[0].amount > 0 || s.meltdowns);
+    $("moveBtn").addEventListener("click", () => {
+      saveGame();
+      $("moveBtn").href = "https://incremental.aceclan.lol/#move=" + encodeURIComponent(CMSave.exportText(s)) + (cloud.code ? "&code=" + cloud.code : "");
+    });
+  }
+  if (location.hash.startsWith("#move=")) setTimeout(() => {
+    const parts = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(null, "", location.pathname);
+    try {
+      const incoming = CMSave.importText(parts.get("move"));
+      if (CMSave.score(incoming) > CMSave.score(s) + 1) {
+        CMSave.snapshot(store, s, "import");
+        adopt(incoming, "Your save moved here from games.aceclan.lol. Bookmark this address.");
+      } else flash("You came from games.aceclan.lol, but the save here is already as far along, so it was kept. The other one is not lost: it's still there.");
+      const code = (parts.get("code") || "").toLowerCase();
+      if (/^[0-9a-f]{32}$/.test(code) && !cloud.code) { cloud.code = code; cloud.rev = 0; saveCloudCfg(); }
+    } catch (e) { flash("The save from games.aceclan.lol couldn't be read; nothing here was changed."); }
+  }, 0);
 
   // Time away: the reactor keeps running on its own (no venting by you, so it SCRAMs on and off, or the Pressure
   // Valve vents for you). Capped at one hour so coming back is a nice bonus, not the way to play.
   function catchUp(seconds) {
     const before = s.energy, steamBefore = s.steam;
     const step = 0.25;
-    for (let t = 0; t < seconds; t += step) CM.tick(s, step, true);
+    for (let t = 0; t < seconds; t += step) { CM.tick(s, step, true); CMF.tick(s, step, true); }
     return { energy: s.energy - before, steam: s.steam - steamBefore };
   }
   // Run the away time and say what it made. Used when the page opens and when a tab that the browser put to
@@ -340,7 +627,7 @@
     // reopening the page, instead of silently losing the time.
     if (dt > 60) { welcomeBack(dt); return; }
     const wasScram = s.scram > 0;
-    while (dt > 0) { const d = Math.min(0.05, dt); CM.tick(s, d); dt -= d; }
+    while (dt > 0) { const d = Math.min(0.05, dt); CM.tick(s, d); CMF.tick(s, d); dt -= d; }
     if (!wasScram && s.scram > 0) { klaxon(); floater("SCRAM", "bad"); }
     const ev = s.lastEvent;
     if (ev && ev.type === "vent" && ev.auto && !ev.shown) { ev.shown = true; showVent(ev); }
@@ -360,7 +647,8 @@
     return `<span class="cost ${kind}${have < n ? " short" : ""}">${fmt(n)} ${{ e: "Energy", s: "Steam", i: "Isotopes", f: "Fallout" }[kind]}</span>`;
   }
 
-  let slow = 0, wasInBand = false, lastHistory = "";
+  let slow = 0, wasInBand = false;
+  var lastHistory = "";   // var: adopt() (save loading, above) can reset it before this line runs
 
   // Seconds until `have` reaches `need` at `rate` per second, as short text ("12s", "3m"), or "" if never/now.
   function eta(need, have, rate) {
@@ -479,10 +767,13 @@
     $("meltDesc").textContent = fo
       ? `Ready: reset everything but Fallout upgrades for ${fo} Fallout. ${fo + 1} Fallout at ${fmt(CM.nextFalloutAt(s))} Energy.`
       : `Reach ${fmt(CM.BAL.meltdownAt)} Energy (best this run: ${fmt(s.best)}).`;
+    // Dead Man's Switch target (only once it's owned); don't fight the player while they type in it.
+    $("meltAuto").hidden = !s.perm.automelt;
+    if (document.activeElement !== $("meltAt")) $("meltAt").value = s.autoMeltAt || 5;
 
     // cards
     let shopCan = false, labCan = false, fallCan = false;
-    document.querySelectorAll(".card").forEach(c => {
+    document.querySelectorAll("#fissionView .card").forEach(c => {
       const id = c.dataset.id, kind = c.dataset.kind;
       let html = "", can = false, done = false, lvlText = "";
       if (kind === "shop") {
@@ -508,9 +799,17 @@
         labCan = labCan || can;
       } else {
         const u = CM.FALLOUT.find(x => x.id === id);
-        done = !!s.perm[id];
-        lvlText = done ? (u.next ? "Built: coming soon" : "Owned") : "";
-        if (!done) { html = cost("f", u.f, s.fallout); can = s.fallout >= u.f; }
+        const fc = CM.falloutCost(s, u);
+        done = !u.fg && !!s.perm[id];
+        const sw = done && FALL_SWITCH[id];
+        c.classList.toggle("toggle", !!sw);
+        c.classList.toggle("off", !!sw && s.auto[sw] === false);
+        lvlText = u.fg ? (s.perm[id] ? `Level ${s.perm[id]}` : "") : done ? (u.next ? "Open: use the area switch at the top" : "Owned") : "";
+        const locked = u.need && !s.perm[u.need];
+        if (!done) {
+          html = locked ? `<span class="cost f short">Needs ${CM.FALLOUT.find(x => x.id === u.need).name}</span>` : cost("f", fc, s.fallout);
+          can = !locked && s.fallout >= fc;
+        }
         fallCan = fallCan || can;
       }
       c.classList.toggle("can", can);
@@ -518,7 +817,8 @@
       const isToggle = c.classList.contains("toggle");
       c.disabled = !can && !isToggle;
       const lv = c.querySelector(".card-lvl");
-      const lvHtml = isToggle ? `Built <span class="sw">${s.auto[id] ? "on" : "off"}</span>` : lvlText;
+      const swKey = kind === "fallout" ? FALL_SWITCH[id] : id;
+      const lvHtml = isToggle ? `${kind === "fallout" ? "Owned" : "Built"} <span class="sw">${s.auto[swKey] !== false ? "on" : "off"}</span>` : lvlText;
       if (lv.innerHTML !== lvHtml) lv.innerHTML = lvHtml;
       const cc = c.querySelector(".card-cost");
       if (cc.innerHTML !== html) cc.innerHTML = html;

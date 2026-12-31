@@ -81,12 +81,17 @@
 
   // Fallout: permanent upgrades, bought with Fallout from Meltdowns. `next` marks the door to the next area.
   const FALLOUT = [
-    { id: "halflife", name: "Half-Life",     desc: "All production x(1 + Meltdowns)",          f: 1 },
+    { id: "halflife", name: "Half-Life",     desc: "All production x(1 + Meltdowns)²",         f: 1 },
     { id: "spares",   name: "Spare Parts",   desc: "Start every run with 1 level of each Steam upgrade", f: 1 },
     { id: "clean2",   name: "Clean Burn",    desc: "Clean vents give x3 Steam (was x2)",     f: 2 },
     { id: "head",     name: "Head Start",    desc: "Start runs with the Core tier open",       f: 3 },
-    { id: "keeplab",  name: "Lab Notes",     desc: "Keep Lab unlocks through Meltdowns",       f: 5 },
-    { id: "fusion",   name: "Fusion",        desc: "Opens the next area (being designed)",     f: 10, next: true },
+    { id: "autocrit", name: "Chain Reaction", desc: "Goes Critical by itself as soon as it can", f: 2 },
+    { id: "keeplab",  name: "Lab Notes",     desc: "Keep Lab unlocks through Meltdowns",       f: 4 },
+    { id: "automelt", name: "Dead Man's Switch", desc: "Melts down by itself once a Meltdown pays your target Fallout", f: 4 },
+    // Repeatable: `fg` = cost growth per level (level kept in s.perm.enrich as a number).
+    { id: "enrich",   name: "Enrichment",    desc: "All production x1.5 per level",            f: 2, fg: 2 },
+    // Fusion needs the reactor to run itself first (Auto-Meltdown), so the player's hands are free for area 2.
+    { id: "fusion",   name: "Fusion",        desc: "Opens Fusion, the second area. The reactor keeps running beside it", f: 6, need: "automelt", next: true },
   ];
 
   // ---- State ---------------------------------------------------------------------------------------------
@@ -98,13 +103,14 @@
 
   function newState() {
     const s = {
-      v: 1,
+      v: 2,
       heat: 0, steam: 0, iso: 0, fallout: 0,
       shop: {}, lab: {}, perm: {},
       crit: 0,              // Criticalities this run
       meltdowns: 0,
       scram: 0,             // seconds of SCRAM left
-      auto: { auto12: true, auto34: true, auto56: true, valve: true },
+      auto: { auto12: true, auto34: true, auto56: true, valve: true, crit: true, melt: true },
+      autoMeltAt: 5,        // Dead Man's Switch melts down once a Meltdown would pay at least this much Fallout
       autoClock: 0,
       best: 0,              // most Energy held this run (Meltdown pays on this)
       rhythm: 0,            // clean vents in a row (see BAL.rhythmStep)
@@ -158,7 +164,10 @@
   function globalMult(s) {
     let m = Math.pow(s.lab.crit ? 2.5 : BAL.critMult, s.crit);
     if (s.lab.feedback) m *= 1 + Math.log10(1 + s.steam) / 2;
-    if (s.perm.halflife) m *= 1 + s.meltdowns;
+    if (s.perm.halflife) m *= Math.pow(1 + s.meltdowns, 2);
+    if (s.perm.enrich) m *= Math.pow(1.5, s.perm.enrich);
+    // Later areas (fusion.js) boost the reactor through these hooks, so area 1 stays the hub that every area feeds.
+    for (const h of HOOKS) if (h.fissionMult) m *= h.fissionMult(s);
     return m;
   }
 
@@ -219,7 +228,11 @@
       s.lastEvent = { type: "scram" };
       return;
     }
-    if (s.lab.valve && s.auto.valve && s.heat >= BAL.valveAt) vent(s, BAL.valveEff, true);
+    if (s.lab.valve && s.auto.valve && s.heat >= BAL.valveAt) vent(s, (HOOKS.some(h => h.valveClean && h.valveClean(s)) ? 1 : BAL.valveEff), true);
+
+    // Fallout automation: Chain Reaction goes critical, Dead Man's Switch melts down at the Fallout target.
+    if (s.perm.autocrit && s.auto.crit !== false && canCrit(s)) critical(s);
+    if (s.perm.automelt && s.auto.melt !== false && falloutFor(s) >= Math.max(1, s.autoMeltAt || 5)) meltdown(s);
 
     // Autobuyers: buy as many as possible of each tier they cover, top tier first.
     s.autoClock += dt;
@@ -325,12 +338,18 @@
     return true;
   }
 
+  // Fallout cost of an upgrade (repeatable ones grow per level).
+  function falloutCost(s, u) { return u.fg ? u.f * Math.pow(u.fg, s.perm[u.id] || 0) : u.f; }
+
   function buyFallout(s, id) {
     const u = FALLOUT.find(x => x.id === id);
-    if (!u || s.perm[id] || s.fallout < u.f) return false;
-    s.fallout -= u.f;
-    s.perm[id] = true;
+    if (!u || (!u.fg && s.perm[id]) || (u.need && !s.perm[u.need])) return false;
+    const c = falloutCost(s, u);
+    if (s.fallout < c) return false;
+    s.fallout -= c;
+    s.perm[id] = u.fg ? (s.perm[id] || 0) + 1 : true;
     applyStarts(s);
+    for (const h of HOOKS) if (h.onFallout) h.onFallout(s, id);
     return true;
   }
 
@@ -357,20 +376,21 @@
   // Meltdown: Fallout for how far past 1e80 the run got, everything but Fallout upgrades resets.
   function falloutFor(s) {
     if (s.best < BAL.meltdownAt) return 0;
-    return Math.floor(3 * Math.pow(1.5, Math.log10(s.best) - Math.log10(BAL.meltdownAt)));
+    return Math.floor(5 * Math.pow(1.5, Math.log10(s.best) - Math.log10(BAL.meltdownAt)));
   }
 
   // Energy the run must reach for one more Fallout than it would get now (so you can judge pushing on).
   function nextFalloutAt(s) {
     const want = Math.max(1, falloutFor(s) + 1);
-    // falloutFor = floor(3 * 1.5^x), x = orders of magnitude past meltdownAt: solve 3 * 1.5^x >= want for x.
-    const x = Math.max(0, Math.log(want / 3) / Math.log(1.5));
+    // falloutFor = floor(5 * 1.5^x), x = orders of magnitude past meltdownAt: solve 5 * 1.5^x >= want for x.
+    const x = Math.max(0, Math.log(want / 5) / Math.log(1.5));
     return BAL.meltdownAt * Math.pow(10, x);
   }
 
   function meltdown(s) {
     const f = falloutFor(s);
     if (!f) return false;
+    for (const h of HOOKS) if (h.beforeMeltdown) h.beforeMeltdown(s);   // e.g. the page backs the run up first
     // Remember the run for the Logbook before it resets.
     s.history = [{ run: s.meltdowns + 1, time: s.stats.runTime, fallout: f, best: s.best,
       clean: s.stats.runVents ? s.stats.runClean / s.stats.runVents : 0 }].concat(s.history || []).slice(0, BAL.historyKeep);
@@ -379,6 +399,7 @@
     s.crit = 0; s.heat = 0; s.steam = 0; s.iso = 0; s.scram = 0; s.best = 0;
     s.shop = {};
     if (!s.perm.keeplab) s.lab = {};
+    for (const h of HOOKS) if (h.afterMeltdown) h.afterMeltdown(s);   // e.g. Fusion keeps the reactor automated
     s.stats.runTime = 0; s.stats.runVents = 0; s.stats.runClean = 0;
     s.rhythm = 0;
     newRun(s);
@@ -415,13 +436,17 @@
     return m.toFixed(places) + "e" + x;
   }
 
-  // ---- Save / load (plain JSON; the page keeps it in localStorage and can export it as text) ---------------
+  // ---- Save / load ------------------------------------------------------------------------------------------
+  // save.js owns versions, migrations, checks and backups; these two only turn a state into data and back.
+  // fromData() starts from a fresh state and lays the saved values over it, so anything a newer version added
+  // gets its default and nothing the player earned is dropped.
   function save(s) { return JSON.stringify(s); }
   function load(text) {
+    try { return fromData(JSON.parse(text)); } catch (e) { return newState(); }
+  }
+  function fromData(d) {
     const s = newState();
-    try {
-      const d = JSON.parse(text);
-      if (!d || d.v !== 1) return s;
+    if (d && typeof d === "object") {
       Object.assign(s, d);
       s.stats = Object.assign(newState().stats, d.stats || {});
       s.auto = Object.assign(newState().auto, d.auto || {});
@@ -429,15 +454,21 @@
       s.rhythm = +d.rhythm || 0;
       // A save from a shorter tier list still loads.
       s.tiers = BAL.tiers.map((_, i) => (d.tiers && d.tiers[i]) || { amount: 0, bought: 0 });
-    } catch (e) { /* broken save: start fresh rather than crash */ }
+      s.shop = Object.assign({}, d.shop); s.lab = Object.assign({}, d.lab); s.perm = Object.assign({}, d.perm);
+    }
+    for (const h of HOOKS) if (h.fromData) h.fromData(s, d || {});
     return s;
   }
+
+  // Later areas register here: {fissionMult(s), valveClean(s), onFallout(s, id), fromData(s, d)}.
+  const HOOKS = [];
 
   const CM = {
     BAL, SHOP, LAB, FALLOUT, NOTATIONS, notation: "letters",
     newState, tick, vent, ventPreview, buyTier, tierQuote, tierCost, tierMult, buyShop, buyShopMax, shopCost,
     buyLab, buyFallout, critical, canCrit, critNeed, meltdown, falloutFor, nextFalloutAt, openTiers, activeTiers,
     heatRate, heatBonus, globalMult, energyRate, baseRate, cleanBand, rhythmMult, lvl, fmt, save, load,
+    fromData, falloutCost, HOOKS,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = CM;
   else root.CM = CM;

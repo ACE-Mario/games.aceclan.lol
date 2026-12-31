@@ -22,9 +22,11 @@ function playRun(s, { lazy = false } = {}) {
   const firsts = new Set();
   const note = (msg) => log.push(`${fmtT(t).padStart(7)}  ${msg}`);
   let reached = false;
+  const melts = s.meltdowns;
   while (t < limit) {
     CM.tick(s, dt);
     t += dt;
+    if (s.meltdowns > melts) { note(`Dead Man's Switch melted down (${s.history[0].fallout} Fallout)`); reached = true; break; }
     if (t < nextLook) continue;
     nextLook = t + think;
 
@@ -63,13 +65,27 @@ function playRun(s, { lazy = false } = {}) {
   return { time: t, worstGap, worstAt, log, reached };
 }
 
-// Meltdown and spend Fallout on the cheapest things first (never the next-area door).
-function meltAndSpend(s) {
+// Meltdown (unless the Dead Man's Switch already did) and spend Fallout on the cheapest things first.
+// The next-area door is bought only when `door` is set.
+function meltAndSpend(s, door = false) {
   CM.meltdown(s);
-  for (const u of [...CM.FALLOUT].sort((a, b) => a.f - b.f)) if (!u.next) CM.buyFallout(s, u.id);
+  spendFallout(s, door);
+}
+function spendFallout(s, door = false) {
+  for (;;) {
+    const opts = CM.FALLOUT.filter(u => (door || !u.next) && (u.fg || !s.perm[u.id]) && (!u.need || s.perm[u.need]))
+      .sort((a, b) => (a.next ? -1 : 0) - (b.next ? -1 : 0) || CM.falloutCost(s, a) - CM.falloutCost(s, b));
+    const u = opts.find(x => CM.falloutCost(s, x) <= s.fallout);
+    if (!u) {
+      // Saving up for the door: don't spend on repeatables while the door is the cheapest thing left to want.
+      return;
+    }
+    if (door && !u.next && opts[0].next && !s.perm[opts[0].id]) return;   // door comes first once it's reachable
+    CM.buyFallout(s, u.id);
+  }
 }
 
-module.exports = { playRun, meltAndSpend, fmtT };
+module.exports = { playRun, meltAndSpend, spendFallout, fmtT };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

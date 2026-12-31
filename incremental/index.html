@@ -6,7 +6,7 @@
 <title>Critical Mass</title>
 <meta name="description" content="Critical Mass: run a reactor, ride the heat, vent it by hand and push it to Meltdown.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=20261229b">
+<link rel="stylesheet" href="style.css?v=20261231a">
 </head>
 <body>
 <!-- Critical Mass. Rules: core.js. Page: ui.js draws everything into the ids below. -->
@@ -23,17 +23,29 @@
       <div class="brand-sub" id="runLabel">Run 1 · Station 1</div>
     </div>
   </div>
+  <!-- Area switch: shows once Fusion is open. ui.js sets body[data-area] and shows one <main>. -->
+  <nav class="areas" id="areas" hidden>
+    <button data-area="fission" class="on"><span>Area 1</span>Reactor</button>
+    <button data-area="fusion"><span>Area 2</span>Fusion</button>
+  </nav>
   <div class="res" id="resBar">
     <div class="r r-energy"><span class="r-k">Energy</span><b id="rEnergy">10</b><small id="rRate">0 /s</small></div>
     <div class="r r-steam"><span class="r-k">Steam</span><b id="rSteam">0</b></div>
     <div class="r r-iso" id="rIsoBox"><span class="r-k">Isotopes</span><b id="rIso">0</b></div>
     <div class="r r-fall" id="rFallBox" hidden><span class="r-k">Fallout</span><b id="rFall">0</b></div>
+    <div class="r r-he fu-only"><span class="r-k">Helium</span><b id="rHe">0</b><small id="rHeRate">0 /s</small></div>
+    <div class="r r-tri fu-only"><span class="r-k">Tritium</span><b id="rTri">0</b><small id="rTriRate">0 /s</small></div>
+    <div class="r r-flux fu-only"><span class="r-k">Flux</span><b id="rFlux">0</b></div>
   </div>
 </header>
 
+<!-- Save problems and "open in another tab" show here (save.js / ui.js). Never hidden behind a tab. -->
+<div class="alert" id="saveAlert" hidden><span id="saveAlertText"></span><button class="btn" id="saveAlertBtn" hidden></button></div>
+<!-- games.aceclan.lol/incremental only: the main address is incremental.aceclan.lol (saves are per address). -->
+<div class="alert move" id="moveAlert" hidden><span>Critical Mass lives at <b>incremental.aceclan.lol</b> now. Your save here can move across with you.</span><a class="btn" id="moveBtn" href="https://incremental.aceclan.lol/">Move my save</a></div>
 <div class="goal" id="goal"><span class="goal-k">Next</span><span id="goalText">Buy a Fuel Rod</span><span class="goal-bar"><i id="goalFill"></i></span></div>
 
-<main class="wrap">
+<main class="wrap" id="fissionView">
   <!-- Left: the reactor itself. The drawing is plain SVG; ui.js only changes colours, heights and classes. -->
   <section class="plant" aria-label="Reactor">
     <div class="plant-card">
@@ -181,6 +193,7 @@
         <div class="crit-l">
           <div class="crit-k">Meltdown</div>
           <div class="crit-d" id="meltDesc">Let it all go for Fallout.</div>
+          <label class="melt-auto" id="meltAuto" hidden>Dead Man's Switch melts down at <input type="number" id="meltAt" min="1" max="999" step="1" value="5"> Fallout</label>
         </div>
         <button class="btn btn-melt" id="meltBtn">Meltdown</button>
       </div>
@@ -222,13 +235,29 @@
         <button class="btn ghost" id="chimeBtn">Green band chime: on</button>
       </div>
       <h3 class="sub">Save</h3>
+      <p class="pane-note" id="saveStatus">Saves by itself every 15 seconds and whenever you leave the page.</p>
       <div class="saverow">
         <button class="btn ghost" id="exportBtn">Copy save</button>
+        <button class="btn ghost" id="downloadBtn">Download save file</button>
         <button class="btn ghost" id="importBtn">Load save</button>
         <button class="btn ghost" id="soundBtn">Sound: on</button>
         <button class="btn ghost danger" id="wipeBtn">Wipe save</button>
       </div>
-      <textarea id="saveText" spellcheck="false" placeholder="Paste a save here, then Load save" hidden></textarea>
+      <textarea id="saveText" spellcheck="false" placeholder="Paste a save here (or drop a save file on the page), then Load save" hidden></textarea>
+      <h3 class="sub">Cloud save</h3>
+      <p class="pane-note" id="cloudStatus">Your save is also kept on the ACE server under a private save code. On another device or browser, put the code in below to carry on.</p>
+      <div class="saverow cloudrow">
+        <code class="code" id="cloudCode">-</code>
+        <button class="btn ghost" id="cloudCopy">Copy code</button>
+        <button class="btn ghost" id="cloudToggle">Cloud save: on</button>
+      </div>
+      <div class="saverow cloudrow">
+        <input class="field" id="cloudInput" placeholder="Save code from another device" spellcheck="false" autocomplete="off">
+        <button class="btn ghost" id="cloudLink">Load from code</button>
+      </div>
+      <h3 class="sub">Backups</h3>
+      <p class="pane-note">Kept in this browser by themselves. Loading one first backs up what you have now.</p>
+      <div class="backups" id="backupList"></div>
       <h3 class="sub">How it works</h3>
       <ol class="howto">
         <li><b>Fuel Rods</b> make Energy. Every tier above makes the tier below it, so they snowball.</li>
@@ -238,6 +267,7 @@
         <li><b>Go Critical</b> with enough of your top tier: a reset that doubles everything and opens the next tier.</li>
         <li>Clean vents in a row build <b>Rhythm</b>: +5% Steam each, up to +50%. Miss the band or SCRAM and it starts again.</li>
         <li>Reach <b>1e80</b> Energy to <b>Meltdown</b> for Fallout, which buys upgrades that last forever.</li>
+        <li><b>Fusion</b> (area 2) opens with Fallout once the reactor can melt down by itself. The reactor keeps running beside it and Fusion never resets it.</li>
       </ol>
       <h3 class="sub">Keys</h3>
       <ol class="howto keys">
@@ -245,6 +275,70 @@
         <li><kbd>1</kbd>-<kbd>6</kbd> buy a tier · <kbd>Q</kbd> / <kbd>W</kbd> / <kbd>E</kbd> buy mode x1 / to 10 / max</li>
         <li>Hold any Buy button to keep buying · <kbd>Shift</kbd>-click a Steam Shop card to buy max</li>
       </ol>
+    </div>
+  </section>
+</main>
+
+<!-- AREA 2: FUSION. fusion-ui.js draws the tokamak and fills the panes; rules are in fusion.js. -->
+<main class="wrap fusion-wrap" id="fusionView" hidden>
+  <section class="plant" aria-label="Tokamak">
+    <div class="plant-card fu-card">
+      <svg id="tokamak" viewBox="0 0 400 400" role="img" aria-label="Tokamak and its wall ring"></svg>
+      <div class="fu-side">
+        <div class="fu-stat"><span>Q</span><b id="fuQ">0.00</b><small id="fuQNext">Q 1 = breakeven</small></div>
+        <div class="fu-stat"><span>Streak</span><b id="fuStreak">0</b><small id="fuStreakMult">x1.00</small></div>
+        <div class="fu-stat"><span>Wall</span><b id="fuWall">100%</b><small id="fuWallNote">heals by itself</small></div>
+        <div class="fu-stat"><span>Breeding</span><b id="fuTbr">0.00</b><small id="fuTbrNote">bred / burnt</small></div>
+      </div>
+    </div>
+    <div class="trim-card">
+      <div class="trim-track" id="trimTrack" aria-hidden="true">
+        <div class="trim-warn" id="trimWarn"></div><div class="trim-win" id="trimWin"></div><div class="trim-mark" id="trimMark"></div>
+      </div>
+      <button class="vent trim" id="trimBtn" title="Trim (Space)">
+        <svg class="wheel" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="40" fill="none" stroke="#5f9e98" stroke-width="8"/>
+          <path d="M50 18v20M50 62v20M18 50h20M62 50h20" stroke="#5f9e98" stroke-width="7" stroke-linecap="round"/>
+          <circle cx="50" cy="50" r="11" fill="#d8cdb4" stroke="#1a1816" stroke-width="2"/>
+        </svg>
+        <span class="vent-t"><b>Trim</b><small id="trimHint">Space · hit it when the burst opens</small></span>
+      </button>
+    </div>
+  </section>
+
+  <section class="desk">
+    <nav class="tabs ftabs" id="ftabs">
+      <button data-ftab="plasma" class="on">Plasma</button>
+      <button data-ftab="ring">Wall Ring</button>
+      <button data-ftab="research">Research</button>
+      <button data-ftab="log">Logbook</button>
+    </nav>
+    <div class="fpane on" id="fpane-plasma">
+      <div class="qmeter" id="qMeter">
+        <div class="q-k">Q, the gain: fusion power / heating power</div>
+        <div class="q-bar"><i id="qFill"></i><span class="q-mk" style="left:10%">1</span><span class="q-mk" style="left:50%">5</span><span class="q-mk" style="left:100%">10</span></div>
+        <div class="q-miles" id="qMiles"></div>
+      </div>
+      <div class="crit quench" id="quenchCard">
+        <div class="crit-l">
+          <div class="crit-k">Quench <span id="quenchNum">0</span></div>
+          <div class="crit-d" id="quenchDesc"></div>
+          <div class="crit-bar"><i id="quenchFill"></i></div>
+        </div>
+        <button class="btn btn-quench" id="quenchBtn" disabled>Quench</button>
+      </div>
+      <div id="lineList"></div>
+      <p class="pane-note">Helium = Density x Temperature x Confinement x your streak x the wall. Every 10 levels of a line doubles it. Injectors and Heaters are capped by the Ports in your wall ring.</p>
+    </div>
+    <div class="fpane" id="fpane-ring">
+      <p class="pane-note">Pick a part, then click a slot in the ring. Click a filled slot with <b>Take out</b> to get the part's price back, so trying layouts is free. Blankets breed Tritium; a Multiplier on either side of a Blanket adds +50% each. Keep breeding above 1 or the plasma starves.</p>
+      <div class="palette" id="palette"></div>
+      <div class="ringstats" id="ringStats"></div>
+    </div>
+    <div class="fpane" id="fpane-research">
+      <p class="pane-note">Flux comes from Quenches. The Active and Idle branches are two playstyles: at tiers 2 and 3 you pick one. Respec at a Quench to get everything back.</p>
+      <div class="rbranches" id="researchList"></div>
+      <div class="saverow"><button class="btn ghost" id="respecBtn">Respec at next Quench: off</button></div>
     </div>
   </section>
 </main>
@@ -265,7 +359,10 @@
   </div>
 </div>
 
-<script src="core.js?v=20261229b"></script>
-<script src="ui.js?v=20261229b"></script>
+<script src="core.js?v=20261231a"></script>
+<script src="fusion.js?v=20261231a"></script>
+<script src="save.js?v=20261231a"></script>
+<script src="ui.js?v=20261231a"></script>
+<script src="fusion-ui.js?v=20261231a"></script>
 </body>
 </html>

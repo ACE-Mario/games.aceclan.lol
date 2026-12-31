@@ -31,11 +31,23 @@ CM.notation = "letters";
   for (let i = 0; i < 12; i++) { t.heat = 90; CM.vent(t); }
   eq(t.rhythm, CM.BAL.rhythmMax, "Rhythm caps");
   t.heat = 50; CM.vent(t); eq(t.rhythm, 0, "a vent outside the band breaks Rhythm");
-  t.best = 5e81; eq(CM.falloutFor(t), 5, "Fallout at 5e81");
-  t.best = CM.nextFalloutAt(t) * 1.0001; eq(CM.falloutFor(t), 6, "nextFalloutAt gives one more Fallout");
+  t.best = 5e81; eq(CM.falloutFor(t), 9, "Fallout at 5e81");
+  t.best = CM.nextFalloutAt(t) * 1.0001; eq(CM.falloutFor(t), 10, "nextFalloutAt gives one more Fallout");
   t.crit = 3; CM.meltdown(t); eq(t.history.length, 1, "Meltdown is logged");
   const u = CM.newState(); u.energy = 1e9; u.steam = 1e4; eq(CM.buyShopMax(u, "polish") > 1, true, "shop max buys several");
 }
+
+// Whole journey (Dec 31): area 1 to the Fusion door, then Fusion to the Star Forge door (journey.js).
+const { journey } = require("./journey.js");
+const jA = journey({ quiet: true }), jL = journey({ lazy: true, quiet: true });
+if (jA.area1 > 75 * 60) problems.push(`Fusion opens at ${fmtT(jA.area1)}, want under 75 min`);
+const doorA = jA.fusion && jA.fusion.forge, doorL = jL.fusion && jL.fusion.forge;
+if (!doorA) problems.push("attentive bot never reaches the Star Forge door");
+else if (doorA < 25 * 60 || doorA > 60 * 60) problems.push(`Star Forge door ${fmtT(doorA)} into Fusion, want 25-60 min`);
+if (!doorL) problems.push("lazy bot never reaches the Star Forge door");
+else if (doorA && (doorL <= doorA || doorL > doorA * 2)) problems.push(`lazy Fusion (${fmtT(doorL)}) should be slower than attentive (${fmtT(doorA)}) but under 2x`);
+if (jA.worstGap > 180) problems.push(`a ${jA.worstGap.toFixed(0)} s wait in Fusion with nothing to buy (want under 180 s)`);
+console.log(`journey: Fusion opens ${fmtT(jA.area1)} (lazy ${fmtT(jL.area1)}), Star Forge door ${doorA ? fmtT(doorA) : "-"} (lazy ${doorL ? fmtT(doorL) : "-"}), longest Fusion wait ${jA.worstGap.toFixed(0)} s`);
 
 console.log(`first run ${fmtT(first.time)}, lazy ${fmtT(lazy.time)}, second ${fmtT(second.time)}, longest wait ${first.worstGap.toFixed(1)} s`);
 if (problems.length) { problems.forEach(p => console.log("FAIL " + p)); process.exit(1); }
