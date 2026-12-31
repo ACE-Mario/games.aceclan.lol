@@ -71,6 +71,8 @@ Research behind it: `/mnt/project-files/critical-mass/research/reports/Increment
 - **Wall ring** (12 slots, 16 and 20 with research): Blankets breed **Tritium**, Multipliers next to Blankets +50%,
   Ports raise the Injector/Heater cap, Shields soften missed bursts. Taking a part out refunds it, so layouts are free
   to try. Breeding below burning starves the plasma (x0.05) once the tank is empty.
+  With the tank dry and breeding below burning, a Blanket can be paid in Helium (100 per Tritium of its price),
+  so the ring can never get stuck at 0 Tritium (the sim bot doesn't use this, so pacing numbers are unchanged).
 - **Trim** (the active part): bursts (ELMs) come every 6-11 s with a 1.6 s warning and a 1 s window. A hit raises the
   streak (+5% Helium each, max 20); a miss wears the wall (it heals by itself, output never drops below 40%); trimming
   early costs 3 streak. Away from the page bursts pass harmlessly.

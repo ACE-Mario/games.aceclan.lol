@@ -108,8 +108,8 @@
       if (CMF.remove(s, i)) { UI.blip(); note(`Took out the ${PART_LOOK[was].label}. Its price came back.`); }
     }
     else if (f.ring[i]) { note("That slot is full. Pick Take out first, or click the same part to take it out."); }
-    else if (CMF.place(s, i, pick)) UI.blip();
-    else note("Not enough Tritium for that part yet.");
+    else if (CMF.place(s, i, pick, true)) UI.blip();
+    else note(pick === "blanket" ? "Not enough Tritium or Helium for a Blanket yet." : "Not enough Tritium for that part yet.");
     lastPalette = "";
   }
   let noteTimer = 0;
@@ -119,19 +119,21 @@
   let lastPalette = "";
   function drawPalette() {
     const s = st(), f = s.fusion;
-    const key = pick + "|" + f.ring.join() + "|" + Math.floor(f.tritium) + "|" + Math.floor(s.fallout) + CM.notation;
+    const key = pick + "|" + f.ring.join() + "|" + Math.floor(f.tritium) + "|" + Math.floor(s.fallout) + "|" + CMF.emergencyCost(s) + "|" + (f.helium >= CMF.emergencyCost(s)) + CM.notation;
     if (key === lastPalette) return;
     lastPalette = key;
     let h = "";
     for (const p of CMF.PARTS) {
       const c = CMF.partCost(s, p.id), L = PART_LOOK[p.id];
-      const can = f.tritium >= c.tri && s.fallout >= c.fall;
+      const he = p.id === "blanket" ? CMF.emergencyCost(s) : 0;    // tank dry: a Blanket can be paid in Helium
+      const can = (f.tritium >= c.tri && s.fallout >= c.fall) || (he > 0 && f.helium >= he);
       h += `<button class="card part${pick === p.id ? " picked" : ""}${can ? " can" : ""}" data-part="${p.id}" style="--pc:${L.edge}">` +
         `<div class="card-top"><svg class="card-icon" viewBox="-25 -16 50 32">${partIcon(p.id)}</svg>` +
         `<div><div class="card-name">${p.name}</div><div class="card-lvl">${CMF.count(s, p.id)} in the ring</div></div></div>` +
         `<div class="card-desc">${p.desc}</div>` +
         `<div class="card-cost"><span class="cost t${f.tritium < c.tri ? " short" : ""}">${fmt(c.tri)} Tritium</span>` +
-        (c.fall ? `<span class="cost f${s.fallout < c.fall ? " short" : ""}">${fmt(c.fall)} Fallout</span>` : "") + `</div></button>`;
+        (c.fall ? `<span class="cost f${s.fallout < c.fall ? " short" : ""}">${fmt(c.fall)} Fallout</span>` : "") +
+        (he ? `<span class="or">or</span><span class="cost h${f.helium < he ? " short" : ""}">${fmt(he)} Helium</span>` : "") + `</div></button>`;
     }
     h += `<button class="card part remove${pick === "remove" ? " picked" : ""}" data-part="remove"><div class="card-top"><svg class="card-icon" viewBox="-25 -16 50 32"><path d="M-9 -9l18 18M9 -9l-18 18" stroke="#e08b78" stroke-width="4" stroke-linecap="round"/></svg>` +
       `<div><div class="card-name">Take out</div><div class="card-lvl">full refund</div></div></div><div class="card-desc">Click a filled slot to take its part out and get its price back.</div></button>`;
@@ -356,7 +358,7 @@
     const tb = CMF.tbr(s);
     $("fuTbr").textContent = tb.toFixed(2);
     $("fuTbr").className = tb < 1 ? "bad" : "";
-    $("fuTbrNote").textContent = starving ? "Out of Tritium: add Blankets" : tb < 1 ? "burning more than it breeds" : "breeding more than it burns";
+    $("fuTbrNote").textContent = starving ? "Out of Tritium: buy a Blanket with Helium (Wall Ring)" : tb < 1 ? "burning more than it breeds" : "breeding more than it burns";
 
     if (++slow % 6 === 0) drawSlow(s, f, q);
   }
@@ -409,7 +411,7 @@
     // Little dots on tabs that have something to buy.
     const tabDot = (t, on) => document.querySelector(`#ftabs [data-ftab="${t}"]`).classList.toggle("has", on);
     tabDot("research", CMF.FRESEARCH.some(r => !CMF.researchBlocked(s, r) && f.flux >= r.flux && f.tritium >= (r.tri || 0) && s.fallout >= (r.fall || 0)));
-    tabDot("ring", CMF.PARTS.some(p => { const c = CMF.partCost(s, p.id); return f.tritium >= c.tri && s.fallout >= c.fall; }) && f.ring.some(x => !x));
+    tabDot("ring", CMF.PARTS.some(p => { const c = CMF.partCost(s, p.id); return (f.tritium >= c.tri && s.fallout >= c.fall) || (p.id === "blanket" && CMF.emergencyCost(s) > 0 && f.helium >= CMF.emergencyCost(s)); }) && f.ring.some(x => !x));
   }
 
   // Header: the area switch and the Fusion numbers, on both screens.

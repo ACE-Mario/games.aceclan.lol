@@ -474,3 +474,6 @@ body[data-area="fusion"] .dock { display: none; }
   body[data-area="fusion"] .fusion-wrap { padding-bottom: 130px; }
   body[data-area="fusion"] .r-energy, body[data-area="fusion"] .r-iso { display: none; }
 }
+/* Emergency Blanket price (Helium, shown only when the Tritium tank is dry) */
+.cost.h { color: var(--he); }
+.card-cost .or { align-self: center; font-size: 11px; color: var(--muted); }
