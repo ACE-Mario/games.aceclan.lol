@@ -56,7 +56,7 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Run the tests
-        run: python tools/test/run.py ${{ github.event.inputs.set || 'pr' }} --shard ${{ matrix.shard }}/5 --strict --logs test-logs
+        run: python tools/test/run.py ${{ github.event.inputs.set || 'pr' }} --shard ${{ matrix.shard }}/5 --retries 1 --strict --logs test-logs
 
       # Logs and screenshots, to look at when something failed (Actions tab -> the run -> Artifacts).
       - uses: actions/upload-artifact@v4

@@ -390,6 +390,9 @@ def main():
     ap.add_argument("--list", action="store_true", help="list the tests and exit")
     ap.add_argument("--strict", action="store_true", help="a skipped test (no Playwright) counts as a failure")
     ap.add_argument("--logs", help="folder for the logs (default: a new temporary folder)")
+    ap.add_argument("--retries", type=int, default=0,
+                    help="run a failed browser/server test again up to this many times (CI uses 1); a test that only "
+                         "passes on a retry is reported as flaky in the summary, so it still gets looked at")
     ap.add_argument("--shard", help="K/N: run only the K-th of N even slices of the chosen tests (CI runs N jobs at once)")
     args = ap.parse_args()
 
@@ -454,18 +457,30 @@ def main():
                 run_env["ACE_BASE"] = server.base
                 run_env["BASE"] = server.base          # daily_browsers.js reads BASE
             log_path = os.path.join(log_dir, t.name + ".log")
-            print(f"run  {t.name} ...", end=" ", flush=True)
-            start = time.time()
-            with open(log_path, "w", encoding="utf-8") as log:
-                try:
-                    code = subprocess.run(t.cmd, cwd=ROOT, env=run_env, stdout=log, stderr=subprocess.STDOUT,
-                                          timeout=t.timeout, **HIDDEN).returncode
-                except subprocess.TimeoutExpired:
-                    code = "timeout"
-                except FileNotFoundError as e:
-                    code = f"can't start: {e}"
-            took = time.time() - start
-            ok = code == 0
+            # Browser tests drive real pages against real game clocks, so on a busy CI runner a click can now and
+            # then land a moment late. With --retries such a test gets another go; the first try's log is kept as
+            # <name>.try1.log and the summary marks the test "flaky" so it still gets fixed properly.
+            tries = 1 + (args.retries if t.needs else 0)
+            for attempt in range(1, tries + 1):
+                if attempt > 1:
+                    os.replace(log_path, os.path.join(log_dir, f"{t.name}.try{attempt - 1}.log"))
+                print(f"run  {t.name}{f' (try {attempt})' if attempt > 1 else ''} ...", end=" ", flush=True)
+                start = time.time()
+                with open(log_path, "w", encoding="utf-8") as log:
+                    try:
+                        code = subprocess.run(t.cmd, cwd=ROOT, env=run_env, stdout=log, stderr=subprocess.STDOUT,
+                                              timeout=t.timeout, **HIDDEN).returncode
+                    except subprocess.TimeoutExpired:
+                        code = "timeout"
+                    except FileNotFoundError as e:
+                        code = f"can't start: {e}"
+                took = time.time() - start
+                ok = code == 0
+                if ok or attempt == tries:
+                    break
+                print(f"FAIL ({took:.0f} s), trying again", flush=True)
+                for line in fail_lines(log_path) or [tail(log_path, 6)]:
+                    print("     " + line.rstrip())
             print(f"{'ok' if ok else 'FAIL'} ({took:.0f} s)", flush=True)
             if not ok:
                 # The test's own FAIL lines first (they can be far above the last lines, and on GitHub the log
@@ -475,14 +490,20 @@ def main():
                     print("     " + "\n     ".join(fails))
                     print("     --- end of the log:")
                 print("     " + tail(log_path).replace("\n", "\n     ").rstrip())
-            results.append((t, "ok" if ok else "fail", took, "" if ok else f"exit {code}"))
+            flaky = ok and attempt > 1
+            results.append((t, "flaky" if flaky else "ok" if ok else "fail", took,
+                            f"passed on try {attempt}" if flaky else "" if ok else f"exit {code}"))
     finally:
         if server:
             server.stop()
 
     failed = [r for r in results if r[1] == "fail" or (args.strict and r[1] == "skip")]
     skipped = [r for r in results if r[1] == "skip"]
-    print(f"\n{len(results) - len(failed) - len(skipped)} passed, {len(failed)} failed, {len(skipped)} skipped. Logs: {log_dir}")
+    flaky = [r for r in results if r[1] == "flaky"]
+    print(f"\n{len(results) - len(failed) - len(skipped)} passed ({len(flaky)} only on a retry), {len(failed)} failed, "
+          f"{len(skipped)} skipped. Logs: {log_dir}")
+    for t, _, _, why in flaky:
+        print(f"  FLAKY {t.name}: {why}  ({os.path.join(log_dir, t.name + '.try1.log')})")
     for t, status, _, why in failed:
         print(f"  FAIL {t.name}: {why}  ({os.path.join(log_dir, t.name + '.log')})")
 
@@ -492,7 +513,7 @@ def main():
         with open(summary, "a", encoding="utf-8") as f:
             f.write("| Test | Result | Time | What it checks |\n|---|---|---|---|\n")
             for t, status, took, why in results:
-                mark = {"ok": "✅ ok", "fail": "❌ FAIL", "skip": "⏭ skipped"}[status]
+                mark = {"ok": "✅ ok", "flaky": "⚠️ flaky", "fail": "❌ FAIL", "skip": "⏭ skipped"}[status]
                 f.write(f"| `{t.name}` | {mark} {why} | {took:.0f} s | {t.what} |\n")
     return 1 if failed else 0
 

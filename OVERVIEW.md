@@ -532,7 +532,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
   (~10 s), `long` adds whole Court/Senseless browser runs and random clicks on every seated game. `--list`, `--only a,b`,
   `--shard K/N` (K-th of N even slices, balanced by `EST_SECONDS` in `run.py`).
   GitHub runs the pr set on every PR and push to main as 5 parallel jobs (`--shard 1/5` .. `5/5`, ~16 min each, own
-  test server each; `.github/workflows/tests.yml`, no secrets; logs + screenshots uploaded as `test-logs-1` .. `-5`).
+  test server each, `--retries 1`: a failed browser test gets one more go and is marked flaky (first log kept as `<name>.try1.log`); `.github/workflows/tests.yml`, no secrets; logs + screenshots uploaded as `test-logs-1` .. `-5`).
   New test = one `Test(...)` line in `run.py`'s `TESTS` (+ its rough CI seconds in `EST_SECONDS` if it's over ~30 s).
 - Browser tests get a throwaway games server: the runner copies the repo to a temp folder, starts `server.py --local` on
   a free port and passes it as `ACE_BASE` (every `server/playtest/*` browser test reads it, default localhost:5050), so

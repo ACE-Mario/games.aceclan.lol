@@ -139,8 +139,10 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
       await A.click(".fg-unmasked .fg-paper >> nth=0");
       check(await has(A, ".fg-zoom canvas", 3000), "a tapped picture opens full size");
       await A.click(".fg-zoom button:text-is('Watch it drawn')");
-      await sleep(1500);
-      check(await A.$eval(".fg-zoom button:text-is('Watch it drawn')", b => b.disabled), "Watch it drawn is replaying");
+      // Look straight away (was 1.5 s): on a slow runner a short replay could already be over, or the unmasking
+      // could move on and close the full-size view, and then $eval threw instead of failing one check.
+      await sleep(300);
+      check(await A.$eval(".fg-zoom button:text-is('Watch it drawn')", b => b.disabled).catch(() => false), "Watch it drawn is replaying");
       await shot(A, "04-replay");
       const [dl] = await Promise.all([A.waitForEvent("download", { timeout: 5000 }).catch(() => null), A.click(".fg-zoom button:text-is('Save picture')")]);
       check(dl && /\.png$/.test(dl.suggestedFilename()), `Save picture downloads a PNG (${dl && dl.suggestedFilename()})`);
