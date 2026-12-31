@@ -194,6 +194,9 @@ TESTS = [
     Test("admin-panel", {"pr"}, py("server/playtest/admin_panel_check.py"),
          "admin page: every admin action on its own test server, then the page in a browser (Sure? buttons, room "
          "messages, filter, phone size)", timeout=300),
+    Test("site-admin", {"pr"}, py("server/playtest/site_admin_check.py"),
+         "aceclan.lol/admin server side: who's-on pings from each site, the suite answer, program controls, tokens, "
+         "CORS", timeout=120),
     Test("casino-browsers", {"pr"}, node("server/playtest/casino_browsers.js"),
          "ACE Casino: roulette Undo + saved layouts, baccarat dock, blackjack Coach + keys, hold'em Odds", needs="server", timeout=600),
     Test("leader-tools", {"pr"}, node("server/playtest/leader_tools_browsers.js"),
@@ -289,7 +292,7 @@ EST_SECONDS = {
     "site-check": 8, "crown-rules": 15, "snakes-odds": 14, "poker-rules": 6, "satisfactory-preview": 15,
     "preflight": 56, "game-kit": 7, "dice-perfect": 74, "satisfactory-area": 4, "satisfactory-admin": 6,
     "satisfactory-map": 6, "signals-room": 22, "aussie-browsers": 11, "home-finder": 35, "daily-browsers": 273,
-    "admin-panel": 25, "casino-browsers": 28, "leader-tools": 62, "hangout-build": 194, "dice-coach": 167,
+    "admin-panel": 25, "site-admin": 8, "casino-browsers": 28, "leader-tools": 62, "hangout-build": 194, "dice-coach": 167,
     "watch-cheer": 6, "crown-browsers": 357, "hangout-voice": 159, "inkbrawl-browsers": 70, "deadair-browsers": 48,
     "landlord-browsers": 186, "bingo-browsers": 22, "cryptic-browsers": 18, "bomb-browsers": 25, "agents-leader": 17,
     "straightface-browsers": 102, "wingit-browsers": 187, "dub-browsers": 172, "sketch-browsers": 57,

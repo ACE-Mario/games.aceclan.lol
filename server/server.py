@@ -41,6 +41,7 @@ mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 
 import admin
+import suite
 import arcade_results
 import bridge
 import cinema
@@ -73,6 +74,8 @@ TUNNEL_CONFIG = os.path.join(HERE, "cloudflared.yml")
 ALLOWED_ORIGINS = [
     "https://games.aceclan.lol", "http://games.aceclan.lol", "https://play.aceclan.lol",
     "https://satisfactory.aceclan.lol", "https://map.aceclan.lol", "https://incremental.aceclan.lol",
+    # aceclan.lol/admin (the host's page for everything) calls /api/admin/... from the main site
+    "https://aceclan.lol", "https://www.aceclan.lol", "https://hypixel.aceclan.lol",
     f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}",
 ]
 DISCORD_APPS = discord_auth.load(HERE)             # ACEdle and ACE Games as Discord Activities (server/discord.env)
@@ -129,6 +132,7 @@ discord_auth.register(app, log)    # /api/discord/token: Discord sign-in for the
 wallet.register(app, log)          # ACE Casino play money (/api/wallet, and Jerry's /api/wallet/admin/ routes)
 dub_admin(app, log)                # Dub Off clip library for Jerry (/api/dub/admin/..., this PC only)
 admin.register(app, sys.modules[__name__])   # games.aceclan.lol/admin: the ACE host's control panel (/api/admin/...)
+suite.register(app, sys.modules[__name__])   # aceclan.lol/admin: who's on every site + every PC program (/api/presence, /api/admin/suite|pc)
 voicebooth.register(app, log)      # games.aceclan.lol/voicebooth: the host records the games' voice lines (/api/voicebooth/...)
 cinema.register(app, log)          # the Hangout cinema: videos from G:\AceClan\cinema, the OBS live stream (/api/cinema/...)
 howto_videos.register(app, log)    # each game's narrated How to play video, from G:\AceClan\Downloads (/api/howto/...)
@@ -1331,9 +1335,11 @@ threading.excepthook = _thread_crash
 
 
 class QuietHealth(logging.Filter):
-    """ACE Status checks /health every 20 seconds; leave those out of the log."""
+    """ACE Status checks /health every 20 seconds, and every open page on the sites pings /api/presence every 30
+    (aceclan.lol/admin's "who's on"); leave those out of the log."""
     def filter(self, record):
-        return "/health" not in record.getMessage()
+        msg = record.getMessage()
+        return "/health" not in msg and "/api/presence" not in msg
 
 
 if __name__ == "__main__":
@@ -1349,6 +1355,7 @@ if __name__ == "__main__":
     socketio.start_background_task(empty_loop)
     socketio.start_background_task(tick_loop)
     socketio.start_background_task(wallet.uptime_loop, socketio.sleep)
+    socketio.start_background_task(suite.sample_loop, socketio.sleep)    # the "people on the sites" graph
     socketio.start_background_task(admin.restart_loop, socketio.sleep)   # restarts planned on the admin page
     # Send each update the moment it's ready. With Nagle's algorithm on, a move's answer waited behind the room
     # update sent just before it until the other end acknowledged that (about 40 ms on every move, more on Windows).

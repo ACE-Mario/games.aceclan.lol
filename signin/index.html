@@ -22,6 +22,7 @@
   .who img { width: 56px; height: 56px; border-radius: 50%; border: 2px solid var(--line-strong); }
   .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 </style>
+<script src="/shared/presence.js" defer></script>
 </head>
 <body>
 <main><div class="card" id="card"><h1>Signing you in…</h1><p>One moment.</p></div></main>
@@ -60,7 +61,8 @@
       const state = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
       ss.set("ace-signin-state", state);
       ss.set("ace-signin-back", safeBack(q.get("back")));
-      ss.set("ace-signin-admin", q.get("admin") ? "1" : "");   // signing in for games.aceclan.lol/admin
+      // signing in for an admin page: "1" = games.aceclan.lol/admin, "site" = aceclan.lol/admin (the page for everything)
+      ss.set("ace-signin-admin", q.get("admin") === "site" ? "site" : q.get("admin") ? "1" : "");
       location.replace("https://discord.com/oauth2/authorize?" + new URLSearchParams({
         client_id: d.client_id, response_type: "code", scope: "identify", redirect_uri: redirect, state, prompt: "none" }));
     } catch (e) {
@@ -76,7 +78,7 @@
   try {
     const r = await fetch(AceLive.SERVER + "/api/discord/web-signin", {
       method: "POST", headers: { "Content-Type": "text/plain" },
-      body: JSON.stringify({ code: q.get("code"), redirect, playerId: AceLive.playerId(), admin: ss.get("ace-signin-admin") === "1" }) });
+      body: JSON.stringify({ code: q.get("code"), redirect, playerId: AceLive.playerId(), admin: !!ss.get("ace-signin-admin") }) });
     const d = await r.json().catch(() => ({ error: `The games server answered ${r.status}.` }));
     if (!r.ok || d.error) throw new Error(d.error || "Sign-in failed.");
     AceLive.store.set("ace-player", d.playerId);
@@ -84,6 +86,12 @@
     if (d.ticket) AceLive.store.set("ace-discord-ticket", d.ticket);   // proof of who you are, e.g. for your cinema OBS key
     AceLive.setName(d.user.name);
     const back = safeBack(ss.get("ace-signin-back"));
+    if (ss.get("ace-signin-admin") === "site") {     // aceclan.lol/admin: another site, so the token goes over in the
+      ss.set("ace-signin-admin", "");                 // #fragment (never sent to any server); that page moves it into
+      const deny = d.adminToken ? "" : "&denied=" + encodeURIComponent(d.user.name);   // its own tab storage and
+      location.replace("https://aceclan.lol/admin/#t=" + encodeURIComponent(d.adminToken || "") + deny);   // wipes the address
+      return;
+    }
     if (ss.get("ace-signin-admin") === "1") {        // the admin page: its token lives in this tab only, never in localStorage
       ss.set("ace-signin-admin", "");
       ss.set("ace-admin-token", d.adminToken || "");
