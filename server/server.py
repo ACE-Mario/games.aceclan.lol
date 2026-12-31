@@ -45,6 +45,7 @@ import arcade_results
 import bridge
 import cinema
 import howto_videos
+import incremental_cloud
 import cinema_bingo
 import discord_auth
 import error_report
@@ -71,7 +72,7 @@ TUNNEL_CONFIG = os.path.join(HERE, "cloudflared.yml")
 
 ALLOWED_ORIGINS = [
     "https://games.aceclan.lol", "http://games.aceclan.lol", "https://play.aceclan.lol",
-    "https://satisfactory.aceclan.lol", "https://map.aceclan.lol",
+    "https://satisfactory.aceclan.lol", "https://map.aceclan.lol", "https://incremental.aceclan.lol",
     f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}",
 ]
 DISCORD_APPS = discord_auth.load(HERE)             # ACEdle and ACE Games as Discord Activities (server/discord.env)
@@ -131,6 +132,7 @@ admin.register(app, sys.modules[__name__])   # games.aceclan.lol/admin: the ACE 
 voicebooth.register(app, log)      # games.aceclan.lol/voicebooth: the host records the games' voice lines (/api/voicebooth/...)
 cinema.register(app, log)          # the Hangout cinema: videos from G:\AceClan\cinema, the OBS live stream (/api/cinema/...)
 howto_videos.register(app, log)    # each game's narrated How to play video, from G:\AceClan\Downloads (/api/howto/...)
+incremental_cloud.register(app, log)  # Critical Mass cloud saves by save code (/api/incremental/...)
 arcade_results.register(app, log)  # finished games for the Hangout Arcade's results board (/api/arcade/results)
 
 
