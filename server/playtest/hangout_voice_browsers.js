@@ -51,6 +51,23 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   // (offer/answer/ICE) only gets the gaps; 60 s wasn't always enough there.
   for (let i = 0; i < 120 && !((await connected(A)) && (await connected(B))); i++) await sleep(1000);
   check(await connected(A) && await connected(B), "voice call connects both ways");
+  if (!((await connected(A)) && (await connected(B)))) {
+    // Say why in the log (on GitHub the log is often all there is): who each page sees, each call's states, and
+    // which kinds of ICE candidates it gathered.
+    for (const [n, p] of [["Alice", A], ["Bobby", B]]) {
+      const why = await p.evaluate(async () => {
+        const v = window.hangout.voice;
+        const calls = [];
+        for (const [id, x] of v.peers) {
+          let kinds = [];
+          try { (await x.pc.getStats()).forEach(r => { if (r.type === "local-candidate" || r.type === "remote-candidate") kinds.push(r.type[0] + ":" + r.candidateType + "/" + r.protocol); }); } catch (e) { kinds = [String(e)]; }
+          calls.push({ id, status: x.status, conn: x.pc.connectionState, ice: x.pc.iceConnectionState, sig: x.pc.signalingState, gather: x.pc.iceGatheringState, kinds: [...new Set(kinds)] });
+        }
+        return { on: v.on, me: v.myId, calls, retry: [...v.retry].map(([id, r]) => ({ id, n: r.n, waiting: !!r.timer })) };
+      }).catch(e => String(e));
+      console.log("FAIL-INFO " + n + " voice: " + JSON.stringify(why));      // FAIL-INFO: run.py shows it with the FAIL lines
+    }
+  }
   check(await A.evaluate(() => { const v = window.hangout.voice; return !!(v.loop && v.loop.el && v.loop.a.connectionState === "connected"); }), "echo-fix loopback is playing");
   check(await A.evaluate(() => [...window.hangout.voice.peers.values()].every(p => p.status === "ok")), "call status shows ok");
 
