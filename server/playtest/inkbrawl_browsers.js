@@ -62,7 +62,9 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await A.evaluate(() => document.getElementById("startGame").click());
 
   // ---- Draw: pen scribble, a box, a solid circle, undo + redo, name it, send ----
-  for (const p of pages) check(await waitPhase(p, "draw", 15000), `${p.nm} is drawing`);
+  // 30 s, not 15: on a busy GitHub runner the first game on a fresh test server can take a while to start.
+  for (const p of pages) check(await waitPhase(p, "draw", 30000), `${p.nm} is drawing`);
+  for (const p of pages) await p.waitForSelector(".ib-canvas", { timeout: 15000 }).catch(() => {});
   for (const p of pages) {
     const box = await p.locator(".ib-canvas").boundingBox();
     const at = (fx, fy) => [box.x + box.width * fx, box.y + box.height * fy];

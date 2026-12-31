@@ -415,6 +415,17 @@ class Sketch(SeatedGame):
         picks, tiers = [], {}
         for w, tier, _ in self._tiers(s, ahead):
             tiers.setdefault(tier, w)
+        # A tier missing from the next SCAN words: look further down the pile for one. The skipped easy words stay at
+        # the front of the window, so after a few picks the window could run out of medium/hard words and every
+        # drawer got three easy ones (the sketch-rules check caught this about 1 game in 4).
+        missing = {"easy", "medium", "hard"} - set(tiers)
+        if missing:
+            for w, tier, _ in self._tiers(s, pool[s["used"] + SCAN:]):
+                if tier in missing:
+                    tiers[tier] = w
+                    missing.discard(tier)
+                    if not missing:
+                        break
         picks = [tiers[t] for t in ("easy", "medium", "hard") if t in tiers]
         for w in ahead:                                     # top up with the next words in the pile
             if len(picks) >= CHOICES:
@@ -424,8 +435,8 @@ class Sketch(SeatedGame):
         order = {"easy": 0, "medium": 1, "hard": 2}           # shown easy -> hard, left to right
         picks.sort(key=lambda w: order[self._tiers(s, [w])[0][1]])
         # Move the picks to the used end of the pile, keeping everything else in order.
-        rest = [w for w in ahead if w not in picks]
-        pool[s["used"]:s["used"] + len(ahead)] = picks + rest
+        rest = [w for w in pool[s["used"]:] if w not in picks]
+        pool[s["used"]:] = picks + rest
         s["used"] += len(picks)
         return picks
 

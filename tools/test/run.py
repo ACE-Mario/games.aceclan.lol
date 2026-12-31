@@ -377,6 +377,12 @@ def tail(path, n=25):
         return "".join(f.readlines()[-n:])
 
 
+def fail_lines(path, n=15):
+    """The lines a test marked as failed ("FAIL ..."), up to n of them."""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return [l.rstrip() for l in f if l.lstrip().startswith("FAIL")][:n]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("set", nargs="?", default="pr", choices=["quick", "pr", "long"], help="which set to run (default pr)")
@@ -462,6 +468,12 @@ def main():
             ok = code == 0
             print(f"{'ok' if ok else 'FAIL'} ({took:.0f} s)", flush=True)
             if not ok:
+                # The test's own FAIL lines first (they can be far above the last lines, and on GitHub the log
+                # artifact is a big zip), then the end of the log.
+                fails = fail_lines(log_path)
+                if fails:
+                    print("     " + "\n     ".join(fails))
+                    print("     --- end of the log:")
                 print("     " + tail(log_path).replace("\n", "\n     ").rstrip())
             results.append((t, "ok" if ok else "fail", took, "" if ok else f"exit {code}"))
     finally:
