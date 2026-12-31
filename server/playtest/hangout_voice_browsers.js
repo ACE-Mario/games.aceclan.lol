@@ -47,7 +47,9 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   for (const p of pages) await p.evaluate(() => document.getElementById("voiceBtn").click());
   // wait for the call (swiftshader pages are slow)
   const connected = p => p.evaluate(() => [...window.hangout.voice.peers.values()].some(x => x.pc.connectionState === "connected"));
-  for (let i = 0; i < 60 && !((await connected(A)) && (await connected(B))); i++) await sleep(1000);
+  // Up to 2 minutes: two software-rendered 3D Hangout pages keep a GitHub runner's CPU busy, and the call setup
+  // (offer/answer/ICE) only gets the gaps; 60 s wasn't always enough there.
+  for (let i = 0; i < 120 && !((await connected(A)) && (await connected(B))); i++) await sleep(1000);
   check(await connected(A) && await connected(B), "voice call connects both ways");
   check(await A.evaluate(() => { const v = window.hangout.voice; return !!(v.loop && v.loop.el && v.loop.a.connectionState === "connected"); }), "echo-fix loopback is playing");
   check(await A.evaluate(() => [...window.hangout.voice.peers.values()].every(p => p.status === "ok")), "call status shows ok");
@@ -90,7 +92,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
 
   // a dropped call comes back by itself
   await A.evaluate(() => { const v = window.hangout.voice; v.lost([...v.peers.keys()][0]); });
-  for (let i = 0; i < 25 && !(await connected(A)); i++) await sleep(1000);
+  for (let i = 0; i < 60 && !(await connected(A)); i++) await sleep(1000);     // 60 s (was 25): slow runners, see above
   check(await connected(A), "a dropped call redials by itself");
 
   await browser.close();
