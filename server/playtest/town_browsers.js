@@ -109,9 +109,20 @@ const check = (ok, m) => { console.log(ok ? "  ok  " : "  FAIL", m); if (!ok) pr
   await sleep(300);
   if ((s.trialLog || []).length) check(/Day \d/.test(await A.textContent("#twTrials")), "Trials pane lists the trial");
   await A.screenshot({ path: `${SHOTS}/05-trials.png` });
-  // Skip to the end with the leader's Skip button, then the end screen.
-  for (let i = 0; i < 80 && !(await st(A)).over; i++) {
-    await A.evaluate(() => { const b = document.getElementById("adminSkip"); if (b && !b.disabled) b.click(); });
+  // Hurry to the end with the leader's Skip button, then the end screen.
+  // Each phase gets 8 s before it's skipped: bots make their move 2-7 s into a phase (BOT_THINK in town.py), and
+  // skipping every phase straight away meant the wolves never killed and the town never voted, so the game could go
+  // on for 100+ days and this check failed on GitHub. Phases nobody acts in (dawn news, verdict) are skipped at once.
+  // Time-based, not a fixed number of clicks, so a slow CI runner gets the same chance as a fast PC.
+  let seen = "", since = Date.now();
+  for (const end = Date.now() + 300000; Date.now() < end;) {
+    const now = await st(A);
+    if (now.over) break;
+    const key = now.phase + " " + now.day;
+    if (key !== seen) { seen = key; since = Date.now(); }
+    if (now.phase === "dawn" || now.phase === "verdict" || Date.now() - since > 8000) {
+      await A.evaluate(() => { const b = document.getElementById("adminSkip"); if (b && !b.disabled) b.click(); });
+    }
     await sleep(700);
   }
   s = await st(A);

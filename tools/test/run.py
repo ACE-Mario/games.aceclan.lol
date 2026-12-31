@@ -6,8 +6,10 @@
                                              # random clicks on every seated game): 45+ min
     python tools/test/run.py --only preflight,daily-browsers      # pick tests by name
     python tools/test/run.py --list          # show every test and which set it's in
+    python tools/test/run.py pr --shard 2/5  # only the 2nd of 5 even slices (GitHub runs the 5 slices at once)
 
-GitHub runs the PR set on every pull request (.github/workflows/tests.yml). Nothing here needs the clan PC, the
+GitHub runs the PR set on every pull request (.github/workflows/tests.yml), split into parallel jobs with --shard
+(one serial run is over an hour, which kept hitting the job time limit). Nothing here needs the clan PC, the
 internet or any secret: game data is local, the RIOT API / Data Dragon are mocked (daily_mocks.js), and browser
 tests get their own throwaway games server.
 
@@ -243,7 +245,7 @@ TESTS = [
     Test("micdrop-browsers", {"pr"}, node("server/playtest/micdrop_browsers.js"),
          "3 browsers play Mic Drop: rhyme chips, unsaved drafts still performed, fire flames, awards", needs="server", timeout=600),
     Test("town-browsers", {"pr"}, node("server/playtest/town_browsers.js"),
-         "Town of ACE: deal preview, dawn news, whisper, player marks, trials, a whole game with bots", needs="server", timeout=600),
+         "Town of ACE: deal preview, dawn news, whisper, player marks, trials, a whole game with bots", needs="server", timeout=720),
     Test("relay-browsers", {"pr"}, node("server/playtest/relay_browsers.js", "copycat"),
          "ACE Relay: 4 browsers play Copycat (draw, reload, copy from memory, guess), playback, reactions, Save GIF",
          needs="server", timeout=600),
@@ -274,6 +276,43 @@ TESTS = [
            f"random clicks around {g} for 90 s", needs="server", timeout=600)
       for g, path in MONKEY_ALL],
 ]
+
+
+# Rough seconds each test takes on a GitHub runner (from the Dec 30 runs on main). Only used by --shard to spread
+# the tests evenly over parallel CI jobs; a test that isn't listed counts as 30 s. Update these when a test gets
+# much slower or faster (the run's summary table on GitHub shows each test's time).
+EST_SECONDS = {
+    "site-check": 8, "crown-rules": 15, "snakes-odds": 14, "poker-rules": 6, "satisfactory-preview": 15,
+    "preflight": 56, "game-kit": 7, "dice-perfect": 74, "satisfactory-area": 4, "satisfactory-admin": 6,
+    "satisfactory-map": 6, "signals-room": 22, "aussie-browsers": 11, "home-finder": 35, "daily-browsers": 273,
+    "admin-panel": 25, "casino-browsers": 28, "leader-tools": 62, "hangout-build": 194, "dice-coach": 167,
+    "watch-cheer": 6, "crown-browsers": 357, "hangout-voice": 159, "inkbrawl-browsers": 70, "deadair-browsers": 48,
+    "landlord-browsers": 186, "bingo-browsers": 22, "cryptic-browsers": 18, "bomb-browsers": 25, "agents-leader": 17,
+    "straightface-browsers": 102, "wingit-browsers": 187, "dub-browsers": 172, "sketch-browsers": 57,
+    "agents-deep": 12, "case-files-browsers": 564, "forgery-browsers": 99, "blendin-browsers": 60,
+    "board-browsers": 17, "micdrop-browsers": 150, "town-browsers": 343, "relay-browsers": 50,
+    "context-browsers": 182, "tabletop-fog": 5, "maproom-route": 13, "tabletop-rules": 19, "monkey-trivia": 115,
+    "monkey-punchline": 111, "monkey-poker": 159, "monkey-whoami": 121, "court-demo": 40, "senseless-browsers": 60,
+}
+QUICK_SECONDS = 1          # the many tiny quick-set tests
+
+
+def estimate(test):
+    return EST_SECONDS.get(test.name, QUICK_SECONDS if test.sets == {"quick"} else 30)
+
+
+def shard(tests, k, n):
+    """Tests for shard k of n (1-based), so CI can run the set as n parallel jobs that finish at about the same time.
+    Longest-first greedy: each test goes to whichever shard has the least estimated time so far. Deterministic
+    (same tests in -> same split), and every test lands in exactly one shard. Each shard keeps the tests in their
+    usual order, so the quick checks still run first."""
+    loads = [0.0] * n
+    owner = {}
+    for t in sorted(tests, key=lambda t: (-estimate(t), t.name)):
+        i = loads.index(min(loads))
+        owner[t.name] = i
+        loads[i] += estimate(t)
+    return [t for t in tests if owner[t.name] == k - 1], loads
 
 
 def in_set(test, chosen):
@@ -345,6 +384,7 @@ def main():
     ap.add_argument("--list", action="store_true", help="list the tests and exit")
     ap.add_argument("--strict", action="store_true", help="a skipped test (no Playwright) counts as a failure")
     ap.add_argument("--logs", help="folder for the logs (default: a new temporary folder)")
+    ap.add_argument("--shard", help="K/N: run only the K-th of N even slices of the chosen tests (CI runs N jobs at once)")
     args = ap.parse_args()
 
     if args.list:
@@ -361,6 +401,17 @@ def main():
         tests = [t for t in TESTS if t.name in names]
     else:
         tests = [t for t in TESTS if in_set(t, args.set)]
+
+    if args.shard:
+        try:
+            k, n = (int(x) for x in args.shard.split("/"))
+            assert 1 <= k <= n
+        except (ValueError, AssertionError):
+            print("--shard wants K/N, like 2/5")
+            return 2
+        tests, loads = shard(tests, k, n)
+        print(f"shard {k}/{n}: {len(tests)} tests, about {loads[k - 1] / 60:.0f} min "
+              f"(shards: {', '.join(f'{l / 60:.0f}' for l in loads)} min)", flush=True)
 
     log_dir = args.logs or tempfile.mkdtemp(prefix="ace-test-logs-")
     os.makedirs(log_dir, exist_ok=True)

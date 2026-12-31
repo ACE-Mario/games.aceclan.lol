@@ -528,10 +528,12 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 
 ## Tests (`tools/test/`)
 
-- `python tools/test/run.py` runs every automated test (the "pr" set, ~22 min: bots, Game Kit, Case Files + Leader tools + daily browser runs, random clicks on 4 games): `quick` = data checks + unit tests
-  (~10 s), `long` adds whole Court/Senseless browser runs and random clicks on every seated game. `--list`, `--only a,b`.
-  GitHub runs the pr set on every PR and push to main (`.github/workflows/tests.yml`, no secrets; logs + screenshots
-  uploaded as the run's `test-logs` artifact). New test = one `Test(...)` line in `run.py`'s `TESTS`.
+- `python tools/test/run.py` runs every automated test (the "pr" set, ~70 min back to back: bots, Game Kit, Case Files + Leader tools + daily browser runs, random clicks on 4 games): `quick` = data checks + unit tests
+  (~10 s), `long` adds whole Court/Senseless browser runs and random clicks on every seated game. `--list`, `--only a,b`,
+  `--shard K/N` (K-th of N even slices, balanced by `EST_SECONDS` in `run.py`).
+  GitHub runs the pr set on every PR and push to main as 5 parallel jobs (`--shard 1/5` .. `5/5`, ~16 min each, own
+  test server each; `.github/workflows/tests.yml`, no secrets; logs + screenshots uploaded as `test-logs-1` .. `-5`).
+  New test = one `Test(...)` line in `run.py`'s `TESTS` (+ its rough CI seconds in `EST_SECONDS` if it's over ~30 s).
 - Browser tests get a throwaway games server: the runner copies the repo to a temp folder, starts `server.py --local` on
   a free port and passes it as `ACE_BASE` (every `server/playtest/*` browser test reads it, default localhost:5050), so
   it's safe on the PC next to the live server.

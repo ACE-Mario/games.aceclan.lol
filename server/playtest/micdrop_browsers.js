@@ -117,6 +117,15 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   while (Date.now() < end) {
     const over = await A.$("#kitBoard .md-over");
     if (over) break;
+    // The battle on stage, from the room state: every line of both verses (the house's and the players').
+    // Reading the state as well as the on-screen lyric means a slow loop on a busy CI runner can't miss a line
+    // that was only on screen for a couple of seconds (that's what made this check flaky on GitHub).
+    const staged = await A.evaluate(() => {
+      const s = window.AceRoom && AceRoom.__state && AceRoom.__state();
+      const b = s && s.pub && s.pub.battle;
+      return b ? b.verses.flatMap(v => v.lines.map(l => l.text || "")) : [];
+    }).catch(() => []);
+    staged.forEach(l => seenLines.add(l.replace(/\s+/g, " ").trim()));
     for (const p of pages) {
       const lyric = await p.$("#kitBoard .md-lyric");
       if (lyric) seenLines.add((await lyric.innerText()).replace(/\s+/g, " ").trim());

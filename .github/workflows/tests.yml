@@ -1,4 +1,5 @@
-# Runs every automated test (tools/test/run.py, the "pr" set) on each pull request and each push to main.
+# Runs every automated test (tools/test/run.py, the "pr" set) on each pull request and each push to main,
+# split over 5 parallel jobs (see jobs.test below).
 # No secrets and no network beyond installing packages: game data is in the repo, Riot/Data Dragon data is mocked,
 # and browser tests use their own throwaway games server started by the runner.
 name: Tests
@@ -22,9 +23,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The PR set is over an hour of tests back to back, which kept hitting the job time limit (Dec 30). So it runs as
+  # 5 jobs at once, each with its own throwaway games server: run.py --shard K/5 gives each job an even slice by
+  # the tests' usual times (EST_SECONDS in run.py), so every job takes about 16 minutes plus setup.
   test:
+    name: tests (part ${{ matrix.shard }} of 5)
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false        # one slice failing still lets the others finish, so you see every failure at once
+      matrix:
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
 
@@ -47,12 +56,12 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Run the tests
-        run: python tools/test/run.py ${{ github.event.inputs.set || 'pr' }} --strict --logs test-logs
+        run: python tools/test/run.py ${{ github.event.inputs.set || 'pr' }} --shard ${{ matrix.shard }}/5 --strict --logs test-logs
 
       # Logs and screenshots, to look at when something failed (Actions tab -> the run -> Artifacts).
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: test-logs
+          name: test-logs-${{ matrix.shard }}
           path: test-logs
           retention-days: 14
