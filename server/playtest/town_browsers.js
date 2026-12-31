@@ -111,11 +111,14 @@ const check = (ok, m) => { console.log(ok ? "  ok  " : "  FAIL", m); if (!ok) pr
   await A.screenshot({ path: `${SHOTS}/05-trials.png` });
   // Hurry to the end with the leader's Skip button, then the end screen.
   // Each phase gets 8 s before it's skipped: bots make their move 2-7 s into a phase (BOT_THINK in town.py), and
-  // skipping every phase straight away meant the wolves never killed and the town never voted, so the game could go
-  // on for 100+ days and this check failed on GitHub. Phases nobody acts in (dawn news, verdict) are skipped at once.
-  // Time-based, not a fixed number of clicks, so a slow CI runner gets the same chance as a fast PC.
+  // skipping every phase straight away meant the wolves never killed and the town never voted. Phases nobody acts
+  // in (dawn news, verdict) are skipped at once.
+  // Ann and Bo are people who stop playing here, so the game can't always end by itself: if Ann is the town's only
+  // wolf, nobody kills at night and the bots may never vote her out (that failed on GitHub after 10 minutes). So after
+  // 150 s the leader ends it with End game (two clicks: End game, then "End it for everyone?"), and the check is
+  // that the game is over and the end screen shows, either way. The log says which one happened.
   let seen = "", since = Date.now();
-  for (const end = Date.now() + 300000; Date.now() < end;) {
+  for (const end = Date.now() + 150000; Date.now() < end;) {
     const now = await st(A);
     if (now.over) break;
     const key = now.phase + " " + now.day;
@@ -124,6 +127,11 @@ const check = (ok, m) => { console.log(ok ? "  ok  " : "  FAIL", m); if (!ok) pr
       await A.evaluate(() => { const b = document.getElementById("adminSkip"); if (b && !b.disabled) b.click(); });
     }
     await sleep(700);
+  }
+  if (!(await st(A)).over) {
+    console.log("     (no winner after 150 s of play: the leader ends the game)");
+    await A.evaluate(() => { const b = document.getElementById("adminEnd"); b.click(); b.click(); });
+    await until(A, s => s.over, 15000);
   }
   s = await st(A);
   check(s.over, "the game finished: " + s.result);
