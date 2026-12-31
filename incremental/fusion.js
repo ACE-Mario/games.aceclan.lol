@@ -39,6 +39,7 @@
     breed: 0.02,          // Tritium bred per second per point of Density per Blanket
     multBoost: 0.5,       // each Multiplier next to a Blanket: +50% breeding
     starved: 0.05,        // output share with an empty Tritium tank
+    emergencyHe: 100,     // Helium per Tritium for a Blanket when the tank is dry and the ring can't refill it
     // Q = Density x Confinement x qScale. Q 1 at Density x Confinement x streak = 200.
     qScale: 0.005,
     // Plasma Trim
@@ -302,10 +303,17 @@
     const p = PARTS.find(x => x.id === id);
     return { tri: p.tri * Math.pow(p.grow, owned), fall: p.fall ? p.fall * Math.pow(p.fallGrow, owned) : 0 };
   }
-  function place(s, slot, id) {
+  // Emergency Blanket: with the tank dry and the ring breeding less than it burns, Tritium can't come back by
+  // itself, and Blankets cost Tritium. So then a Blanket can be paid in Helium instead (never a dead end).
+  function dry(s) { return F(s).tritium < partCost(s, "blanket").tri && breeding(s) < burning(s); }
+  function emergencyCost(s) { return dry(s) ? partCost(s, "blanket").tri * FBAL.emergencyHe : 0; }
+  // allowHelium: the page passes true (the player clicked); the sim bot doesn't, so balance runs stay as tuned.
+  function place(s, slot, id, allowHelium = false) {
     const f = F(s);
     if (slot < 0 || slot >= f.ring.length || f.ring[slot]) return false;
     const c = partCost(s, id);
+    const he = id === "blanket" && allowHelium ? emergencyCost(s) : 0;
+    if (he && f.helium >= he) { f.helium -= he; f.ring[slot] = id; return true; }
     if (f.tritium < c.tri || s.fallout < c.fall) return false;
     f.tritium -= c.tri; s.fallout -= c.fall;
     f.ring[slot] = id;
@@ -425,7 +433,7 @@
     FBAL, PARTS, FRESEARCH,
     newFusion, tick, trim, lineValue, lineCost, lineCapped, canLine, buyLine, cheapestLine, cap, count, ringSize,
     breeding, burning, tbr, qValue, streakMax, streakMult, wallMult, qMult, heliumRate, fissionMult, windowSecs,
-    partCost, place, remove, quality, researchBlocked, buyResearch, fluxFor, quenchGain, nextFluxAt, canQuench, quench,
+    partCost, dry, emergencyCost, place, remove, quality, researchBlocked, buyResearch, fluxFor, quenchGain, nextFluxAt, canQuench, quench,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = CMF;
   else root.CMF = CMF;
