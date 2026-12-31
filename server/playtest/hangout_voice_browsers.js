@@ -18,11 +18,17 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
     "--disable-features=WebRtcHideLocalIpsWithMdns"] });
   const pages = [];
   for (const name of ["Alice", "Bobby"]) {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["microphone"] });
+    // A small window on Low graphics: this test is about voice and chat, and two software-rendered 3D pages at full
+    // size starved a GitHub runner's CPU so badly that the call never finished setting up (Dec 31: offer sent, ICE
+    // still "new" after 2 minutes, every redial timed out the same way).
+    const ctx = await browser.newContext({ viewport: { width: 800, height: 500 }, permissions: ["microphone"] });
     const page = await ctx.newPage();
     page.on("pageerror", e => { console.log(name, "page error:", e.message); failed++; });
     page.on("console", m => { if (m.type() === "error") console.log(name, "console error:", m.text().slice(0, 200)); });
-    await page.addInitScript(n => localStorage.setItem("ace-name", n), name);
+    await page.addInitScript(n => {
+      localStorage.setItem("ace-name", n);
+      localStorage.setItem("ace-hangout-settings", JSON.stringify({ gfx: "low" }));
+    }, name);
     await page.goto(BASE, { waitUntil: "load" });
     // name + close the look editor when it shows (clicks via evaluate: Playwright's own click waits on the render loop)
     for (let i = 0; i < 60; i++) {
