@@ -643,6 +643,54 @@
     "perMin": 2,
     "toShop": 2
    }
+  },
+  {
+   "item": "Desc_PetroleumCoke_C",
+   "name": "Petroleum Coke",
+   "shop": false,
+   "standard": {
+    "recipe": "Recipe_PetroleumCoke_C",
+    "name": "Petroleum Coke",
+    "building": "Build_OilRefinery_C",
+    "count": 2,
+    "clock": 1.0,
+    "perMin": 240.0,
+    "toShop": 0
+   },
+   "alt": {
+    "recipe": "Recipe_PetroleumCoke_C",
+    "name": "Petroleum Coke",
+    "building": "Build_OilRefinery_C",
+    "count": 2,
+    "clock": 0.8392,
+    "perMin": 201.41,
+    "toShop": 0
+   }
+  },
+  {
+   "item": "ace:sink",
+   "name": "AWESOME Sink",
+   "shop": false,
+   "standard": {
+    "building": "Build_ResourceSink_C",
+    "count": 1,
+    "ins": [
+     [
+      "Desc_PetroleumCoke_C",
+      240.0
+     ]
+    ]
+   },
+   "alt": {
+    "building": "Build_ResourceSink_C",
+    "count": 1,
+    "ins": [
+     [
+      "Desc_PetroleumCoke_C",
+      201.41
+     ]
+    ]
+   }
   }
  ],
  "standardPower": null,
