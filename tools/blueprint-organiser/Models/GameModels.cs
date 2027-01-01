@@ -35,7 +35,7 @@ namespace AceBlueprints.Models
     /// is written as (x/100, z/100, y/100), so placing the glb at (X/100, Z/100, Y/100) with rotation.y = -yaw
     /// matches the game.
     /// </summary>
-    public static class GameModels
+    public static partial class GameModels
     {
         const string SteamAppId = "526870";
 
