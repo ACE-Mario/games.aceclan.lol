@@ -1,0 +1,348 @@
+{
+ "name": "ACE Mall T1-2",
+ "description": "Tier 1-2 parts mall: plug in iron ore, copper ore and limestone, walk the street and grab any part.",
+ "tiers": {
+  "belt": 4,
+  "lift": 4,
+  "input": 4
+ },
+ "streetLength": 16000,
+ "inputs": [
+  {
+   "item": "Desc_Stone_C",
+   "name": "Limestone",
+   "rate": 135,
+   "perVariant": {
+    "standard": 135,
+    "alt": 135
+   },
+   "fluid": false,
+   "lines": 1
+  },
+  {
+   "item": "Desc_OreCopper_C",
+   "name": "Copper Ore",
+   "rate": 144.54,
+   "perVariant": {
+    "standard": 120,
+    "alt": 144.54
+   },
+   "fluid": false,
+   "lines": 1
+  },
+  {
+   "item": "Desc_OreIron_C",
+   "name": "Iron Ore",
+   "rate": 470.75,
+   "perVariant": {
+    "standard": 470.75,
+    "alt": 263.68
+   },
+   "fluid": false,
+   "lines": 1
+  }
+ ],
+ "groups": [
+  {
+   "item": "Desc_IronIngot_C",
+   "name": "Iron Ingot",
+   "shop": true,
+   "standard": {
+    "recipe": "Recipe_IngotIron_C",
+    "name": "Iron Ingot",
+    "building": "Build_SmelterMk1_C",
+    "count": 16,
+    "clock": 0.9807,
+    "perMin": 470.75,
+    "toShop": 20
+   },
+   "alt": {
+    "recipe": "Recipe_Alternate_IngotIron_C",
+    "name": "Alternate: Iron Alloy Ingot",
+    "building": "Build_FoundryMk1_C",
+    "count": 4,
+    "clock": 0.9928,
+    "perMin": 297.83,
+    "toShop": 20
+   }
+  },
+  {
+   "item": "Desc_CopperIngot_C",
+   "name": "Copper Ingot",
+   "shop": true,
+   "standard": {
+    "recipe": "Recipe_IngotCopper_C",
+    "name": "Copper Ingot",
+    "building": "Build_SmelterMk1_C",
+    "count": 4,
+    "clock": 1,
+    "perMin": 120,
+    "toShop": 20
+   },
+   "alt": {
+    "recipe": "Recipe_Alternate_CopperAlloyIngot_C",
+    "name": "Alternate: Copper Alloy Ingot",
+    "building": "Build_FoundryMk1_C",
+    "count": 3,
+    "clock": 0.6989,
+    "perMin": 209.67,
+    "toShop": 20
+   }
+  },
+  {
+   "item": "Desc_Cement_C",
+   "name": "Concrete",
+   "shop": true,
+   "standard": {
+    "recipe": "Recipe_Concrete_C",
+    "name": "Concrete",
+    "building": "Build_ConstructorMk1_C",
+    "count": 3,
+    "clock": 1,
+    "perMin": 45,
+    "toShop": 45
+   },
+   "alt": {
+    "recipe": "Recipe_Concrete_C",
+    "name": "Concrete",
+    "building": "Build_ConstructorMk1_C",
+    "count": 3,
+    "clock": 1,
+    "perMin": 45,
+    "toShop": 45
+   }
+  },
+  {
+   "item": "Desc_IronPlate_C",
+   "name": "Iron Plate",
+   "shop": true,
+   "standard": {
+    "recipe": "Recipe_IronPlate_C",
+    "name": "Iron Plate",
+    "building": "Build_ConstructorMk1_C",
+    "count": 8,
+    "clock": 0.9438,
+    "perMin": 151,
+    "toShop": 40
+   },
+   "alt": {
+    "recipe": "Recipe_IronPlate_C",
+    "name": "Iron Plate",
+    "building": "Build_ConstructorMk1_C",
+    "count": 6,
+    "clock": 0.8472,
+    "perMin": 101.67,
+    "toShop": 40
+   }
+  },
+  {
+   "item": "Desc_IronRod_C",
+   "name": "Iron Rod",
+   "shop": true,
+   "standard": {
+    "recipe": "Recipe_IronRod_C",
+    "name": "Iron Rod",
+    "building": "Build_ConstructorMk1_C",
+    "count": 15,
+    "clock": 0.9967,
+    "perMin": 224.25,
+    "toShop": 40
+   },
+   "alt": {
+    "recipe": "Recipe_IronRod_C",
+    "name": "Iron Rod",
+    "building": "Build_ConstructorMk1_C",
+    "count": 3,
+    "clock": 0.8889,
+    "perMin": 40,
+    "toShop": 40
+   }
+  },
+  {
+   "item": "Desc_IronScrew_C",
+   "name": "Screw",
+   "shop": true,
+   "standard": {
+    "recipe": "Recipe_Screw_C",
+    "name": "Screw",
+    "building": "Build_ConstructorMk1_C",
+    "count": 12,
+    "clock": 0.9938,
+    "perMin": 477,
+    "toShop": 80
+   },
+   "alt": {
+    "recipe": "Recipe_Alternate_Screw_C",
+    "name": "Alternate: Cast Screw",
+    "building": "Build_ConstructorMk1_C",
+    "count": 7,
+    "clock": 0.9752,
+    "perMin": 341.33,
+    "toShop": 80
+   }
+  },
+  {
+   "item": "Desc_Wire_C",
+   "name": "Wire",
+   "shop": true,
+   "standard": {
+    "recipe": "Recipe_Wire_C",
+    "name": "Wire",
+    "building": "Build_ConstructorMk1_C",
+    "count": 4,
+    "clock": 1,
+    "perMin": 120,
+    "toShop": 60
+   },
+   "alt": {
+    "recipe": "Recipe_Wire_C",
+    "name": "Wire",
+    "building": "Build_ConstructorMk1_C",
+    "count": 9,
+    "clock": 0.9012,
+    "perMin": 243.33,
+    "toShop": 60
+   }
+  },
+  {
+   "item": "Desc_Cable_C",
+   "name": "Cable",
+   "shop": true,
+   "standard": {
+    "recipe": "Recipe_Cable_C",
+    "name": "Cable",
+    "building": "Build_ConstructorMk1_C",
+    "count": 1,
+    "clock": 1,
+    "perMin": 30,
+    "toShop": 30
+   },
+   "alt": {
+    "recipe": "Recipe_Cable_C",
+    "name": "Cable",
+    "building": "Build_ConstructorMk1_C",
+    "count": 1,
+    "clock": 1,
+    "perMin": 30,
+    "toShop": 30
+   }
+  },
+  {
+   "item": "Desc_CopperSheet_C",
+   "name": "Copper Sheet",
+   "shop": true,
+   "standard": {
+    "recipe": "Recipe_CopperSheet_C",
+    "name": "Copper Sheet",
+    "building": "Build_ConstructorMk1_C",
+    "count": 2,
+    "clock": 1,
+    "perMin": 20,
+    "toShop": 20
+   },
+   "alt": {
+    "recipe": "Recipe_CopperSheet_C",
+    "name": "Copper Sheet",
+    "building": "Build_ConstructorMk1_C",
+    "count": 4,
+    "clock": 0.85,
+    "perMin": 34,
+    "toShop": 20
+   }
+  },
+  {
+   "item": "Desc_IronPlateReinforced_C",
+   "name": "Reinforced Iron Plate",
+   "shop": true,
+   "standard": {
+    "recipe": "Recipe_IronPlateReinforced_C",
+    "name": "Reinforced Iron Plate",
+    "building": "Build_AssemblerMk1_C",
+    "count": 4,
+    "clock": 0.925,
+    "perMin": 18.5,
+    "toShop": 8
+   },
+   "alt": {
+    "recipe": "Recipe_Alternate_ReinforcedIronPlate_2_C",
+    "name": "Alternate: Stitched Iron Plate",
+    "building": "Build_AssemblerMk1_C",
+    "count": 4,
+    "clock": 0.8222,
+    "perMin": 18.5,
+    "toShop": 8
+   }
+  },
+  {
+   "item": "Desc_Rotor_C",
+   "name": "Rotor",
+   "shop": true,
+   "standard": {
+    "recipe": "Recipe_Rotor_C",
+    "name": "Rotor",
+    "building": "Build_AssemblerMk1_C",
+    "count": 2,
+    "clock": 0.875,
+    "perMin": 7,
+    "toShop": 4
+   },
+   "alt": {
+    "recipe": "Recipe_Alternate_CopperRotor_C",
+    "name": "Alternate: Copper Rotor",
+    "building": "Build_AssemblerMk1_C",
+    "count": 1,
+    "clock": 0.6222,
+    "perMin": 7,
+    "toShop": 4
+   }
+  },
+  {
+   "item": "Desc_ModularFrame_C",
+   "name": "Modular Frame",
+   "shop": true,
+   "standard": {
+    "recipe": "Recipe_ModularFrame_C",
+    "name": "Modular Frame",
+    "building": "Build_AssemblerMk1_C",
+    "count": 3,
+    "clock": 0.8333,
+    "perMin": 5,
+    "toShop": 5
+   },
+   "alt": {
+    "recipe": "Recipe_Alternate_BoltedFrame_C",
+    "name": "Alternate: Bolted Frame",
+    "building": "Build_AssemblerMk1_C",
+    "count": 1,
+    "clock": 1,
+    "perMin": 5,
+    "toShop": 5
+   }
+  },
+  {
+   "item": "Desc_SpaceElevatorPart_1_C",
+   "name": "Smart Plating",
+   "shop": true,
+   "standard": {
+    "recipe": "Recipe_SpaceElevatorPart_1_C",
+    "name": "Smart Plating",
+    "building": "Build_AssemblerMk1_C",
+    "count": 2,
+    "clock": 0.75,
+    "perMin": 3,
+    "toShop": 3
+   },
+   "alt": {
+    "recipe": "Recipe_SpaceElevatorPart_1_C",
+    "name": "Smart Plating",
+    "building": "Build_AssemblerMk1_C",
+    "count": 2,
+    "clock": 0.75,
+    "perMin": 3,
+    "toShop": 3
+   }
+  }
+ ],
+ "standardPower": null,
+ "altPower": null
+}

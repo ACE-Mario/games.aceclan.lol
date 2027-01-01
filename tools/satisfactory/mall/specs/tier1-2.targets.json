@@ -1,0 +1,57 @@
+{
+ "name": "ACE Mall T1-2",
+ "description": "Tier 1-2 parts mall: plug in iron ore, copper ore and limestone, walk the street and grab any part.",
+ "tiers": {
+  "belt": 4,
+  "lift": 4,
+  "input": 4
+ },
+ "streetLength": 16000,
+ "shops": {
+  "Desc_IronIngot_C": 20,
+  "Desc_CopperIngot_C": 20,
+  "Desc_Cement_C": 45,
+  "Desc_IronPlate_C": 40,
+  "Desc_IronRod_C": 40,
+  "Desc_IronScrew_C": 80,
+  "Desc_Wire_C": 60,
+  "Desc_Cable_C": 30,
+  "Desc_CopperSheet_C": 20,
+  "Desc_IronPlateReinforced_C": 8,
+  "Desc_Rotor_C": 4,
+  "Desc_ModularFrame_C": 5,
+  "Desc_SpaceElevatorPart_1_C": 3
+ },
+ "variants": {
+  "standard": {
+   "Desc_IronIngot_C": "Recipe_IngotIron_C",
+   "Desc_CopperIngot_C": "Recipe_IngotCopper_C",
+   "Desc_Cement_C": "Recipe_Concrete_C",
+   "Desc_IronPlate_C": "Recipe_IronPlate_C",
+   "Desc_IronRod_C": "Recipe_IronRod_C",
+   "Desc_IronScrew_C": "Recipe_Screw_C",
+   "Desc_Wire_C": "Recipe_Wire_C",
+   "Desc_Cable_C": "Recipe_Cable_C",
+   "Desc_CopperSheet_C": "Recipe_CopperSheet_C",
+   "Desc_IronPlateReinforced_C": "Recipe_IronPlateReinforced_C",
+   "Desc_Rotor_C": "Recipe_Rotor_C",
+   "Desc_ModularFrame_C": "Recipe_ModularFrame_C",
+   "Desc_SpaceElevatorPart_1_C": "Recipe_SpaceElevatorPart_1_C"
+  },
+  "alt": {
+   "Desc_IronIngot_C": "Recipe_Alternate_IngotIron_C",
+   "Desc_CopperIngot_C": "Recipe_Alternate_CopperAlloyIngot_C",
+   "Desc_Cement_C": "Recipe_Concrete_C",
+   "Desc_IronPlate_C": "Recipe_IronPlate_C",
+   "Desc_IronRod_C": "Recipe_IronRod_C",
+   "Desc_IronScrew_C": "Recipe_Alternate_Screw_C",
+   "Desc_Wire_C": "Recipe_Wire_C",
+   "Desc_Cable_C": "Recipe_Cable_C",
+   "Desc_CopperSheet_C": "Recipe_CopperSheet_C",
+   "Desc_IronPlateReinforced_C": "Recipe_Alternate_ReinforcedIronPlate_2_C",
+   "Desc_Rotor_C": "Recipe_Alternate_CopperRotor_C",
+   "Desc_ModularFrame_C": "Recipe_Alternate_BoltedFrame_C",
+   "Desc_SpaceElevatorPart_1_C": "Recipe_SpaceElevatorPart_1_C"
+  }
+ }
+}

@@ -1,0 +1,96 @@
+{
+ "headerVersion": 2,
+ "saveVersion": 60,
+ "buildVersion": 588266,
+ "objectVersionData": {
+  "saveObjectVersionDataVersion": 0,
+  "packageFileVersion": {
+   "ue4Version": 522,
+   "ue5Version": 1017
+  },
+  "licenceVersion": 3,
+  "engineVersion": {
+   "major": 5,
+   "minor": 6,
+   "patch": 1,
+   "changelist": 2148071914,
+   "branch": "++FactoryGame+rel-main-1.2.6"
+  },
+  "customVersionContainer": {
+   "versions": [
+    {
+     "guid": [
+      553926191,
+      333848534,
+      1362861393,
+      909550128
+     ],
+     "version": 60
+    },
+    {
+     "guid": [
+      4108721601,
+      2080545486,
+      2245514593,
+      3828312637
+     ],
+     "version": 28
+    },
+    {
+     "guid": [
+      1769854337,
+      3863953835,
+      2856997356,
+      3199710760
+     ],
+     "version": 121
+    },
+    {
+     "guid": [
+      1507482962,
+      305285448,
+      3094894968,
+      1891166603
+     ],
+     "version": 9
+    },
+    {
+     "guid": [
+      3634060866,
+      616385862,
+      2215816360,
+      3747878777
+     ],
+     "version": 56
+    },
+    {
+     "guid": [
+      1612519558,
+      2892255108,
+      2853622750,
+      233490390
+     ],
+     "version": 207
+    },
+    {
+     "guid": [
+      3489428543,
+      1135625344,
+      2475758815,
+      387784819
+     ],
+     "version": 37
+    },
+    {
+     "guid": [
+      3876086632,
+      1797475416,
+      2218335088,
+      371613329
+     ],
+     "version": 17
+    }
+   ]
+  }
+ }
+}

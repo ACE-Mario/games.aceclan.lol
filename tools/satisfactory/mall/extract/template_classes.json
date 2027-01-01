@@ -1,0 +1,10 @@
+["Build_SmelterMk1_C","Build_ConstructorMk1_C","Build_AssemblerMk1_C","Build_FoundryMk1_C","Build_ManufacturerMk1_C",
+ "Build_OilRefinery_C","Build_Blender_C","Build_Packager_C","Build_HadronCollider_C","Build_Converter_C","Build_QuantumEncoder_C",
+ "Build_StorageContainerMk1_C","Build_StorageContainerMk2_C","Build_PipeStorageTank_C","Build_IndustrialTank_C","Build_ResourceSink_C",
+ "Build_ConveyorBeltMk1_C","Build_ConveyorBeltMk2_C","Build_ConveyorBeltMk3_C","Build_ConveyorBeltMk4_C","Build_ConveyorBeltMk5_C","Build_ConveyorBeltMk6_C",
+ "Build_ConveyorLiftMk1_C","Build_ConveyorLiftMk2_C","Build_ConveyorLiftMk3_C","Build_ConveyorLiftMk4_C","Build_ConveyorLiftMk5_C","Build_ConveyorLiftMk6_C",
+ "Build_ConveyorAttachmentSplitter_C","Build_ConveyorAttachmentMerger_C","Build_FoundationPassthrough_Lift_C","Build_ConveyorPole_C","Build_ConveyorPoleStackable_C",
+ "Build_Pipeline_C","Build_PipelineMK2_C","Build_Pipeline_NoIndicator_C","Build_PipelineMK2_NoIndicator_C","Build_PipelineJunction_Cross_C","Build_PipelinePump_C","Build_PipelinePumpMk2_C","Build_PipelineSupport_C","Build_Valve_C",
+ "Build_PowerPoleMk1_C","Build_PowerPoleMk2_C","Build_PowerPoleMk3_C","Build_PowerLine_C","Build_PowerPoleWall_C","Build_PowerPoleWall_Mk2_C","Build_PowerPoleWall_Mk3_C",
+ "Build_StandaloneWidgetSign_Medium_C","Build_StandaloneWidgetSign_Portrait_C","Build_StandaloneWidgetSign_Large_C","Build_StandaloneWidgetSign_Huge_C","Build_StandaloneWidgetSign_Small_C","Build_StandaloneWidgetSign_SmallWide_C","Build_StandaloneWidgetSign_SmallVeryWide_C","Build_StandaloneWidgetSign_Square_C","Build_StandaloneWidgetSign_Square_Small_C","Build_StandaloneWidgetSign_Square_Tiny_C",
+ "Build_StreetLight_C","Build_CeilingLight_C","Build_FloodlightWall_C","Build_Ladder_C","Build_Foundation_8x1_01_C","Build_Wall_Concrete_8x4_C","Build_Wall_Concrete_8x4_ConveyorHole_01_C"]

@@ -1,0 +1,11 @@
+{
+  "name": "ace-satisfactory-mall",
+  "private": true,
+  "description": "Generates giant Satisfactory 'mall' blueprints (every part made into walk-up storage boxes) from a tier spec",
+  "scripts": {
+    "t12": "node plan.js specs/tier1-2.targets.json > specs/tier1-2.json && node build.js specs/tier1-2.json out && node verify.js \"out/ACE Mall T1-2 (std).sbp\" && node verify.js \"out/ACE Mall T1-2 (alts).sbp\""
+  },
+  "dependencies": {
+    "@etothepii/satisfactory-file-parser": "4.1.2"
+  }
+}

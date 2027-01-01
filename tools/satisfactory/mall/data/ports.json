@@ -1,0 +1,1998 @@
+{
+ "Build_AssemblerMk1_C": {
+  "Input0": {
+   "p": [
+    200,
+    -600,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input1": {
+   "p": [
+    -200,
+    -600,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output0": {
+   "p": [
+    0,
+    500,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "PowerInput": {
+   "p": [
+    480,
+    70,
+    670
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_Blender_C": {
+  "Input0": {
+   "p": [
+    200,
+    -700,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input1": {
+   "p": [
+    600,
+    -700,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output1": {
+   "p": [
+    -200,
+    700,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "PipeInputFactory": {
+   "p": [
+    -200,
+    -700,
+    175
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "in"
+  },
+  "PipeInputFactory1": {
+   "p": [
+    -600,
+    -700,
+    175
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "in"
+  },
+  "PipeOutputFactory": {
+   "p": [
+    -600,
+    740,
+    175
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "out"
+  },
+  "PowerConnection": {
+   "p": [
+    -880,
+    -690,
+    1090
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_CentralStorage_C": {
+  "Input0": {
+   "p": [
+    0,
+    390,
+    100
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  }
+ },
+ "Build_ConstructorMk1_C": {
+  "Input0": {
+   "p": [
+    0,
+    -300,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output0": {
+   "p": [
+    0,
+    300,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "PowerInput": {
+   "p": [
+    210,
+    -470,
+    690
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_Converter_C": {
+  "FGPipeConnectionFactory": {
+   "p": [
+    -200,
+    700,
+    175
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "out"
+  },
+  "Input0": {
+   "p": [
+    -200,
+    -680,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input1": {
+   "p": [
+    200,
+    -680,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output0": {
+   "p": [
+    200,
+    660,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "PowerInput": {
+   "p": [
+    520,
+    -770,
+    510
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_ConveyorAttachmentMergerLift_C": {
+  "Input1": {
+   "p": [
+    0,
+    -100,
+    0
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input2": {
+   "p": [
+    0,
+    100,
+    0
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  }
+ },
+ "Build_ConveyorAttachmentMergerPriority_C": {
+  "Input1": {
+   "p": [
+    0,
+    0,
+    0
+   ],
+   "d": [
+    1,
+    0,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input2": {
+   "p": [
+    0,
+    100,
+    0
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output1": {
+   "p": [
+    100,
+    0,
+    0
+   ],
+   "d": [
+    1,
+    0,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  }
+ },
+ "Build_ConveyorAttachmentMerger_C": {
+  "Input1": {
+   "p": [
+    -100,
+    0,
+    0
+   ],
+   "d": [
+    1,
+    0,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input2": {
+   "p": [
+    0,
+    100,
+    0
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input3": {
+   "p": [
+    0,
+    -100,
+    0
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output1": {
+   "p": [
+    100,
+    0,
+    0
+   ],
+   "d": [
+    1,
+    0,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  }
+ },
+ "Build_ConveyorAttachmentSplitterLift_C": {
+  "Output1": {
+   "p": [
+    0,
+    -100,
+    0
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "Output2": {
+   "p": [
+    0,
+    100,
+    0
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  }
+ },
+ "Build_ConveyorAttachmentSplitterSmartLift_C": {
+  "Output1": {
+   "p": [
+    0,
+    -100,
+    0
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "Output2": {
+   "p": [
+    0,
+    100,
+    0
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  }
+ },
+ "Build_ConveyorAttachmentSplitterSmart_C": {
+  "Input1": {
+   "p": [
+    0,
+    0,
+    0
+   ],
+   "d": [
+    1,
+    0,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output1": {
+   "p": [
+    0,
+    0,
+    0
+   ],
+   "d": [
+    1,
+    0,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "Output2": {
+   "p": [
+    0,
+    100,
+    0
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "Output3": {
+   "p": [
+    0,
+    -100,
+    0
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  }
+ },
+ "Build_ConveyorAttachmentSplitter_C": {
+  "Input1": {
+   "p": [
+    -100,
+    0,
+    0
+   ],
+   "d": [
+    1,
+    0,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output1": {
+   "p": [
+    100,
+    0,
+    0
+   ],
+   "d": [
+    1,
+    0,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "Output2": {
+   "p": [
+    0,
+    100,
+    0
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "Output3": {
+   "p": [
+    0,
+    -100,
+    0
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  }
+ },
+ "Build_FoundryMk1_C": {
+  "Input0": {
+   "p": [
+    200,
+    -300,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input1": {
+   "p": [
+    -200,
+    -300,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output2": {
+   "p": [
+    -200,
+    200,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "PowerConnection": {
+   "p": [
+    420,
+    -360,
+    550
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_FrackingExtractor_C": {
+  "FGPipeConnectionFactory": {
+   "p": [
+    100,
+    0,
+    375
+   ],
+   "d": [
+    -1,
+    0,
+    0
+   ],
+   "kind": "pipe",
+   "io": "in"
+  }
+ },
+ "Build_GeneratorCoal_C": {
+  "FGPipeConnectionFactory": {
+   "p": [
+    -200,
+    1142,
+    175
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "in"
+  },
+  "Input0": {
+   "p": [
+    200,
+    1100,
+    100
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "PowerConnection": {
+   "p": [
+    -270,
+    -1310,
+    940
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_GeneratorFuel_C": {
+  "FGPipeConnectionFactory": {
+   "p": [
+    0,
+    -860,
+    175
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "in"
+  },
+  "PowerConnection": {
+   "p": [
+    0,
+    540,
+    920
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_HadronCollider_C": {
+  "FGPipeConnectionFactory": {
+   "p": [
+    800,
+    -1190,
+    175
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "in"
+  },
+  "Input0": {
+   "p": [
+    1600,
+    -1100,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input1": {
+   "p": [
+    1200,
+    -1100,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output0": {
+   "p": [
+    1400,
+    1110,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "PowerInput": {
+   "p": [
+    1830,
+    -870,
+    620
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_IndustrialTank_C": {
+  "ConnectionAny0": {
+   "p": [
+    0,
+    600,
+    175
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  },
+  "ConnectionAny1": {
+   "p": [
+    0,
+    -600,
+    175
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  }
+ },
+ "Build_ManufacturerMk1_C": {
+  "Input0": {
+   "p": [
+    600,
+    -875,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input1": {
+   "p": [
+    200,
+    -875,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input2": {
+   "p": [
+    -200,
+    -875,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input3": {
+   "p": [
+    -600,
+    -875,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output0": {
+   "p": [
+    0,
+    800,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "PowerConnection": {
+   "p": [
+    840,
+    500,
+    1010
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_MinerMk1_C": {
+  "Output0": {
+   "p": [
+    0,
+    800,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "PowerInput": {
+   "p": [
+    130,
+    20,
+    1800
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_MinerMk2_C": {
+  "Output0": {
+   "p": [
+    0,
+    800,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "PowerInput": {
+   "p": [
+    140,
+    20,
+    1800
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_MinerMk3_C": {
+  "Output0": {
+   "p": [
+    0,
+    800,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "PowerInput": {
+   "p": [
+    140,
+    20,
+    1800
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_OilPump_C": {
+  "FGPipeConnectionFactory": {
+   "p": [
+    0,
+    760,
+    175
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "in"
+  },
+  "PowerInput": {
+   "p": [
+    100,
+    -420,
+    1660
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_OilRefinery_C": {
+  "Input0": {
+   "p": [
+    200,
+    900,
+    100
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output1": {
+   "p": [
+    200,
+    -900,
+    100
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "PipeInputFactory": {
+   "p": [
+    -200,
+    900,
+    175
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "in"
+  },
+  "PipeOutputFactory": {
+   "p": [
+    -200,
+    -900,
+    175
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "out"
+  },
+  "PowerConnection": {
+   "p": [
+    0,
+    -970,
+    1870
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_Packager_C": {
+  "Input0": {
+   "p": [
+    0,
+    -300,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output1": {
+   "p": [
+    0,
+    300,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "PipeInputFactory": {
+   "p": [
+    0,
+    -380,
+    375
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "in"
+  },
+  "PipeOutputFactory": {
+   "p": [
+    0,
+    350,
+    375
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "out"
+  },
+  "PowerConnection": {
+   "p": [
+    220,
+    -50,
+    1070
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_PipeStorageTank_C": {
+  "ConnectionAny0": {
+   "p": [
+    0,
+    200,
+    175
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  },
+  "ConnectionAny1": {
+   "p": [
+    0,
+    -200,
+    175
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  }
+ },
+ "Build_PipelineJunction_Cross_C": {
+  "Connection0": {
+   "p": [
+    -100,
+    0,
+    0
+   ],
+   "d": [
+    1,
+    0,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  },
+  "Connection1": {
+   "p": [
+    100,
+    0,
+    0
+   ],
+   "d": [
+    -1,
+    0,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  },
+  "Connection2": {
+   "p": [
+    0,
+    100,
+    0
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  },
+  "Connection3": {
+   "p": [
+    0,
+    -100,
+    0
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  }
+ },
+ "Build_PipelineJunction_T_C": {
+  "Connection0": {
+   "p": [
+    -100,
+    0,
+    0
+   ],
+   "d": [
+    1,
+    0,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  },
+  "Connection1": {
+   "p": [
+    100,
+    0,
+    0
+   ],
+   "d": [
+    -1,
+    0,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  },
+  "Connection2": {
+   "p": [
+    0,
+    -100,
+    0
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  }
+ },
+ "Build_PipelinePumpMk2_C": {
+  "Connection0": {
+   "p": [
+    0,
+    0,
+    0
+   ],
+   "d": [
+    1,
+    0,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  },
+  "Connection1": {
+   "p": [
+    0,
+    0,
+    0
+   ],
+   "d": [
+    -1,
+    0,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  },
+  "PowerInput": {
+   "p": [
+    120,
+    -140,
+    50
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_PipelinePump_C": {
+  "Connection0": {
+   "p": [
+    0,
+    0,
+    0
+   ],
+   "d": [
+    1,
+    0,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  },
+  "Connection1": {
+   "p": [
+    0,
+    0,
+    0
+   ],
+   "d": [
+    -1,
+    0,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  },
+  "PowerInput": {
+   "p": [
+    180,
+    50,
+    110
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_QuantumEncoder_C": {
+  "Input1": {
+   "p": [
+    200,
+    -2460,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input2": {
+   "p": [
+    -200,
+    -2460,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input3": {
+   "p": [
+    -600,
+    -2100,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output0": {
+   "p": [
+    -200,
+    2100,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "PipeInput1": {
+   "p": [
+    600,
+    -2090,
+    175
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "in"
+  },
+  "PipeOutput1": {
+   "p": [
+    200,
+    2160,
+    175
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "out"
+  },
+  "PowerInput": {
+   "p": [
+    860,
+    -2030,
+    480
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_ResourceSink_C": {
+  "Input0": {
+   "p": [
+    0,
+    500,
+    100
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "FGPowerConnection": {
+   "p": [
+    -360,
+    -320,
+    900
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_SmelterMk1_C": {
+  "Input0": {
+   "p": [
+    0,
+    -300,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output2": {
+   "p": [
+    0,
+    200,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "PowerConnection": {
+   "p": [
+    220,
+    -310,
+    480
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_SpaceElevator_C": {
+  "Input1": {
+   "p": [
+    1800,
+    -2000,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input3": {
+   "p": [
+    1200,
+    -2000,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input4": {
+   "p": [
+    1200,
+    2000,
+    100
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input5": {
+   "p": [
+    1500,
+    2000,
+    100
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input6": {
+   "p": [
+    1800,
+    2000,
+    100
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  }
+ },
+ "Build_StorageContainerMk1_C": {
+  "Input0": {
+   "p": [
+    0,
+    -400,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output1": {
+   "p": [
+    0,
+    400,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  }
+ },
+ "Build_StorageContainerMk2_C": {
+  "Input0": {
+   "p": [
+    0,
+    -400,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Input1": {
+   "p": [
+    0,
+    -400,
+    500
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output1": {
+   "p": [
+    0,
+    400,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "Output2": {
+   "p": [
+    0,
+    400,
+    500
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  }
+ },
+ "Build_TrainDockingStationLiquid_C": {
+  "PipeFactoryInput0": {
+   "p": [
+    -300,
+    1600,
+    175
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "in"
+  },
+  "PipeFactoryInput1": {
+   "p": [
+    -300,
+    1600,
+    575
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "in"
+  },
+  "PipeFactoryOutput1": {
+   "p": [
+    300,
+    1600,
+    575
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "out"
+  }
+ },
+ "Build_TrainDockingStation_C": {
+  "Input1": {
+   "p": [
+    -300,
+    1600,
+    500
+   ],
+   "d": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "belt",
+   "io": "in"
+  },
+  "Output0": {
+   "p": [
+    300,
+    1600,
+    100
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  },
+  "Output1": {
+   "p": [
+    300,
+    1600,
+    500
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "belt",
+   "io": "out"
+  }
+ },
+ "Build_Valve_C": {
+  "Connection0": {
+   "p": [
+    0,
+    0,
+    0
+   ],
+   "d": [
+    1,
+    0,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  },
+  "Connection1": {
+   "p": [
+    0,
+    0,
+    0
+   ],
+   "d": [
+    -1,
+    0,
+    0
+   ],
+   "kind": "pipe",
+   "io": "any"
+  }
+ },
+ "Build_WaterPump_C": {
+  "FGPipeConnectionFactory": {
+   "p": [
+    0,
+    -460,
+    240
+   ],
+   "d": [
+    0,
+    1,
+    0
+   ],
+   "kind": "pipe",
+   "io": "in"
+  },
+  "PowerConnection": {
+   "p": [
+    -590,
+    320,
+    1050
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_PowerPoleMk1_C": {
+  "PowerConnection": {
+   "p": [
+    0,
+    0,
+    700
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_PowerPoleMk2_C": {
+  "PowerConnection": {
+   "p": [
+    0,
+    0,
+    760
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_ElevatorFloorStop_C": {
+  "PowerInput": {
+   "p": [
+    420,
+    -180,
+    320
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_PipeHyperStart_C": {
+  "PowerInput": {
+   "p": [
+    -180,
+    0,
+    250
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_PowerPoleWallDouble_Mk2_C": {
+  "PowerConnection1": {
+   "p": [
+    70,
+    0,
+    0
+   ],
+   "kind": "power"
+  },
+  "PowerConnection2": {
+   "p": [
+    -70,
+    0,
+    0
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_PowerPoleWall_C": {
+  "PowerConnection": {
+   "p": [
+    80,
+    0,
+    0
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_PowerPoleWall_Mk2_C": {
+  "PowerConnection": {
+   "p": [
+    80,
+    0,
+    0
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_AlienPowerBuilding_C": {
+  "PowerConnection": {
+   "p": [
+    380,
+    1040,
+    470
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_PowerSwitch_C": {
+  "PowerConnection2": {
+   "p": [
+    80,
+    0,
+    300
+   ],
+   "kind": "power"
+  },
+  "PowerConnection1": {
+   "p": [
+    -80,
+    0,
+    300
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_PowerStorageMk1_C": {
+  "PowerConnection": {
+   "p": [
+    0,
+    -320,
+    1150
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_TrainStation_C": {
+  "PowerConnection": {
+   "p": [
+    -30,
+    -1660,
+    1880
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_FrackingSmasher_C": {
+  "FGPowerConnection1": {
+   "p": [
+    0,
+    -410,
+    1150
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_GeneratorGeoThermal_C": {
+  "PowerConnection": {
+   "p": [
+    -270,
+    490,
+    1040
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_PowerTower_C": {
+  "PowerConnection": {
+   "p": [
+    0,
+    0,
+    1210
+   ],
+   "kind": "power"
+  },
+  "PowerTowerConnection": {
+   "p": [
+    0,
+    610,
+    2450
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_PowerPoleWallDouble_C": {
+  "PowerConnection1": {
+   "p": [
+    70,
+    0,
+    0
+   ],
+   "kind": "power"
+  },
+  "PowerConnection2": {
+   "p": [
+    -70,
+    0,
+    0
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_StreetLight_C": {
+  "FGPowerConnection": {
+   "p": [
+    0,
+    -170,
+    950
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_PowerPoleWall_Mk3_C": {
+  "PowerConnection": {
+   "p": [
+    80,
+    0,
+    0
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_PowerPoleMk3_C": {
+  "PowerConnection": {
+   "p": [
+    0,
+    0,
+    880
+   ],
+   "kind": "power"
+  }
+ },
+ "Build_RadarTower_C": {
+  "FGPowerConnection": {
+   "p": [
+    110,
+    -350,
+    1730
+   ],
+   "kind": "power"
+  }
+ }
+}
