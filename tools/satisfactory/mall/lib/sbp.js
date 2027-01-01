@@ -229,7 +229,11 @@ class Blueprint {
     const xs = this.objects.map(o => o.transform.translation);
     const span = k => Math.max(...xs.map(v => v[k])) - Math.min(...xs.map(v => v[k]));
     // designer size in foundations (8 m); the game draws the placement box from it
-    const dims = { x: Math.max(1, Math.ceil(span('x') / 800)), y: Math.max(1, Math.ceil(span('y') / 800)), z: Math.max(1, Math.ceil(span('z') / 800)) };
+    // Designer size in foundations (8 m). It only matters when the blueprint is loaded back into a
+    // designer; a mall is bigger than any designer, so it is capped at 16 (what the server's upload check
+    // and the game's own files use at most). The real size goes in the return value.
+    const real = { x: Math.ceil(span('x') / 800), y: Math.ceil(span('y') / 800), z: Math.ceil(span('z') / 800) };
+    const dims = { x: Math.min(16, Math.max(4, real.x)), y: Math.min(16, Math.max(4, real.y)), z: Math.min(16, Math.max(4, real.z)) };
     const bp = {
       name: fileName,
       compressionInfo: { chunkHeaderVersion: 572662306, packageFileTag: 2653586369, maxUncompressedChunkContentSize: 131072, compressionAlgorithm: 3 },
@@ -243,7 +247,7 @@ class Blueprint {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, fileName + '.sbp'), Buffer.concat(parts));
     fs.writeFileSync(path.join(dir, fileName + '.sbpcfg'), Buffer.from(r.configFileBinary));
-    return { objects: all.length, buildings: this.objects.length, dims };
+    return { objects: all.length, buildings: this.objects.length, dims, real };
   }
 }
 

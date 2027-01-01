@@ -29,6 +29,7 @@ unlocked. So each tier comes out twice:
 | `plan.js` | Targets file -> spec. Works demand back from the shop rates to the ore, rounds machines up, runs every machine in a group at the same clock. Adds one plug-in belt per belt's worth of each raw input. |
 | `build.js` | Spec -> blueprint files (both versions, or `--variant standard\|alt`, `--bare` = no building). |
 | `lib/mall.js` | The factory: machines, shops, belts, lifts, splitters, mergers, power. See the drawing at the top. |
+| `lib/fluids.js` | Pipes: one network per fluid per floor. A header behind the machines feeds every pipe input, a header on the collector lane takes every pipe output, a pipe in the gap joins them, the two sides meet across the street past the last group, and fluids nobody on the floor makes (water, crude oil, nitrogen) come in through signed plug-in pipes (one per 600/min). |
 | `lib/arch.js` | The building: floors, glass street and roof, Full Frame Window walls, cyan light strips, signs, halo tower. |
 | `lib/parts.js` | Belt runs (straight pieces up to 48 m, or one smooth curve), lifts (split above 44 m), splitters/mergers. |
 | `lib/sbp.js` | The blueprint writer: clones real objects (`data/templates.json`), names them, links ports, wires power, writes the header (costs, recipe list, designer size). |
@@ -47,6 +48,7 @@ unlocked. So each tier comes out twice:
   "tiers": { "belt": 4, "lift": 4, "input": 4, "pipe": 2 },  // belt/lift Mk, plug-in belt Mk, pipe Mk
   "streetLength": 16000,               // cm of street per floor before the next group goes up a floor
   "inputs": [ { "item": "Desc_OreIron_C", "name": "Iron Ore", "rate": 470.75, "lines": 1, "fluid": false } ],
+  "liftColumns": 2,                    // optional: lift columns per atrium side (default: as few as fit, up to 4)
   "groups": [                          // one shop each, in any order (recipe order is worked out)
     { "item": "Desc_IronPlate_C", "name": "Iron Plate", "shop": true,
       "standard": { "recipe": "Recipe_IronPlate_C", "building": "Build_ConstructorMk1_C", "count": 8, "clock": 0.9056, "toShop": 40 },
@@ -68,7 +70,18 @@ stacked in recipe order. Raw inputs come in through conveyor-hole walls in the o
 what goes in and how much). Power: one Mk.3 pole per 9 machines, chained; plug your grid into the pole
 with the POWER IN sign.
 
+Fluids: groups joined by a fluid they make and eat (oil -> heavy oil residue -> fuel ...) are kept on one
+floor, because pipes stay on their floor. A group whose recipe makes only fluids has no shop. A sink
+group (`"building": "Build_ResourceSink_C"`, no recipe, `"ins": [[item, per minute]]`) gets fed like any
+machine and eats what it's given (use it for byproducts like Petroleum Coke).
+
+Tall malls: each shop's lifts need their own stretch of the atrium for their height. If one side's
+column is full, the planner adds columns (4 m more atrium each, up to 4), then gives stuck shops 8 m
+more street and plans again, until every lift has room.
+
 ## Not done yet
 
-* Fluids (pipes) and second outputs (byproducts) are skipped with a warning. Tier 5+ needs them.
+* A second SOLID output (a byproduct that isn't a fluid) isn't collected; the build warns. Turn it into
+  something else in the spec, or feed it to a sink group.
+* A fluid made faster than the floor uses it backs up (warned). Add a consumer or a packager + sink.
 * Placing a blueprint far bigger than the Mk.3 designer hasn't been tried in game yet.

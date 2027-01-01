@@ -90,6 +90,25 @@ for (const o of bp.objects) {
 }
 if (clips > 10) problems.push(`... ${clips} belts/lifts go through floors`);
 
+// two splitters/mergers/lifts in the same spot (they'd be built inside each other)
+{
+  const things = [];
+  for (const o of bp.objects) {
+    if (o.type !== 'SaveEntity') continue;
+    const c = cls(o), t = o.transform.translation;
+    if (/ConveyorAttachment/.test(c)) things.push({ o, x: t.x, y: t.y, z0: t.z - 100, z1: t.z + 100, r: 90 });
+    else if (/ConveyorLift/.test(c)) { const h = o.properties.mTopTransform.value.properties.Translation.value.z; things.push({ o, x: t.x, y: t.y, z0: Math.min(t.z, t.z + h) + 30, z1: Math.max(t.z, t.z + h) - 30, r: 90 }); }
+  }
+  let hits = 0;
+  for (let i = 0; i < things.length; i++) for (let j = i + 1; j < things.length; j++) {
+    const a = things[i], b = things[j];
+    if (Math.abs(a.x - b.x) < Math.min(a.r, b.r) && Math.abs(a.y - b.y) < Math.min(a.r, b.r) && a.z0 < b.z1 && b.z0 < a.z1) {
+      hits++; if (hits <= 10) problems.push('built inside each other: ' + a.o.instanceName.split('.').pop() + ' and ' + b.o.instanceName.split('.').pop() + ' at ' + [a.x, a.y, a.z0].map(Math.round));
+    }
+  }
+  if (hits > 10) problems.push(`... ${hits} pairs built inside each other`);
+}
+
 console.log(file, '\n designer size', bp.header.designerDimension, 'recipes', bp.header.recipeReferences.length, 'links', links);
 console.log(counts);
 console.log(problems.length ? problems.slice(0, 40).join('\n') + (problems.length > 40 ? `\n... ${problems.length} problems` : '') : 'no problems');
