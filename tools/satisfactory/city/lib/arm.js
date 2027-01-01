@@ -107,7 +107,7 @@ function buildArm(arm) {
     const drops = rep.lines.filter(l => l.side === s).map(l => l.drop);
     for (let y = y0 + 400; y < y1; y += T) for (const xc of [14800, 15600, 16400])
       if (drops.every(([dx, dy]) => Math.abs(dx - s * xc) > 500 || Math.abs(dy - y) > 500)) p.glass(s * xc, y, SKY - 100);
-    for (let y = y0 + 800; y < y1; y += 2400) if (mine.every(q => Math.abs(q.y - y) > 1000)) for (const xc of [14300, 16300]) for (const z of [0, 400]) p.add('Build_PillarMiddle_Concrete_C', { at: [s * xc, y, z], paint: { primary: C.white, secondary: C.cyan } });
+    for (let y = y0 + 800; y < y1; y += 2400) if (mine.every(q => Math.abs(q.y - y) > 1000)) for (const xc of [14300, 16300]) for (const z of [0, 400]) p.add('Build_PillarMiddle_Concrete_C', { at: [s * xc, y, z], paint: { slot: C.white } });
     for (let y = y0 + 800; y < y1; y += 2 * T) { p.strip(s * 14370, y, SKY - 150, [-s, 0, 0]); p.strip(s * 16770, y, SKY - 150, [s, 0, 0]); }
     p.label(s * 15600, yIn + 2000, 1400, [0, -1, 0], `${arm.title} SKYWAY\r\nraw resources to the mall`);
   }

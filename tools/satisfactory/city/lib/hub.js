@@ -1,8 +1,8 @@
 // hub.js: the middle of ACE City. A 336 m square with:
 //
 //   * a round white plaza (96 m radius) with the Central Exchange on it: three stepped round glass floors
-//     (white bands, cyan rings, like the malls' rotundas) under a 260 m spire: four white columns with amber
-//     strips round a glass core, three floating halos (the big one at the top), a beacon at the tip;
+//     (white bands, cyan rings, like the malls' rotundas) under a 260 m spire: a solid white shaft with
+//     glass slots and amber corner strips, three floating halos (the big one at the top), a glass lantern;
 //   * a black ring road round the plaza with a glowing centre line, and four avenues from it straight out
 //     to the four mall arms (each avenue ends at a mall's entrance rotunda);
 //   * a Resource Exchange pavilion on each corner, beside the intake bays of the two arms that meet there;
@@ -30,7 +30,7 @@ function buildHub(arms) {
   });
   p.ring(0, 0, ROAD1, ROAD1 + T, C.pave);                  // pavement ring to close the gap to the grid
   p.ring(0, 0, ROAD0, ROAD1, C.road);                      // ring road
-  p.disc(0, 0, PLAZA, C.white);                            // plaza
+  p.disc(0, 0, PLAZA, C.floor);                            // plaza
 
   // plaza pattern: four glass rays on the diagonals between the Exchange and the ring road, laid 3 cm
   // proud of the plaza floor (walkable, and they read as a pattern from the air)
@@ -74,49 +74,66 @@ function buildHub(arms) {
     }
     z += 1200;
     // the floor on top: a terrace ring out to this tier's wall, the next tier stands on it
-    p.disc(0, 0, R - 100, C.white, { top: z, glass: ti === tiers.length - 1 });
+    p.disc(0, 0, R - 100, C.floor, { top: z, glass: ti === tiers.length - 1 });
   });
   // the exchange's name over each doorway
   for (const [ux, uy] of [[1, 0], [0, 1], [-1, 0], [0, -1]])
     p.label(ux * (tiers[0] + 60), uy * (tiers[0] + 60), 900, [ux, uy, 0], 'ACE CITY\r\nCENTRAL EXCHANGE');
 
   // ---- the spire ----------------------------------------------------------------------------------
-  const SPIRE = 26000, base = z;
-  // glass core (8 m square) up to the top halo
-  for (let zz = base; zz < SPIRE - 2400; zz += 400)
-    for (const n of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]) p.wall(n[0] * 400, n[1] * 400, zz, n, (zz / 400) % 6 !== 5);
-  // four white columns at the corners with amber strips every 8 m, facing out diagonally
-  for (const [cx, cy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    const px = cx * 900, py = cy * 900, d = [cx * Math.SQRT1_2, cy * Math.SQRT1_2, 0];
-    for (let zz = base; zz < SPIRE; zz += 400) p.add('Build_PillarMiddle_Concrete_C', { at: [px, py, zz], paint: { primary: C.white, secondary: C.amber } });
-    for (let zz = base + 400; zz < SPIRE; zz += 800) p.strip(px + d[0] * 140, py + d[1] * 140, zz, d, C.amber);
-  }
+  // A solid white shaft (the first version was a glass core between four pillar columns, and in game
+  // only the columns showed: "bare frame columns"). 16 m square up to the middle halo, then 8 m square
+  // to the top; white FICSIT walls with a glass slot every fourth row and amber strips up each corner.
+  const SPIRE = 26000, base = z, STEP = 20000;
+  const shaft = (half, z0, z1) => {
+    const sides = [];
+    for (let u = -half + T / 2; u < half; u += T)
+      sides.push([u, -half, [0, -1, 0]], [u, half, [0, 1, 0]], [-half, u, [-1, 0, 0]], [half, u, [1, 0, 0]]);
+    for (let zz = z0; zz < z1; zz += 400) {
+      const glassRow = ((zz - z0) / 400) % 4 === 3;
+      for (const [x, y, n] of sides) p.wall(x, y, zz, n, glassRow);
+    }
+    // amber strips up the four corners, one every 8 m, facing out diagonally
+    for (const [cx, cy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const d = [cx * Math.SQRT1_2, cy * Math.SQRT1_2, 0];
+      for (let zz = z0 + 200; zz < z1; zz += 800) p.strip(cx * (half + 30), cy * (half + 30), zz, d, C.amber);
+    }
+    p.disc(0, 0, half, C.floor, { top: z1 }); // a lid where it steps in
+  };
+  shaft(800, base, STEP);
+  shaft(400, STEP, SPIRE);
   // halos: small, middle, and the big one at the top (like the reference picture)
   p.halo(0, 0, 14400, 2400);
   p.halo(0, 0, 20000, 3600);
   p.halo(0, 0, SPIRE - 1600, 6400);
   p.halo(0, 0, SPIRE - 2400, 4800, C.amber, false);
-  // the tip: a thin column and a beacon
-  for (let zz = SPIRE; zz < SPIRE + 4000; zz += 400) p.add('Build_PillarMiddle_Concrete_C', { at: [0, 0, zz], paint: { primary: C.white, secondary: C.cyan } });
-  for (const d of [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]]) p.strip(d[0] * 140, d[1] * 140, SPIRE + 3800, d);
+  // the tip: a short glass lantern with a beacon ring of cyan on top
+  for (let zz = SPIRE; zz < SPIRE + 1600; zz += 400)
+    for (const n of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]) p.wall(n[0] * 400, n[1] * 400, zz, n, zz < SPIRE + 1200);
+  p.glass(0, 0, SPIRE + 1600);
+  for (const d of [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]]) p.strip(d[0] * 430, d[1] * 430, SPIRE + 1400, d);
 
   // ---- Resource Exchange pavilions on the corners (beside the arms' intake bays) --------------------
+  // a 16 m glass cube: white walls on the corners, glass between, glass roof, cyan line round the top
   for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
     const cx = sx * (H - 1200), cy = sy * (H - 1200);
-    // four pillars, 12 m tall, and a glass roof over 16 m x 16 m
-    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let zz = 0; zz < 1200; zz += 400)
-      p.add('Build_PillarMiddle_Concrete_C', { at: [cx + dx * 700, cy + dy * 700, zz], paint: paint2() });
-    for (const dx of [-400, 400]) for (const dy of [-400, 400]) p.glass(cx + dx, cy + dy, 1250);
-    // cyan outline round the roof edge: two panels per side
-    for (const n of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const t of [-400, 400])
-      p.strip(cx + n[0] * 830 - n[1] * t, cy + n[1] * 830 + n[0] * t, 1150, [n[0], n[1], 0]);
+    for (const n of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const t of [-400, 400]) {
+      const x = cx + n[0] * 800 - n[1] * t, y = cy + n[1] * 800 + n[0] * t;
+      for (let zz = 0; zz < 1200; zz += 400) {
+        // ground row: one doorway per side; top row: white band
+        if (zz === 0 && t === 400) continue;
+        p.wall(x, y, zz, [n[0], n[1], 0], zz < 800);
+      }
+      p.strip(x + n[0] * 30, y + n[1] * 30, 1000, [n[0], n[1], 0]);
+    }
+    for (const dx of [-400, 400]) for (const dy of [-400, 400]) p.glass(cx + dx, cy + dy, 1200);
     const which = arms.filter(a => a.corner.some(([ax, ay]) => ax === sx && ay === sy)).map(a => a.title).join(' + ');
-    for (const f of [[sx, 0, 0], [0, sy, 0]]) p.label(cx + f[0] * 820, cy + f[1] * 820, 1000, f, 'RESOURCE EXCHANGE\r\n' + which);
+    for (const f of [[sx, 0, 0], [0, sy, 0]]) p.label(cx + f[0] * 830, cy + f[1] * 830, 1400, f, 'RESOURCE EXCHANGE\r\n' + which);
   }
 
   // ---- towers in the four hub quadrants, between the ring road and the edges (the skyline starts here) -
   for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
-    p.tower({ x: sx * 14000, y: sy * 6000, w: 1600, d: 2400, rows: 14, band: 3 });
+    p.tower({ x: sx * 14000, y: sy * 6000, w: 1600, d: 2400, rows: 14, band: 2 });
     p.tower({ x: sx * 6000, y: sy * 14000, r: 1000, rows: 18, band: 3, accent: C.amber });
   }
 
@@ -127,7 +144,5 @@ function buildHub(arms) {
   }
   return p;
 }
-
-function paint2() { return { primary: C.white, secondary: C.cyan }; }
 
 module.exports = { buildHub, PLAZA, ROAD1 };

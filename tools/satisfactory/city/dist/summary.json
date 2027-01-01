@@ -1,38 +1,44 @@
 [
  {
   "file": "ACE City 1 Hub",
-  "objects": 5124,
-  "buildings": 5124,
+  "objects": 5379,
+  "buildings": 5279,
   "size_m": [
    336,
    336,
-   304
+   280
   ],
-  "signs": 688,
-  "pieces": 4436,
+  "signs": 680,
+  "pieces": 4599,
   "costs": {
-   "Cement": 15163,
-   "SteelPlate": 2660,
-   "IronPlateReinforced": 1376,
-   "QuartzCrystal": 3440,
-   "Silica": 2172
+   "Cement": 15132,
+   "SteelPlate": 2406,
+   "IronPlateReinforced": 1360,
+   "QuartzCrystal": 3400,
+   "HighSpeedWire": 500,
+   "Wire": 200,
+   "IronRod": 200,
+   "Silica": 1916
   }
  },
  {
   "file": "ACE City 2 T1-2 arm (std)",
-  "objects": 2901,
-  "buildings": 2845,
+  "objects": 2885,
+  "buildings": 2773,
   "size_m": [
    344,
    448,
    16
   ],
-  "signs": 208,
-  "pieces": 2609,
+  "signs": 168,
+  "pieces": 2577,
   "costs": {
-   "Cement": 13045,
-   "IronPlateReinforced": 416,
-   "QuartzCrystal": 1040,
+   "Cement": 12745,
+   "IronPlateReinforced": 336,
+   "QuartzCrystal": 840,
+   "HighSpeedWire": 280,
+   "Wire": 112,
+   "IronRod": 112,
    "SteelPlateReinforced": 34,
    "SteelPlate": 282
   },
@@ -42,19 +48,22 @@
  },
  {
   "file": "ACE City 2 T1-2 arm (alts)",
-  "objects": 3017,
-  "buildings": 2961,
+  "objects": 2997,
+  "buildings": 2877,
   "size_m": [
    344,
    464,
    16
   ],
-  "signs": 226,
-  "pieces": 2707,
+  "signs": 178,
+  "pieces": 2671,
   "costs": {
-   "Cement": 13535,
-   "IronPlateReinforced": 452,
-   "QuartzCrystal": 1130,
+   "Cement": 13195,
+   "IronPlateReinforced": 356,
+   "QuartzCrystal": 890,
+   "HighSpeedWire": 320,
+   "Wire": 128,
+   "IronRod": 128,
    "SteelPlateReinforced": 34,
    "SteelPlate": 294
   },
@@ -64,19 +73,22 @@
  },
  {
   "file": "ACE City 3 T3-4 arm (std)",
-  "objects": 3584,
-  "buildings": 3424,
+  "objects": 3562,
+  "buildings": 3334,
   "size_m": [
    344,
    520,
    16
   ],
-  "signs": 276,
-  "pieces": 3068,
+  "signs": 224,
+  "pieces": 3030,
   "costs": {
-   "Cement": 15340,
-   "IronPlateReinforced": 552,
-   "QuartzCrystal": 1380,
+   "Cement": 14980,
+   "IronPlateReinforced": 448,
+   "QuartzCrystal": 1120,
+   "HighSpeedWire": 340,
+   "Wire": 136,
+   "IronRod": 136,
    "SteelPlateReinforced": 94,
    "SteelPlate": 388
   },
@@ -86,19 +98,22 @@
  },
  {
   "file": "ACE City 3 T3-4 arm (alts)",
-  "objects": 3721,
-  "buildings": 3567,
+  "objects": 3701,
+  "buildings": 3483,
   "size_m": [
    344,
    544,
    16
   ],
-  "signs": 285,
-  "pieces": 3205,
+  "signs": 237,
+  "pieces": 3169,
   "costs": {
-   "Cement": 16025,
-   "IronPlateReinforced": 570,
-   "QuartzCrystal": 1425,
+   "Cement": 15685,
+   "IronPlateReinforced": 474,
+   "QuartzCrystal": 1185,
+   "HighSpeedWire": 320,
+   "Wire": 128,
+   "IronRod": 128,
    "SteelPlateReinforced": 91,
    "SteelPlate": 418
   },
@@ -108,19 +123,22 @@
  },
  {
   "file": "ACE City 4 T5-6 arm (std)",
-  "objects": 4044,
-  "buildings": 3904,
+  "objects": 4018,
+  "buildings": 3802,
   "size_m": [
    344,
    592,
    16
   ],
-  "signs": 318,
-  "pieces": 3516,
+  "signs": 258,
+  "pieces": 3474,
   "costs": {
-   "Cement": 17580,
-   "IronPlateReinforced": 636,
-   "QuartzCrystal": 1590,
+   "Cement": 17180,
+   "IronPlateReinforced": 516,
+   "QuartzCrystal": 1290,
+   "HighSpeedWire": 380,
+   "Wire": 152,
+   "IronRod": 152,
    "SteelPlateReinforced": 82,
    "SteelPlate": 464
   },
@@ -132,19 +150,22 @@
  },
  {
   "file": "ACE City 4 T5-6 arm (alts)",
-  "objects": 3948,
-  "buildings": 3814,
+  "objects": 3922,
+  "buildings": 3712,
   "size_m": [
    344,
    584,
    16
   ],
-  "signs": 310,
-  "pieces": 3437,
+  "signs": 250,
+  "pieces": 3395,
   "costs": {
-   "Cement": 17185,
-   "IronPlateReinforced": 620,
-   "QuartzCrystal": 1550,
+   "Cement": 16785,
+   "IronPlateReinforced": 500,
+   "QuartzCrystal": 1250,
+   "HighSpeedWire": 380,
+   "Wire": 152,
+   "IronRod": 152,
    "SteelPlateReinforced": 79,
    "SteelPlate": 422
   },
@@ -158,19 +179,22 @@
  },
  {
   "file": "ACE City 5 T7-9 arm (std)",
-  "objects": 4973,
-  "buildings": 4673,
+  "objects": 4945,
+  "buildings": 4565,
   "size_m": [
    344,
    696,
    16
   ],
-  "signs": 390,
-  "pieces": 4133,
+  "signs": 326,
+  "pieces": 4089,
   "costs": {
-   "Cement": 20665,
-   "IronPlateReinforced": 780,
-   "QuartzCrystal": 1950,
+   "Cement": 20245,
+   "IronPlateReinforced": 652,
+   "QuartzCrystal": 1630,
+   "HighSpeedWire": 400,
+   "Wire": 160,
+   "IronRod": 160,
    "FicsiteMesh": 57,
    "TimeCrystal": 57,
    "SteelPlateReinforced": 99,
@@ -189,19 +213,22 @@
  },
  {
   "file": "ACE City 5 T7-9 arm (alts)",
-  "objects": 4832,
-  "buildings": 4542,
+  "objects": 4812,
+  "buildings": 4458,
   "size_m": [
    344,
    672,
    16
   ],
-  "signs": 377,
-  "pieces": 4020,
+  "signs": 329,
+  "pieces": 3984,
   "costs": {
-   "Cement": 20100,
-   "IronPlateReinforced": 754,
-   "QuartzCrystal": 1885,
+   "Cement": 19760,
+   "IronPlateReinforced": 658,
+   "QuartzCrystal": 1645,
+   "HighSpeedWire": 320,
+   "Wire": 128,
+   "IronRod": 128,
    "FicsiteMesh": 58,
    "TimeCrystal": 58,
    "AluminumPlate": 15,
@@ -222,21 +249,24 @@
  },
  {
   "file": "ACE City 6 District (place in all four corners)",
-  "objects": 8849,
-  "buildings": 8849,
+  "objects": 9824,
+  "buildings": 9690,
   "size_m": [
    352,
    352,
    200
   ],
-  "signs": 960,
-  "pieces": 7889,
+  "signs": 990,
+  "pieces": 8700,
   "costs": {
-   "Cement": 18816,
-   "IronPlateReinforced": 1920,
-   "QuartzCrystal": 4800,
-   "Silica": 6268,
-   "SteelPlate": 7440
+   "Cement": 22719,
+   "IronPlateReinforced": 1980,
+   "QuartzCrystal": 4950,
+   "HighSpeedWire": 670,
+   "Wire": 268,
+   "IronRod": 268,
+   "Silica": 5914,
+   "SteelPlate": 7086
   },
   "blocks": "twin park terrace towers towers towers towers plaza terrace park terrace park towers towers terrace park"
  }

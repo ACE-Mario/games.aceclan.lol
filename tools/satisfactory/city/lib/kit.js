@@ -5,10 +5,14 @@
 // maker (arch.js) and the same belt/lift pieces (parts.js), so the city and the malls come out of one
 // toolbox and look like one place.
 //
-// Only pieces the Tier 1-2 mall already uses are used here (polished concrete 8x1 foundations, glass
-// foundations, concrete walls, thin full-frame windows, concrete pillars, medium signs, Mk4+ belts and
-// lifts). A blueprint lists every build recipe inside it and the game refuses it until all are unlocked,
-// so anything that can place the mall can place the city.
+// Pieces: polished concrete 8x1 foundations, glass foundations, FICSIT walls (they take white paint;
+// concrete walls stay grey whatever colour they get), thin full-frame windows, concrete pillars under
+// the skyways, street lights, medium signs, Mk4+ belts and lifts. A blueprint lists every build recipe
+// inside it and the game refuses it until all are unlocked; all of these were unlocked in "Losers Inc"
+// on Jan 1 2027 (the street light is in the person's own "Steet Straight" blueprint).
+//
+// Paint is by swatch SLOT (see mall/lib/sbp.js: a blueprint can't carry custom colours, so the first
+// version came out in plain concrete). Sign colours are real colours: those do survive.
 //
 // Units: centimetres, x forward, y right, z up (Unreal). 800 cm = one foundation. Deck top is z = 0.
 'use strict';
@@ -23,19 +27,22 @@ const T = 800;                 // one foundation / wall width
 const H = 16800;               // half size of the hub square (42 foundations across)
 const LD = 35200;              // side of a skyline district square (44 foundations)
 
-// ---- paint (linear colours, the way the game's colour picker stores them) -------------------------
+// ---- paint ---------------------------------------------------------------------------------------
+// Pieces: swatch slots of the world it's placed in (names from mall/lib/sbp.js SLOT, or a swatch name).
+// Signs: real linear colours (cyan, amber, warm, dark).
 const C = {
-  white: [0.86, 0.88, 0.9],      // the malls' white
-  pave: [0.42, 0.44, 0.47],      // pavements and plazas: light grey
-  pad: [0.7, 0.72, 0.75],        // where a mall stands: paler, so the plot reads from the air
-  road: [0.018, 0.02, 0.024],    // roads: near black
-  lawn: [0.05, 0.16, 0.07],      // parks
+  white: 'white',                // walls and trims: the warm white slot (on FICSIT walls)
+  floor: 'SwatchDesc_Concrete_C',// plaza and tower floors: the Concrete swatch, the brightest look concrete has
+  pave: 'pad',                   // pavements: slate grey, so roads, pavement and plaza read apart
+  pad: 'white',                  // where a mall stands: warm white, so the plot reads from the air
+  road: 'road',                  // roads: black (same slot as the person's own asphalt roads)
+  lawn: 'lawn',                  // parks: olive green
   cyan: [0.0464, 1, 0.952],      // the light strips (same cyan as the malls)
   amber: [1, 0.42, 0.04],        // the spire's accent (the gold lines in the reference picture)
   warm: [1, 0.85, 0.6],          // lamp light
   dark: [0.01, 0.012, 0.015],    // sign backgrounds
 };
-const paint = c => ({ primary: c, secondary: C.cyan });
+const paint = slot => ({ slot });
 
 // quaternion for "turn about x by 90 degrees": stands a sign's face (local +y) straight up (+z)
 const FLAT = { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 };
@@ -114,20 +121,21 @@ class Plan {
   }
 
   /**
-   * Lamp post: two concrete pillars (8 m) with two warm glowing panels on top, back to back, lighting
-   * across the road (`across` = unit vector pointing over the road). No power needed: signs glow.
+   * Lamp post: a real Street Light, turned so its head leans over the road (`across` = unit vector
+   * pointing over the road). It lights once a power line reaches it (hook one pole per street; lights
+   * pass no power on). The first version stacked two Big Concrete Pillars here, which are 4 m blocks:
+   * in game they were the "random blocks" on the plaza.
    */
-  lamp(x, y, across, color = C.warm) {
-    for (const z of [0, 400]) this.add('Build_PillarMiddle_Concrete_C', { at: [x, y, z], paint: paint(C.white) });
-    this.strip(x + across[0] * 110, y + across[1] * 110, 750, across, color);
-    this.strip(x - across[0] * 110, y - across[1] * 110, 750, [-across[0], -across[1], 0], color);
+  lamp(x, y, across) {
+    const yaw = Math.atan2(across[1], across[0]) * 180 / Math.PI;
+    return this.add('Build_StreetLight_C', { at: [x, y, 0], yaw, paint: paint(C.white) });
   }
 
   // ---- walls and buildings --------------------------------------------------------------------------
   /** A straight wall piece (8 m wide, 4 m tall) whose face looks along `normal`, base at z. */
   wall(x, y, z, normal, glassy, color = C.white) {
     const yaw = Math.atan2(normal[1], normal[0]) * 180 / Math.PI; // a wall at yaw 0 runs along y (faces x)
-    return this.add(glassy ? 'Build_Wall_Window_Thin_8x4_01_C' : 'Build_Wall_Concrete_8x4_C', { at: [x, y, z], yaw, paint: paint(color) });
+    return this.add(glassy ? 'Build_Wall_Window_Thin_8x4_01_C' : 'Build_Wall_8x4_01_C', { at: [x, y, z], yaw, paint: paint(color) });
   }
 
   /**
@@ -143,11 +151,15 @@ class Plan {
   }
 
   /**
-   * A glass tower. Square (w x d, centred on x, y) or round (radius r). rows = 4 m storeys.
-   * Every `band` rows there's a white concrete band with a cyan strip on it; a floor inside every
-   * 4 storeys (so the glass isn't an empty box); a glass roof; optional halo ring on top.
+   * A tower in the reference style. Square (w x d, centred on x, y) or round (radius r); rows = 4 m.
+   * Every storey is two rows: a white FICSIT spandrel band, then a band of glass, with a floor at each
+   * storey, so from outside it reads as white stripes with lit glass between (the first version was
+   * all glass with a floor every 8 rows, and in game that looked like an empty skeleton frame).
+   * A cyan strip dashes along every other spandrel; the top two rows are a solid white crown with the
+   * roof on top; optional halo ring above.
    */
-  tower({ x, y, w = 2400, d = 2400, r = 0, rows = 20, band = 3, halo = false, accent = C.cyan, yaw = 0 }) {
+  tower({ x, y, w = 2400, d = 2400, r = 0, rows = 20, band = 2, halo = false, accent = C.cyan }) {
+    rows = Math.max(2, rows + (rows % 2));  // whole storeys
     const top = rows * 400;
     // the outline pieces: [x, y, normal] for each 8 m wall position round the tower
     let rim;
@@ -157,23 +169,26 @@ class Plan {
       for (let u = -w / 2 + T / 2; u < w / 2; u += T) { rim.push([x + u, y - d / 2, [0, -1, 0]]); rim.push([x + u, y + d / 2, [0, 1, 0]]); }
       for (let v = -d / 2 + T / 2; v < d / 2; v += T) { rim.push([x - w / 2, y + v, [-1, 0, 0]]); rim.push([x + w / 2, y + v, [1, 0, 0]]); }
     }
+    // `band` 2 = classic stripes; 3 = two glass rows per white one (lighter, for the tallest towers)
+    const solidRow = row => row >= rows - 2 || row % band === 0 && row > 0;
     for (let row = 0; row < rows; row++) {
-      const z = row * 400;
-      const solid = row % band === band - 1 || row === rows - 1; // white band (and a white parapet at the top)
+      const z = row * 400, solid = solidRow(row);
       rim.forEach(([px, py, n], i) => {
-        // ground floor: leave one opening each side so you can walk in
+        // ground floor: all glass, with a doorway every fourth piece so you can walk in
         if (row === 0 && i % 4 === 1) return;
         this.wall(px, py, z, n, !solid);
-        // glowing strip along every other band, a panel on every other wall piece, a little proud of the
-        // wall (each panel is a sign costing 5 quartz, so the strips are dashed to keep the city affordable)
-        if (solid && row % (band * 2) === band * 2 - 1 && i % 2 === 0) this.strip(px + n[0] * 30, py + n[1] * 30, z + 150, n, accent);
+        // glowing strip on every other white band, a panel on every other wall piece, a little proud of
+        // the wall (each panel is a sign costing 5 quartz, so the strips are dashed)
+        if (solid && row < rows - 2 && (row / band) % 2 === 1 && i % 2 === 0) this.strip(px + n[0] * 30, py + n[1] * 30, z + 200, n, accent);
+        if (row === rows - 1 && i % 2 === 0) this.strip(px + n[0] * 30, py + n[1] * 30, z + 200, n, accent); // crown line
       });
-      // a floor inside every 8 storeys (so the glass isn't an empty box) and the glass roof
-      if (row % 8 === 7 || row === rows - 1) {
-        const fz = z + 400;
-        if (r) this.disc(x, y, Math.max(T, r - 100), C.white, { top: fz, glass: row === rows - 1 });
+      // a floor at the top of every white band (each storey), and the roof
+      if (solid && row !== rows - 2) {
+        const fz = z + (row === rows - 1 ? 400 : 0);
+        const roof = row === rows - 1;
+        if (r) this.disc(x, y, Math.max(T, r - 100), C.floor, { top: fz, glass: roof });
         else for (let u = -w / 2 + T / 2; u < w / 2; u += T) for (let v = -d / 2 + T / 2; v < d / 2; v += T) {
-          if (row === rows - 1) this.glass(x + u, y + v, fz); else this.tile(x + u, y + v, C.white, { top: fz });
+          if (roof) this.glass(x + u, y + v, fz); else this.tile(x + u, y + v, C.floor, { top: fz });
         }
       }
     }
@@ -183,7 +198,7 @@ class Plan {
 
   /** A floating halo: a ring of glowing panels facing out, with a thin glass walkway ring inside it. */
   halo(cx, cy, z, R, color = C.cyan, walk = true) {
-    if (walk) this.ring(cx, cy, R - T, R, C.white, { top: z + 50, glass: true });
+    if (walk) this.ring(cx, cy, R - T, R, C.floor, { top: z + 50, glass: true });
     const n = Math.ceil(2 * Math.PI * R / 600); // a panel every 6 m
     for (let i = 0; i < n; i++) {
       const a = i / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
@@ -201,13 +216,14 @@ class Plan {
   }
 
   /**
-   * Alignment marker where two city blueprints meet: a white post with an arrow sign facing each way.
-   * Place the next piece so its matching marker stands on the same spot.
+   * Alignment marker where two city blueprints meet: a street light with a cyan sign facing each way
+   * and a cyan cross on the deck. Place the next piece so its matching marker stands on the same spot.
    */
   align(x, y, text, facing) {
-    for (const z of [0, 400, 800]) this.add('Build_PillarMiddle_Concrete_C', { at: [x, y, z], paint: paint(C.white) });
-    this.label(x + facing[0] * 110, y + facing[1] * 110, 1000, facing, text, { fg: C.dark, bg: C.cyan });
-    this.label(x - facing[0] * 110, y - facing[1] * 110, 1000, [-facing[0], -facing[1], 0], text, { fg: C.dark, bg: C.cyan });
+    this.lamp(x, y, facing);
+    this.mark(x, y, 0); this.mark(x, y, 90);
+    this.label(x + facing[0] * 40, y + facing[1] * 40, 300, facing, text, { fg: C.dark, bg: C.cyan });
+    this.label(x - facing[0] * 40, y - facing[1] * 40, 300, [-facing[0], -facing[1], 0], text, { fg: C.dark, bg: C.cyan });
   }
 
   /** Write the .sbp/.sbpcfg pair. */

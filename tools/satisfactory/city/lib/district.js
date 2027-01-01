@@ -65,13 +65,13 @@ function buildDistrict() {
       // two round towers, one square, halos on the round ones
       p.tower({ x: cx - 1600, y: cy + 1600, r: 1600, rows: 46, band: 3, halo: true });
       p.tower({ x: cx + 1600, y: cy - 1600, r: 1600, rows: 38, band: 3, halo: true, accent: C.amber });
-      p.tower({ x: cx + 2000, y: cy + 2000, w: 1600, d: 1600, rows: 24, band: 4 });
+      p.tower({ x: cx + 2000, y: cy + 2000, w: 1600, d: 1600, rows: 24, band: 2 });
     } else if (b.kind === 'towers') {
       const round = rand() < 0.4;
       const main = rows(12, 40, near);
       if (round) p.tower({ x: cx - 800, y: cy - 800, r: 1600 + 400 * Math.floor(rand() * 2), rows: main, band: 3, halo: main > 30 });
       else p.tower({ x: cx - 800, y: cy - 800, w: 3200, d: 2400, rows: main, band: 3, halo: main > 30 });
-      p.tower({ x: cx + 2000, y: cy + 2000, w: 1600, d: 1600, rows: rows(6, 22, near), band: 4, accent: rand() < 0.3 ? C.amber : C.cyan });
+      p.tower({ x: cx + 2000, y: cy + 2000, w: 1600, d: 1600, rows: rows(6, 22, near), band: 2, accent: rand() < 0.3 ? C.amber : C.cyan });
       if (rand() < 0.5) p.tower({ x: cx + 2000, y: cy - 2400, w: 1600, d: 1600, rows: rows(5, 14, near), band: 2 });
     } else if (b.kind === 'terrace') {
       // stepped white terraces: three floors of glass, each smaller, glass roof on each step
@@ -90,7 +90,7 @@ function buildDistrict() {
       }
     } else if (b.kind === 'plaza') {
       // a glass disc, a ring of lamps, and a small round glass pavilion in the middle
-      p.disc(cx, cy, 2800, C.white, { top: 3, glass: true });
+      p.disc(cx, cy, 2800, C.floor, { top: 3, glass: true });
       for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; p.lamp(cx + 3200 * Math.cos(a), cy + 3200 * Math.sin(a), [-Math.cos(a), -Math.sin(a), 0]); }
       p.tower({ x: cx, y: cy, r: 1000, rows: 2, band: 2 });
     } else {
