@@ -18,7 +18,6 @@
 //   * Roof: glass foundations over the top floor and atrium.
 //   * Tower: concrete pillars rising past the roof at the far end with a ring of cyan signs (the halo).
 'use strict';
-const { X } = require('./mall');
 
 // paint (linear colour, like the game's colour picker stores it)
 const WHITE = { primary: [0.86, 0.88, 0.9], secondary: [0.0464, 1, 0.952] };
@@ -66,7 +65,7 @@ function tiles(a, b) { const out = []; for (let c = a + T / 2; c - T / 2 < b - 1
  * Add the building to a mall. m = what buildMall returned. Returns a small report.
  */
 function buildArch(m, spec) {
-  const { bp, floors, groups } = m;
+  const { bp, floors, groups, X } = m; // X: this build's street layout (atrium width grows with lift columns)
   const rep = { pieces: 0 };
   const add = (cls, o) => { rep.pieces++; return bp.add(cls, o); };
 
@@ -89,7 +88,9 @@ function buildArch(m, spec) {
         add('Build_Foundation_ConcretePolished_8x1_C', { at: [s * xc, yc, fz], paint: WHITE });
       // outer wall: concrete bottom row, Full Frame Windows above. A plug-in belt on this floor and side
       // gets a conveyor-hole wall centred on it (pushed 10 cm out so it never fights the wall behind it).
-      const plugs = groups.filter(g => g.raw && g.floor === f && g.side === s && g.plugPoint);
+      // belt plug-ins (raw groups) and pipe plug-ins (water, oil... from lib/fluids.js)
+      const plugs = [...groups.filter(g => g.raw && g.floor === f && g.side === s && g.plugPoint),
+        ...((m.report && m.report.fluidPlugs) || []).filter(p => p.floor === f && p.side === s)];
       const rows = Math.round(f.height / 400);
       for (const yc of ycs) for (let r = 0; r < rows; r++) {
         const z = slabTop + r * 400;
@@ -112,7 +113,7 @@ function buildArch(m, spec) {
       }
     }
     // the street: ground floor = polished concrete across the atrium; upper floors = 16 m glass walkway
-    if (f.i === 0) { for (const xc of [-800, 0, 800]) for (const yc of ycs) add('Build_Foundation_ConcretePolished_8x1_C', { at: [xc, yc, fz], paint: { primary: [0.12, 0.13, 0.15] } }); }
+    if (f.i === 0) { for (const xc of tiles(-X.slabEdge, X.slabEdge)) for (const yc of ycs) add('Build_Foundation_ConcretePolished_8x1_C', { at: [xc, yc, fz], paint: { primary: [0.12, 0.13, 0.15] } }); }
     else for (const xc of [-400, 400]) for (const yc of ycs) add('Build_FoundationGlass_01_C', { at: [xc, yc, fz], paint: WHITE });
     // end walls (walls run along x here: yaw 90). Ground floor street stays open at the entrance (Y0).
     const span = Math.max(f['wall-1'], f['wall1']);
