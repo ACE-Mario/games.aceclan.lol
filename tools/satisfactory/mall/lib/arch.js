@@ -9,7 +9,7 @@
 //   * Slabs: polished concrete 8x1 foundations from the slab edge (|x| = 1200) out to each floor's outer wall.
 //   * Street: polished concrete on the ground floor, a 16 m wide glass walkway down the middle on every
 //     floor above (the lifts stand in the open 4 m gaps either side of it).
-//   * Outer walls: white concrete at the bottom of each floor, then Full Frame Windows to the ceiling.
+//   * Outer walls: a white FICSIT wall at the bottom of each floor, then Full Frame Windows to the ceiling.
 //     A raw-input plug-in gets a conveyor-hole wall where its belt pokes out.
 //   * End walls: Full Frame Windows across both ends, open at street level at the entrance end.
 //   * Light strips: signs with a glowing cyan face, side by side along each slab edge (atrium side and
@@ -19,13 +19,21 @@
 //   * Entrance rotunda: a tall round glass hall in front of the street (white bands at every floor line,
 //     cyan rings, a white column with the mall's name), two storeys taller than the roof.
 //   * Far end: a stepped half-round apse per floor with walk-out terraces; the halo tower (concrete
-//     pillars with a ring of cyan signs) rises through the middle of them.
+//     white wall shaft with a ring of cyan signs) rises through the middle of them.
 //   Round walls are 8 m pieces laid edge to edge on an arc (arc()); round floors are grid tiles plus a
 //   ring of turned tiles just inside the wall (disc()).
 'use strict';
 
-// paint (linear colour, like the game's colour picker stores it)
-const WHITE = { primary: [0.86, 0.88, 0.9], secondary: [0.0464, 1, 0.952] };
+// paint: swatch slots of the world the blueprint is placed in (see sbp.js: a blueprint can't carry
+// custom colours, so every piece points at a slot). WHITE = the warm white slot; FLOOR = the slate slot
+// for ground floors. Signs keep their own colours (those do survive), so CYAN/DARK stay real colours.
+const WHITE = { slot: 'white' };
+const FLOOR = { slot: 'pad' };
+// upper floor slabs: the Concrete swatch, the brightest concrete gets
+const SLAB = { slot: 'pave' };
+// solid walls are FICSIT walls, not concrete ones: concrete's texture darkens any paint, so a concrete
+// wall never looks white (and the Customizer's over-bright trick doesn't work on concrete walls either)
+const SOLID_WALL = 'Build_Wall_8x4_01_C';
 const CYAN = [0.0464, 1, 0.952];
 const DARK = [0.01, 0.012, 0.015];
 // icon ids (the game's icon library) for the raw resources, learned from the person's own signs
@@ -119,8 +127,8 @@ function buildArch(m, spec) {
       const wall = f['wall' + s];
       // slab
       for (const xc of tiles(X.slabEdge, wall)) for (const yc of ycs)
-        add('Build_Foundation_ConcretePolished_8x1_C', { at: [s * xc, yc, fz], paint: WHITE });
-      // outer wall: concrete bottom row, Full Frame Windows above. A plug-in belt on this floor and side
+        add('Build_Foundation_ConcretePolished_8x1_C', { at: [s * xc, yc, fz], paint: SLAB });
+      // outer wall: white FICSIT bottom row, Full Frame Windows above. A plug-in belt on this floor and side
       // gets a conveyor-hole wall centred on it (pushed 10 cm out so it never fights the wall behind it).
       // belt plug-ins (raw groups) and pipe plug-ins (water, oil... from lib/fluids.js)
       const plugs = [...groups.filter(g => g.raw && g.floor === f && g.side === s && g.plugPoint),
@@ -134,7 +142,7 @@ function buildArch(m, spec) {
         // floor reads as a white band with a ribbon of glass between (like the reference pictures); it
         // also saves a third of the windows' steel beams and silica
         const solid = r === 0 || (rows >= 3 && r === rows - 1);
-        add(solid ? 'Build_Wall_Concrete_8x4_C' : 'Build_Wall_Window_Thin_8x4_01_C', { at: [s * wall, yc, z], yaw: 0, paint: WHITE });
+        add(solid ? SOLID_WALL : 'Build_Wall_Window_Thin_8x4_01_C', { at: [s * wall, yc, z], yaw: 0, paint: WHITE });
       }
       for (const g of plugs) {
         if (!ycs.some(yc => Math.abs(g.plugPoint.y - yc) < 1)) throw new Error(g.name + ' plug-in is off the wall grid');
@@ -155,7 +163,7 @@ function buildArch(m, spec) {
       }
     }
     // the street: ground floor = polished concrete across the atrium; upper floors = 16 m glass walkway
-    if (f.i === 0) { for (const xc of tiles(-X.slabEdge, X.slabEdge)) for (const yc of ycs) add('Build_Foundation_ConcretePolished_8x1_C', { at: [xc, yc, fz], paint: { primary: [0.12, 0.13, 0.15] } }); }
+    if (f.i === 0) { for (const xc of tiles(-X.slabEdge, X.slabEdge)) for (const yc of ycs) add('Build_Foundation_ConcretePolished_8x1_C', { at: [xc, yc, fz], paint: FLOOR }); }
     else for (const xc of [-400, 400]) for (const yc of ycs) add('Build_FoundationGlass_01_C', { at: [xc, yc, fz], paint: WHITE });
     // end walls (walls run along x here: yaw 90). Ground floor street stays open at the entrance (Y0).
     const span = Math.max(f['wall-1'], f['wall1']);
@@ -164,7 +172,7 @@ function buildArch(m, spec) {
       for (let r = 0; r < Math.round(f.height / 400); r++) {
         // the entrance end opens into the rotunda: street level fully, the atrium void on every floor
         if (open && Math.abs(xc) < X.slabEdge && (f.i === 0 ? r < 2 : true)) continue;
-        add(r === 0 && Math.abs(xc) >= X.slabEdge ? 'Build_Wall_Concrete_8x4_C' : 'Build_Wall_Window_Thin_8x4_01_C', { at: [xc, yEnd, f.z + r * 400], yaw: 90, paint: WHITE });
+        add(r === 0 && Math.abs(xc) >= X.slabEdge ? SOLID_WALL : 'Build_Wall_Window_Thin_8x4_01_C', { at: [xc, yEnd, f.z + r * 400], yaw: 90, paint: WHITE });
       }
     }
     rep['span' + f.i] = span;
@@ -207,10 +215,10 @@ function buildArch(m, spec) {
     const rows = Math.round(f.height / 400);
     for (const g of segs) for (let r = 0; r < rows; r++) {
       const solid = r === 0 || (rows >= 3 && r === rows - 1);
-      add(solid ? 'Build_Wall_Concrete_8x4_C' : 'Build_Wall_Window_Thin_8x4_01_C', { at: [g.x, g.y, f.z + r * 400], yaw: g.yaw, paint: WHITE });
+      add(solid ? SOLID_WALL : 'Build_Wall_Window_Thin_8x4_01_C', { at: [g.x, g.y, f.z + r * 400], yaw: g.yaw, paint: WHITE });
     }
     // terrace floor (ground floor dark like the street), cyan strip round the outside
-    disc(add, f.i === 0 ? 'Build_Foundation_ConcretePolished_8x1_C' : 'Build_FoundationGlass_01_C', f.i === 0 ? { primary: [0.12, 0.13, 0.15] } : WHITE,
+    disc(add, f.i === 0 ? 'Build_Foundation_ConcretePolished_8x1_C' : 'Build_FoundationGlass_01_C', f.i === 0 ? FLOOR : WHITE,
       0, Y1, segs, f.z - 50, (x, y) => y > Y1 && clearTower(x, y));
     if (f.i > 0) for (const g of segs) { sign(bp, { at: [g.x + 28 * Math.cos(g.phi), g.y + 28 * Math.sin(g.phi), f.z - 50], facing: [Math.cos(g.phi), Math.sin(g.phi), 0], fg: CYAN, bg: CYAN }); rep.pieces++; }
     // where this floor reaches further than the one above, glass covers the step
@@ -219,9 +227,9 @@ function buildArch(m, spec) {
     disc(add, 'Build_FoundationGlass_01_C', WHITE, 0, Y1, segs, (up ? up.z : roofZ) - 50,
       (x, y) => y > Y1 && clearTower(x, y) && (!up || Math.hypot(x, y - Y1) > capR - T / 2));
   });
-  // the tower: four white concrete pillars up through the terraces, past the roof
-  for (let z = 0; z < towerH; z += 400) for (const [dx, dy] of [[-200, -200], [200, -200], [-200, 200], [200, 200]])
-    add('Build_PillarMiddle_Concrete_C', { at: [dx, towerY + dy, z], paint: WHITE });
+  // the tower: an 8 m square white shaft up through the terraces, past the roof, with a glass slot every
+  // fourth row (it used to be four concrete pillars, which in game read as a bare grey frame)
+  shaft(add, 0, towerY, 0, towerH);
   // halo: a ring of cyan signs round the tower top, facing out
   const R = 1400, haloZ = towerH - 600;
   for (let i = 0; i < 24; i++) {
@@ -240,14 +248,13 @@ function buildArch(m, spec) {
   for (const g of rsegs) for (let z = 0; z < rotTop; z += 400) {
     // the doorway: two storeys open where the ring crosses the street's line, facing away from the mall
     if (z < 800 && Math.abs(g.x) < 800 && g.y < rotC) continue;
-    add(bands.has(z) ? 'Build_Wall_Concrete_8x4_C' : 'Build_Wall_Window_Thin_8x4_01_C', { at: [g.x, g.y, z], yaw: g.yaw, paint: WHITE });
+    add(bands.has(z) ? SOLID_WALL : 'Build_Wall_Window_Thin_8x4_01_C', { at: [g.x, g.y, z], yaw: g.yaw, paint: WHITE });
   }
   for (const z of bands) if (z > 0) for (const g of rsegs) { sign(bp, { at: [g.x + 28 * Math.cos(g.phi), g.y + 28 * Math.sin(g.phi), z - 50], facing: [Math.cos(g.phi), Math.sin(g.phi), 0], fg: CYAN, bg: CYAN }); rep.pieces++; }
   const rsegsAll = arc(0, rotC, rotR, 0, 2 * Math.PI);
-  disc(add, 'Build_Foundation_ConcretePolished_8x1_C', { primary: [0.12, 0.13, 0.15] }, 0, rotC, rsegsAll, -50, (x, y) => y < Y0);
+  disc(add, 'Build_Foundation_ConcretePolished_8x1_C', FLOOR, 0, rotC, rsegsAll, -50, (x, y) => y < Y0);
   disc(add, 'Build_FoundationGlass_01_C', WHITE, 0, rotC, rsegsAll, rotTop - 50, (x, y) => y < Y0);
-  for (let z = 0; z < rotTop; z += 400) for (const [dx, dy] of [[-200, -200], [200, -200], [-200, 200], [200, 200]])
-    add('Build_PillarMiddle_Concrete_C', { at: [dx, rotC + dy, z], paint: WHITE });
+  shaft(add, 0, rotC, 0, rotTop); // the white column in the middle of the rotunda
   for (const [fx, fy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     sign(bp, { at: [fx * 430, rotC + fy * 430, 1000], facing: [fx, fy, 0], text: (spec.name || 'ACE MALL').toUpperCase(), fg: CYAN });
     rep.pieces++;
@@ -266,4 +273,13 @@ function buildArch(m, spec) {
   return rep;
 }
 
-module.exports = { buildArch, sign, CYAN, WHITE };
+/**
+ * A white 8 m square shaft (column) centred on (cx, cy) from z0 to z1: FICSIT walls facing out on all four
+ * sides, a glass row every fourth row, so it reads as a solid white column with lit slots.
+ */
+function shaft(add, cx, cy, z0, z1) {
+  for (let z = z0; z < z1; z += 400) for (const [nx, ny, yaw] of [[1, 0, 0], [-1, 0, 180], [0, 1, 90], [0, -1, 270]])
+    add(((z - z0) / 400) % 4 === 3 ? 'Build_Wall_Window_Thin_8x4_01_C' : SOLID_WALL, { at: [cx + nx * 400, cy + ny * 400, z], yaw, paint: WHITE });
+}
+
+module.exports = { buildArch, sign, shaft, CYAN, WHITE, SOLID_WALL };
