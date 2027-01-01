@@ -29,6 +29,9 @@ const ICON = { Desc_OreIron_C: 193, Desc_OreCopper_C: 198, Desc_Stone_C: 204, De
   Desc_OreGold_C: 200, Desc_OreBauxite_C: 199, Desc_LiquidOil_C: 202, power: 5 };
 
 const T = 800; // foundation / wall size
+// light strip spacing: a 2 m glowing sign every 4 m along each floor edge (a dashed cyan line; solid
+// strips would be thousands of signs on the big tiers, which costs frame rate)
+const STRIP = 400;
 
 /**
  * A sign. Built from the Medium (2 m x 1 m) sign the template came from; its face points along local +y.
@@ -102,7 +105,7 @@ function buildArch(m, spec) {
         rep.pieces++;
       }
       // light strips: glowing cyan signs along the slab edge on the atrium side and outside
-      if (f.i > 0) for (let y = Y0 + 100; y < Y1; y += 200) {
+      if (f.i > 0) for (let y = Y0 + 200; y < Y1; y += STRIP) {
         sign(bp, { at: [s * (X.slabEdge + 3), y, fz], facing: [-s, 0, 0], fg: CYAN, bg: CYAN });
         sign(bp, { at: [s * (wall + 28), y, fz], facing: [s, 0, 0], fg: CYAN, bg: CYAN });
         rep.pieces += 2;
@@ -134,7 +137,7 @@ function buildArch(m, spec) {
   for (const g of groups) {
     if (!g.box || g.skip) continue;
     const s = g.side, f = g.floor;
-    const rate = g.raw ? g.rate : (spec && spec.groups.find(x => x.item === g.item) || {})[m.variant] && spec.groups.find(x => x.item === g.item)[m.variant].toShop;
+    const rate = g.raw ? g.rate : g.toShop; // this instance's share of what the spec sends to the shop
     sign(bp, { at: [s * (X.slabEdge + 60), g.yc, f.z + 650], facing: [-s, 0, 0],
       text: g.name.toUpperCase() + (rate ? `\r\n${+rate.toFixed(1)}/min` : ''), icon: ICON[g.item] ?? -1 });
     rep.pieces++;
@@ -145,7 +148,7 @@ function buildArch(m, spec) {
   for (const s of [-1, 1]) for (const xc of tiles(0, top['wall' + s])) for (const yc of ycs)
     add('Build_FoundationGlass_01_C', { at: [s * xc, yc, roofZ - 50], paint: WHITE });
   // roof edge strip
-  for (let y = Y0 + 100; y < Y1; y += 200) for (const s of [-1, 1]) { sign(bp, { at: [s * (top['wall' + s] + 28), y, roofZ - 50], facing: [s, 0, 0], fg: CYAN, bg: CYAN }); rep.pieces++; }
+  for (let y = Y0 + 200; y < Y1; y += STRIP) for (const s of [-1, 1]) { sign(bp, { at: [s * (top['wall' + s] + 28), y, roofZ - 50], facing: [s, 0, 0], fg: CYAN, bg: CYAN }); rep.pieces++; }
 
   // ---- tower with a halo ring, at the far end of the street ----------------------------------------
   const towerY = Y1 + 1600, towerH = roofZ + 2400;
