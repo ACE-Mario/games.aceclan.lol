@@ -87,7 +87,11 @@ class Parts {
    */
   lift(base, dIn, height, dOut, opts = {}) {
     const cls = this.liftClass(opts.tier);
-    const yaw = yawOfDir(dIn);
+    // Measured in the person's own blueprints: a lift's bottom opening faces its local +x, so items
+    // going in travel along local -x (yaw = travel direction + 180), and items come out of the top
+    // travelling along the TOP's local +x. (Before Jan 1 this was the other way round: lifts were
+    // built back to front, linked fine but looked jammed into their belts in game.)
+    const yaw = yawOfDir(dIn) + 180;
     const rel = yawOfDir(dOut) - yaw;
     const MAXL = 4400;
     const n = Math.max(1, Math.ceil(Math.abs(height) / MAXL));
@@ -96,7 +100,8 @@ class Parts {
       const z0 = base.z + height * i / n, hh = height / n;
       const last = i === n - 1;
       const h = this.bp.add(cls, { at: [base.x, base.y, z0], yaw, paint: opts.paint });
-      const topYaw = last ? rel : 0;
+      // a lift stacked on this one takes the items in the way they came in: its top turns them round
+      const topYaw = last ? rel : 180;
       const tt = h.obj.properties.mTopTransform;
       const q = G.yawQ(topYaw);
       const quat = (name, v) => ({ type: 'StructProperty', name, propertyTagType: { name: 'StructProperty', children: [{ name: 'Quat', children: [{ name: '/Script/CoreUObject', children: [] }] }] }, value: v });

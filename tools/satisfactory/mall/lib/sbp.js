@@ -121,7 +121,10 @@ class Blueprint {
     o.transform = { rotation: opts.rotation || G.yawQ(opts.yaw || 0), translation: { x: at[0], y: at[1], z: at[2] }, scale3d: { x: 1, y: 1, z: 1 } };
     o.properties = o.properties || {};
     // build recipe: asked for > the one the template was built with (right by definition) > guessed
-    const tplRec = tpl.object.properties && tpl.object.properties.mBuiltWithRecipe && tpl.object.properties.mBuiltWithRecipe.value.pathName;
+    // (only when the template IS this class: a window cloned from the foundation pattern must not say
+    // it was built as a foundation, which is what every borrowed-pattern piece said before Jan 1)
+    const sameClass = tpl.object.typePath && tpl.object.typePath.split('.').pop() === cls;
+    const tplRec = sameClass && tpl.object.properties && tpl.object.properties.mBuiltWithRecipe && tpl.object.properties.mBuiltWithRecipe.value.pathName;
     const rec = opts.recipe || (tplRec && !opts.templateRecipeWrong ? tplRec.split('.').pop() : recipeForBuilding(cls));
     o.properties.mBuiltWithRecipe = P.obj('mBuiltWithRecipe', classPath(rec));
     o.properties.mCustomizationData = customization(opts.paint);
