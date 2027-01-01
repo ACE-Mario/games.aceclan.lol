@@ -64,9 +64,9 @@ places as soon as the malls do. The lights are glowing signs, so nothing needs p
 
 ## Costs
 
-Every foundation costs 5 concrete, and the city is about 18,000 of them, so the whole thing is roughly
-110,000 concrete (see `dist/summary.json` per file). Signs cost 5 quartz each; the strips and road marks are
-dashed to keep that near 20,000 quartz for everything. Place it piece by piece (the Dimensional Depot
+Every foundation costs 5 concrete and walls 2 each, so the whole city (hub, four std arms, the district four
+times) is about 157,000 concrete and 29,000 quartz crystal (signs cost 5 each; strips and road marks are
+dashed to keep that down). Per-file costs are in `dist/summary.json`. Place it piece by piece (the Dimensional Depot
 helps).
 
 ## Not done yet
