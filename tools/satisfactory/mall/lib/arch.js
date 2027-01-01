@@ -16,7 +16,12 @@
 //     outside), so every floor has a cyan line.
 //   * Signs: a name + rate sign over every shop, a plug-in sign at every raw input, one at the power plug.
 //   * Roof: glass foundations over the top floor and atrium.
-//   * Tower: concrete pillars rising past the roof at the far end with a ring of cyan signs (the halo).
+//   * Entrance rotunda: a tall round glass hall in front of the street (white bands at every floor line,
+//     cyan rings, a white column with the mall's name), two storeys taller than the roof.
+//   * Far end: a stepped half-round apse per floor with walk-out terraces; the halo tower (concrete
+//     pillars with a ring of cyan signs) rises through the middle of them.
+//   Round walls are 8 m pieces laid edge to edge on an arc (arc()); round floors are grid tiles plus a
+//   ring of turned tiles just inside the wall (disc()).
 'use strict';
 
 // paint (linear colour, like the game's colour picker stores it)
@@ -60,6 +65,35 @@ function sign(bp, { at, facing, text = ' ', fg = CYAN, bg = DARK, icon = -1, cls
 
 /** Whole 8 m tiles covering [a, b] (tile centres). */
 function tiles(a, b) { const out = []; for (let c = a + T / 2; c - T / 2 < b - 1; c += T) out.push(c); return out; }
+
+/**
+ * Round walls: 8 m wall pieces laid edge to edge on an arc around (cx, cy), from angle a0 to a1 (radians,
+ * 0 = +x, counter-clockwise). The radius is nudged up so the pieces meet exactly (chord = 8 m).
+ * Returns [{ x, y, yaw, phi, apo }] = each piece's centre (on the arc's inside edge line), its yaw (a
+ * wall at yaw 0 runs along y, so the tangent at angle phi is yaw phi), and the apothem.
+ */
+function arc(cx, cy, R, a0, a1) {
+  const n = Math.max(1, Math.ceil((a1 - a0) / (2 * Math.asin(Math.min(1, (T / 2) / R)))));
+  const d = (a1 - a0) / n, Rr = (T / 2) / Math.sin(d / 2), apo = Rr * Math.cos(d / 2);
+  const out = [];
+  for (let i = 0; i < n; i++) { const phi = a0 + (i + 0.5) * d; out.push({ x: cx + apo * Math.cos(phi), y: cy + apo * Math.sin(phi), yaw: phi * 180 / Math.PI, phi, apo }); }
+  return out;
+}
+
+/**
+ * A round floor: 8 m tiles on the world grid whose centres fall inside the circle (and pass keep(x, y)),
+ * plus one tile turned to face each arc piece just inside it, 5 cm lower, to fill the ragged edge.
+ */
+function disc(add, cls, paint, cx, cy, segs, z, keep = () => true) {
+  const apo = segs[0].apo;
+  for (let x = Math.floor((cx - apo) / T) * T + T / 2; x < cx + apo; x += T)
+    for (let y = Math.floor((cy - apo) / T) * T + T / 2; y < cy + apo; y += T)
+      if (Math.hypot(x - cx, y - cy) <= apo - T * 0.75 && keep(x, y)) add(cls, { at: [x, y, z], paint });
+  for (const g of segs) {
+    const x = cx + (g.apo - T / 2) * Math.cos(g.phi), y = cy + (g.apo - T / 2) * Math.sin(g.phi);
+    if (keep(x, y)) add(cls, { at: [x, y, z - 5], yaw: g.yaw, paint });
+  }
+}
 
 /**
  * Add the building to a mall. m = what buildMall returned. Returns a small report.
@@ -125,9 +159,11 @@ function buildArch(m, spec) {
     else for (const xc of [-400, 400]) for (const yc of ycs) add('Build_FoundationGlass_01_C', { at: [xc, yc, fz], paint: WHITE });
     // end walls (walls run along x here: yaw 90). Ground floor street stays open at the entrance (Y0).
     const span = Math.max(f['wall-1'], f['wall1']);
-    for (const [yEnd, open] of [[Y0, true], [Y1, false]]) for (const xc of tiles(-f['wall-1'], f['wall1'])) {
+    // (the far end Y1 has no flat wall: it opens into the round apse, see below)
+    for (const [yEnd, open] of [[Y0, true]]) for (const xc of tiles(-f['wall-1'], f['wall1'])) {
       for (let r = 0; r < Math.round(f.height / 400); r++) {
-        if (open && f.i === 0 && Math.abs(xc) < X.slabEdge && r < 2) continue;
+        // the entrance end opens into the rotunda: street level fully, the atrium void on every floor
+        if (open && Math.abs(xc) < X.slabEdge && (f.i === 0 ? r < 2 : true)) continue;
         add(r === 0 && Math.abs(xc) >= X.slabEdge ? 'Build_Wall_Concrete_8x4_C' : 'Build_Wall_Window_Thin_8x4_01_C', { at: [xc, yEnd, f.z + r * 400], yaw: 90, paint: WHITE });
       }
     }
@@ -159,19 +195,66 @@ function buildArch(m, spec) {
   // roof edge strip
   for (let y = Y0 + 200; y < Y1; y += 2 * STRIP) for (const s of [-1, 1]) { sign(bp, { at: [s * (top['wall' + s] + 28), y, roofZ - 50], facing: [s, 0, 0], fg: CYAN, bg: CYAN }); rep.pieces++; }
 
-  // ---- tower with a halo ring, at the far end of the street ----------------------------------------
-  const towerY = Y1 + 1600, towerH = roofZ + 2400;
+  // ---- the far end: a rounded apse, one stepped half-round terrace per floor ----------------------
+  // Each floor ends in a glass half-round as wide as the floor itself, so the rounded end steps in and
+  // out with the floors (like the long side). Inside: a walk-out terrace on every floor, and the halo
+  // tower rises through the middle of them.
+  const apseR = f => Math.max(f['wall-1'], f['wall1']);
+  const towerY = Y1 + Math.round(apseR(floors[0]) * 0.45 / T) * T, towerH = roofZ + 2400;
+  const clearTower = (x, y) => Math.abs(x) > 600 || Math.abs(y - towerY) > 600;
+  floors.forEach((f, i) => {
+    const segs = arc(0, Y1, apseR(f), 0, Math.PI);
+    const rows = Math.round(f.height / 400);
+    for (const g of segs) for (let r = 0; r < rows; r++) {
+      const solid = r === 0 || (rows >= 3 && r === rows - 1);
+      add(solid ? 'Build_Wall_Concrete_8x4_C' : 'Build_Wall_Window_Thin_8x4_01_C', { at: [g.x, g.y, f.z + r * 400], yaw: g.yaw, paint: WHITE });
+    }
+    // terrace floor (ground floor dark like the street), cyan strip round the outside
+    disc(add, f.i === 0 ? 'Build_Foundation_ConcretePolished_8x1_C' : 'Build_FoundationGlass_01_C', f.i === 0 ? { primary: [0.12, 0.13, 0.15] } : WHITE,
+      0, Y1, segs, f.z - 50, (x, y) => y > Y1 && clearTower(x, y));
+    if (f.i > 0) for (const g of segs) { sign(bp, { at: [g.x + 28 * Math.cos(g.phi), g.y + 28 * Math.sin(g.phi), f.z - 50], facing: [Math.cos(g.phi), Math.sin(g.phi), 0], fg: CYAN, bg: CYAN }); rep.pieces++; }
+    // where this floor reaches further than the one above, glass covers the step
+    const up = floors[i + 1];
+    const capR = up ? apseR(up) : 0;
+    disc(add, 'Build_FoundationGlass_01_C', WHITE, 0, Y1, segs, (up ? up.z : roofZ) - 50,
+      (x, y) => y > Y1 && clearTower(x, y) && (!up || Math.hypot(x, y - Y1) > capR - T / 2));
+  });
+  // the tower: four white concrete pillars up through the terraces, past the roof
   for (let z = 0; z < towerH; z += 400) for (const [dx, dy] of [[-200, -200], [200, -200], [-200, 200], [200, 200]])
     add('Build_PillarMiddle_Concrete_C', { at: [dx, towerY + dy, z], paint: WHITE });
-  // halo: 24 cyan signs in a ring around the tower top, facing out
+  // halo: a ring of cyan signs round the tower top, facing out
   const R = 1400, haloZ = towerH - 600;
   for (let i = 0; i < 24; i++) {
     const a = i / 24 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
     sign(bp, { at: [R * c, towerY + R * sn, haloZ], facing: [c, sn, 0], fg: CYAN, bg: CYAN });
     rep.pieces++;
   }
-  // a glass bridge from the roof to the tower base ring so you can walk out to it
-  for (let y = Y1 + T / 2; y < towerY - 200; y += T) add('Build_FoundationGlass_01_C', { at: [0, y, roofZ - 50], paint: WHITE });
+
+  // ---- the entrance: a tall glass rotunda in front of the street ------------------------------------
+  // A full circle as wide as the widest floor, standing in front of the entrance end and rising two
+  // storeys past the roof. White bands at every floor line, glass between, a cyan ring at each band, a
+  // dark round lobby floor, a glass dome-cap, and a white column in the middle with the mall's name.
+  const rotR = wmax + T, rotC = Y0 - rotR + T, rotTop = roofZ + 1600;
+  const rsegs = arc(0, rotC, rotR, 0, 2 * Math.PI).filter(g => g.y < Y0 - 50); // the bit inside the building is left out
+  const bands = new Set(floors.map(f => f.z).concat([rotTop - 400]));
+  for (const g of rsegs) for (let z = 0; z < rotTop; z += 400) {
+    // the doorway: two storeys open where the ring crosses the street's line, facing away from the mall
+    if (z < 800 && Math.abs(g.x) < 800 && g.y < rotC) continue;
+    add(bands.has(z) ? 'Build_Wall_Concrete_8x4_C' : 'Build_Wall_Window_Thin_8x4_01_C', { at: [g.x, g.y, z], yaw: g.yaw, paint: WHITE });
+  }
+  for (const z of bands) if (z > 0) for (const g of rsegs) { sign(bp, { at: [g.x + 28 * Math.cos(g.phi), g.y + 28 * Math.sin(g.phi), z - 50], facing: [Math.cos(g.phi), Math.sin(g.phi), 0], fg: CYAN, bg: CYAN }); rep.pieces++; }
+  const rsegsAll = arc(0, rotC, rotR, 0, 2 * Math.PI);
+  disc(add, 'Build_Foundation_ConcretePolished_8x1_C', { primary: [0.12, 0.13, 0.15] }, 0, rotC, rsegsAll, -50, (x, y) => y < Y0);
+  disc(add, 'Build_FoundationGlass_01_C', WHITE, 0, rotC, rsegsAll, rotTop - 50, (x, y) => y < Y0);
+  for (let z = 0; z < rotTop; z += 400) for (const [dx, dy] of [[-200, -200], [200, -200], [-200, 200], [200, 200]])
+    add('Build_PillarMiddle_Concrete_C', { at: [dx, rotC + dy, z], paint: WHITE });
+  for (const [fx, fy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    sign(bp, { at: [fx * 430, rotC + fy * 430, 1000], facing: [fx, fy, 0], text: (spec.name || 'ACE MALL').toUpperCase(), fg: CYAN });
+    rep.pieces++;
+  }
+  rep.footprint = { shape: 'street with a round rotunda at the entrance end (-y) and a stepped half-round apse at the far end (+y)',
+    rotunda: { cx: 0, cy: rotC, r: Math.round(rsegsAll[0].apo) }, street: { y0: Y0, y1: Y1, halfWidth: wmax },
+    apse: { cx: 0, cy: Y1, r: apseR(floors[0]) }, tower: { x: 0, y: towerY, height: towerH } };
 
   // ---- power plug sign at the first power pole ----------------------------------------------------
   if (m.report.power) {
