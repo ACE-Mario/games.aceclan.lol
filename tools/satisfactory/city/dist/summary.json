@@ -1,0 +1,243 @@
+[
+ {
+  "file": "ACE City 1 Hub",
+  "objects": 5124,
+  "buildings": 5124,
+  "size_m": [
+   336,
+   336,
+   304
+  ],
+  "signs": 688,
+  "pieces": 4436,
+  "costs": {
+   "Cement": 15163,
+   "SteelPlate": 2660,
+   "IronPlateReinforced": 1376,
+   "QuartzCrystal": 3440,
+   "Silica": 2172
+  }
+ },
+ {
+  "file": "ACE City 2 T1-2 arm (std)",
+  "objects": 2901,
+  "buildings": 2845,
+  "size_m": [
+   344,
+   448,
+   16
+  ],
+  "signs": 208,
+  "pieces": 2609,
+  "costs": {
+   "Cement": 13045,
+   "IronPlateReinforced": 416,
+   "QuartzCrystal": 1040,
+   "SteelPlateReinforced": 34,
+   "SteelPlate": 282
+  },
+  "lines": 3,
+  "fluids": [],
+  "length_m": 448
+ },
+ {
+  "file": "ACE City 2 T1-2 arm (alts)",
+  "objects": 3017,
+  "buildings": 2961,
+  "size_m": [
+   344,
+   464,
+   16
+  ],
+  "signs": 226,
+  "pieces": 2707,
+  "costs": {
+   "Cement": 13535,
+   "IronPlateReinforced": 452,
+   "QuartzCrystal": 1130,
+   "SteelPlateReinforced": 34,
+   "SteelPlate": 294
+  },
+  "lines": 3,
+  "fluids": [],
+  "length_m": 464
+ },
+ {
+  "file": "ACE City 3 T3-4 arm (std)",
+  "objects": 3584,
+  "buildings": 3424,
+  "size_m": [
+   344,
+   520,
+   16
+  ],
+  "signs": 276,
+  "pieces": 3068,
+  "costs": {
+   "Cement": 15340,
+   "IronPlateReinforced": 552,
+   "QuartzCrystal": 1380,
+   "SteelPlateReinforced": 94,
+   "SteelPlate": 388
+  },
+  "lines": 7,
+  "fluids": [],
+  "length_m": 520
+ },
+ {
+  "file": "ACE City 3 T3-4 arm (alts)",
+  "objects": 3721,
+  "buildings": 3567,
+  "size_m": [
+   344,
+   544,
+   16
+  ],
+  "signs": 285,
+  "pieces": 3205,
+  "costs": {
+   "Cement": 16025,
+   "IronPlateReinforced": 570,
+   "QuartzCrystal": 1425,
+   "SteelPlateReinforced": 91,
+   "SteelPlate": 418
+  },
+  "lines": 7,
+  "fluids": [],
+  "length_m": 544
+ },
+ {
+  "file": "ACE City 4 T5-6 arm (std)",
+  "objects": 4044,
+  "buildings": 3904,
+  "size_m": [
+   344,
+   592,
+   16
+  ],
+  "signs": 318,
+  "pieces": 3516,
+  "costs": {
+   "Cement": 17580,
+   "IronPlateReinforced": 636,
+   "QuartzCrystal": 1590,
+   "SteelPlateReinforced": 82,
+   "SteelPlate": 464
+  },
+  "lines": 6,
+  "fluids": [
+   "Crude Oil @ 21 m"
+  ],
+  "length_m": 592
+ },
+ {
+  "file": "ACE City 4 T5-6 arm (alts)",
+  "objects": 3948,
+  "buildings": 3814,
+  "size_m": [
+   344,
+   584,
+   16
+  ],
+  "signs": 310,
+  "pieces": 3437,
+  "costs": {
+   "Cement": 17185,
+   "IronPlateReinforced": 620,
+   "QuartzCrystal": 1550,
+   "SteelPlateReinforced": 79,
+   "SteelPlate": 422
+  },
+  "lines": 6,
+  "fluids": [
+   "Water @ 1 m",
+   "Crude Oil @ 45 m",
+   "Water @ 45 m"
+  ],
+  "length_m": 584
+ },
+ {
+  "file": "ACE City 5 T7-9 arm (std)",
+  "objects": 4973,
+  "buildings": 4673,
+  "size_m": [
+   344,
+   696,
+   16
+  ],
+  "signs": 390,
+  "pieces": 4133,
+  "costs": {
+   "Cement": 20665,
+   "IronPlateReinforced": 780,
+   "QuartzCrystal": 1950,
+   "FicsiteMesh": 57,
+   "TimeCrystal": 57,
+   "SteelPlateReinforced": 99,
+   "SteelPlate": 582,
+   "AluminumPlate": 16
+  },
+  "lines": 11,
+  "fluids": [
+   "Water @ 121 m",
+   "Crude Oil @ 165 m",
+   "Crude Oil @ 165 m",
+   "Water @ 469 m",
+   "Nitrogen Gas @ 469 m"
+  ],
+  "length_m": 696
+ },
+ {
+  "file": "ACE City 5 T7-9 arm (alts)",
+  "objects": 4832,
+  "buildings": 4542,
+  "size_m": [
+   344,
+   672,
+   16
+  ],
+  "signs": 377,
+  "pieces": 4020,
+  "costs": {
+   "Cement": 20100,
+   "IronPlateReinforced": 754,
+   "QuartzCrystal": 1885,
+   "FicsiteMesh": 58,
+   "TimeCrystal": 58,
+   "AluminumPlate": 15,
+   "SteelPlateReinforced": 94,
+   "SteelPlate": 600
+  },
+  "lines": 11,
+  "fluids": [
+   "Water @ 1 m",
+   "Water @ 45 m",
+   "Water @ 89 m",
+   "Crude Oil @ 153 m",
+   "Water @ 153 m",
+   "Water @ 397 m",
+   "Nitrogen Gas @ 397 m"
+  ],
+  "length_m": 672
+ },
+ {
+  "file": "ACE City 6 District (place in all four corners)",
+  "objects": 8849,
+  "buildings": 8849,
+  "size_m": [
+   352,
+   352,
+   200
+  ],
+  "signs": 960,
+  "pieces": 7889,
+  "costs": {
+   "Cement": 18816,
+   "IronPlateReinforced": 1920,
+   "QuartzCrystal": 4800,
+   "Silica": 6268,
+   "SteelPlate": 7440
+  },
+  "blocks": "twin park terrace towers towers towers towers plaza terrace park terrace park towers towers terrace park"
+ }
+]
