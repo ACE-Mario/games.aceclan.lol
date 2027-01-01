@@ -80,24 +80,45 @@ function buildMall(spec, variant, style) {
   const warn = m => report.warnings.push(m);
 
   // ---- 1. groups in recipe order --------------------------------------------------------------------
+  // Anything that makes more than one belt carries is split into several groups ("instances", ids
+  // item#1, item#2...), each with its own shop box, lifts and lines, so no belt is ever asked to carry
+  // more than it can. Raw inputs get one plug-in per belt's worth.
+  const beltMax = BELT_SPEED[tierNum(parts.tiers.belt)];
+  const inMax = BELT_SPEED[tierNum(parts.tiers.input || parts.tiers.belt)];
   const groups = [];
-  for (const inp of spec.inputs) groups.push({ id: inp.item, item: inp.item, name: inp.name, raw: true, rate: inp.rate, fluid: !!inp.fluid, lines: inp.lines || 1 });
+  for (const inp of spec.inputs) {
+    const n = inp.fluid ? 1 : Math.max(inp.lines || 1, Math.ceil(inp.rate / inMax - 1e-9));
+    for (let k = 0; k < n; k++) groups.push({ id: n > 1 ? inp.item + '#' + (k + 1) : inp.item, item: inp.item, name: inp.name, raw: true,
+      rate: inp.rate / n, share: 1 / n, fluid: !!inp.fluid, lines: 1 });
+  }
+  const isFluid = item => !!(RECIPES.items[item] && RECIPES.items[item].form === 'fluid');
   for (const g of spec.groups) {
     const v = g[variant] || (variant === 'alt' ? g.standard : null) || (g.recipe ? g : null);
     if (!v) continue;
     const r = RECIPES.recipes[v.recipe];
     if (!r) throw new Error('unknown recipe ' + v.recipe);
-    const per = 60 / r.time * (v.clock || 1);
-    groups.push({ id: g.item, item: g.item, name: g.name || RECIPES.items[g.item].name, recipe: v.recipe, building: v.building,
-      count: v.count, clock: v.clock || 1, shop: g.shop !== false, info: machineInfo(v.building),
-      ins: r.in.map(i => ({ item: i.item, rate: i.amount * per * v.count, fluid: RECIPES.items[i.item] && RECIPES.items[i.item].form === 'fluid' })),
-      outs: r.out.map(o => ({ item: o.item, rate: o.amount * per * v.count, fluid: RECIPES.items[o.item] && RECIPES.items[o.item].form === 'fluid' })) });
+    const per = 60 / r.time * (v.clock || 1);           // recipe runs a minute, per machine
+    const main = r.out.find(o => o.item === g.item) || r.out[0];
+    const perMachine = main.amount * per;
+    // how many instances: the fewest that keep every instance's main output on one belt
+    let k = 1;
+    if (!isFluid(main.item)) while (k < v.count && Math.ceil(v.count / k) * perMachine > beltMax + 1e-6) k++;
+    if (!isFluid(main.item) && perMachine > beltMax + 1e-6) warn(g.name + ': one machine makes more than a belt carries');
+    for (let j = 0; j < k; j++) {
+      const count = Math.floor(v.count / k) + (j < v.count % k ? 1 : 0);
+      groups.push({ id: k > 1 ? g.item + '#' + (j + 1) : g.item, item: g.item, name: g.name || RECIPES.items[g.item].name, recipe: v.recipe, building: v.building,
+        count, clock: v.clock || 1, share: count / v.count, shop: g.shop !== false, info: machineInfo(v.building), toShop: (v.toShop || 0) * count / v.count,
+        ins: r.in.map(i => ({ item: i.item, rate: i.amount * per * count, perMachine: i.amount * per, fluid: isFluid(i.item) })),
+        outs: r.out.map(o => ({ item: o.item, rate: o.amount * per * count, fluid: isFluid(o.item) })) });
+    }
   }
-  const byItem = new Map(groups.map(g => [g.item, g]));
+  const byId = new Map(groups.map(g => [g.id, g]));
+  const byItem = new Map();                 // item -> every group (instance) that makes it
+  for (const g of groups) { if (!byItem.has(g.item)) byItem.set(g.item, []); byItem.get(g.item).push(g); }
   for (const g of groups) for (const i of g.ins || []) if (!byItem.has(i.item)) throw new Error(g.name + ' needs ' + i.item + ' but nothing makes it');
   // topological order: a group comes after everything it eats
   const order = [], seen = new Set();
-  const visit = g => { if (seen.has(g.id)) return; seen.add(g.id); for (const i of g.ins || []) visit(byItem.get(i.item)); order.push(g); };
+  const visit = g => { if (seen.has(g.id)) return; seen.add(g.id); for (const i of g.ins || []) for (const src of byItem.get(i.item)) visit(src); order.push(g); };
   for (const g of groups) visit(g);
 
   // ---- 2. floors and sides --------------------------------------------------------------------------
@@ -110,7 +131,11 @@ function buildMall(spec, variant, style) {
     if (g.fluid) { warn(g.name + ': fluids are not routed yet, skipped'); g.skip = true; continue; }
     const pitch = g.raw ? RAWW : g.info.w + GAP;
     g.n = g.raw ? 0 : g.count;
-    g.width = Math.max(g.raw ? RAWW : g.n * pitch, 900);
+    // enough street for its own lift chain too (one lift per consumer floor side, 400 apart, plus the
+    // riser), so chains of neighbouring shops on this floor never overlap
+    const eaters = groups.filter(c => (c.ins || []).some(i => i.item === g.item && !i.fluid)).length;
+    const chainLen = 400 * (Math.ceil(Math.min(eaters * 2, eaters + 4) / byItem.get(g.item).length) + 1) + 500;
+    g.width = Math.max(g.raw ? RAWW : g.n * pitch, 900, chainLen);
     g.pitch = pitch;
     let side = fl.y['-1'] <= fl.y['1'] ? -1 : 1;
     if (fl.y[side] + g.width > maxLen && !g.raw) { fl = newFloor(); side = -1; }
@@ -211,23 +236,42 @@ function buildMall(spec, variant, style) {
       for (const o of g.info.outs.filter(o => o !== mainOut && o.kind === 'belt')) warn(g.name + ': second solid output ' + o.n + ' not routed');
       for (const o of g.outs.filter(o => o.fluid)) warn(g.name + ': fluid output ' + o.item + ' not routed');
     }
-    shopOf.set(g.item, { g, outComp: box.name + '.Output1', p: bout.p, d: bout.d, floor: f, side: s });
+    shopOf.set(g.id, { g, outComp: box.name + '.Output1', p: bout.p, d: bout.d, floor: f, side: s });
     report.shops.push({ name: g.name, floor: f.i, side: s < 0 ? 'west' : 'east', raw: !!g.raw, machines: g.n, building: g.building, recipe: g.recipe, clock: g.clock });
   }
 
+  // A shop's y must either line up with a machine's output (that machine feeds the final merger from
+  // behind) or stay 4 m clear of every output, or a chain merger would sit on top of the final merger.
+  function frontOk(g, y) {
+    if (g.raw) return true;
+    const out = g.info.outs.find(o => o.kind === 'belt');
+    if (!out) return true;
+    return g.machines.every(m => { const d = Math.abs(m.port(out.n).p.y - y); return d < 1 || d >= 400; });
+  }
+
   // ---- 4. who needs what: one bus line per (item, floor, side) ----------------------------------
-  const lines = new Map(); // key item|floor|side -> { item, floor, side, taps:[{machine, port, y}] }
+  // what an instance makes a minute and still has spare for the lines
+  const left = g => (g.raw ? g.rate : (g.outs.find(o => o.item === g.item) || g.outs[0]).rate) - (g.used || 0);
+  const lines = new Map(); // key source id|floor|side -> { item, floor, side, taps:[{machine, port, y}] }
   for (const f of floors) for (const g of f.groups) {
     if (g.raw) continue;
     const beltIns = g.info.ins.filter(p => p.kind === 'belt').sort((a, b) => a.n.localeCompare(b.n));
     const solids = g.ins.filter(i => !i.fluid);
     if (solids.length > beltIns.length) throw new Error(g.name + ': more solid inputs than the machine has');
     solids.forEach((ing, k) => {
-      const key = ing.item + '|' + f.i + '|' + g.side;
-      if (!lines.has(key)) lines.set(key, { item: ing.item, floor: f, side: g.side, taps: [], rate: 0 });
-      const L = lines.get(key);
-      L.rate += ing.rate;
-      for (const m of g.machines) L.taps.push({ m, port: beltIns[k].n, pp: m.port(beltIns[k].n) });
+      // each machine takes this item from the instance with the most left over (see step 1)
+      let last = null; // keep a group's machines on one source while it has enough (fewer lines)
+      for (const m of g.machines) {
+        const srcs = byItem.get(ing.item);
+        const src = last && left(last) >= ing.perMachine - 1e-6 ? last : srcs.reduce((a, b) => (left(b) > left(a) ? b : a));
+        last = src;
+        src.used = (src.used || 0) + ing.perMachine;
+        const key = src.id + '|' + f.i + '|' + g.side;
+        if (!lines.has(key)) lines.set(key, { item: ing.item, src: src.id, floor: f, side: g.side, taps: [], rate: 0 });
+        const L = lines.get(key);
+        L.rate += ing.perMachine;
+        L.taps.push({ m, port: beltIns[k].n, pp: m.port(beltIns[k].n) });
+      }
     });
     for (const ing of g.ins.filter(i => i.fluid)) warn(g.name + ': fluid input ' + ing.item + ' not routed');
   }
@@ -238,10 +282,8 @@ function buildMall(spec, variant, style) {
     // the line spans from where its crossover lands (chosen later, inside the source shop's y-range or
     // near it) to its last tap; reserve the full tap range plus the landing spot
     for (const L of mine) {
-      const src = shopOf.get(L.item);
       const ys = L.taps.map(t => t.pp.p.y);
       L.y0 = Math.min(...ys); L.y1 = Math.max(...ys);
-      L.src = src;
     }
     mine.sort((a, b) => a.y0 - b.y0);
     const slotEnds = [];
@@ -273,74 +315,80 @@ function buildMall(spec, variant, style) {
     crossings.some(c => c.y > y0 - 250 && c.y < y1 + 250 && c.z >= z0 && c.z <= z1);
   const lineList = [...lines.values()];
   const bySource = new Map();
-  for (const L of lineList) { if (!bySource.has(L.item)) bySource.set(L.item, []); bySource.get(L.item).push(L); }
+  for (const L of lineList) { if (!bySource.has(L.src)) bySource.set(L.src, []); bySource.get(L.src).push(L); }
 
   // sources in floor order, so the lifts of lower floors (which pass every floor above) are planned first
-  const sources = [...bySource].sort((a, b) => byItem.get(a[0]).floor.i - byItem.get(b[0]).floor.i);
+  const sources = [...bySource].sort((a, b) => byId.get(a[0]).floor.i - byId.get(b[0]).floor.i);
   for (const [item, ls] of sources) {
-    const g = byItem.get(item), f = g.floor, s = g.side;
+    const g = byId.get(item), f = g.floor, s = g.side;
     // each target line gets a lift; lifts stand 400 apart along +y starting at the shop
     const n = ls.length;
     const zTop = L => (L.side === s ? L.floor.cross : L.floor.cross2);
     const zHi = Math.max(...ls.map(zTop));
-    // Search a y where the whole chain of lifts fits. First choice: put the shop itself there (anywhere
-    // along its own machines, so the box belt goes straight across to the first lift); if no such y is
-    // free, the shop stays in the middle and its belt walks along the atrium edge to the chain.
-    const mid = g.y0 + g.width / 2;
-    const fits = (cand, from) => {
-      const y1 = cand + (n - 1) * 400;
-      const crossYs = ls.map((L, i) => ({ y: cand + i * 400, z: zTop(L), other: L.side !== s }));
-      const nearTap = ls.some((L, i) => L.taps.some(t => Math.abs(t.pp.p.y - (cand + i * 400)) < 350));
-      const walk = clash(s, Math.min(from, cand), Math.max(from, cand), f.port - 50, f.port + 50);
-      return !(nearTap || walk || clash(s, cand, y1, f.port, zHi) ||
-        crossYs.some(c => c.other && (columns.some(k => k.y0 - 250 < c.y && c.y < k.y1 + 250 && k.z0 <= c.z && c.z <= k.z1) || crossings.some(k => Math.abs(k.y - c.y) < 300 && Math.abs(k.z - c.z) < 100))));
+    // The shop's box sits at y = front, and its output belt goes straight across into the atrium there.
+    //   one line:  a lift right at the front, up to the crossover height.
+    //   more:      a short riser at the front lifts the belt to CHAIN height, then a splitter chain runs
+    //              along +y at that height, one lift per line, 400 apart. Nothing but the front itself
+    //              sits at the floor's belt height, so other shops' box belts never get blocked.
+    const zChain = f.port + 400;
+    const liftYs = cand => (n === 1 ? [cand] : ls.map((L, i) => cand + 400 * (i + 1)));
+    const reserveFor = cand => (n === 1
+      ? [{ side: s, y0: cand, y1: cand, z0: f.port - 50, z1: zHi }]
+      : [{ side: s, y0: cand, y1: cand, z0: f.port - 50, z1: zChain + 50 }, { side: s, y0: cand + 400, y1: cand + 400 * n, z0: zChain - 50, z1: zHi }]);
+    const fits = cand => {
+      if (!frontOk(g, cand)) return false;
+      const ys = liftYs(cand);
+      if (ls.some((L, i) => L.taps.some(t => Math.abs(t.pp.p.y - ys[i]) < 350))) return false; // landing lift would hit a tap
+      if (reserveFor(cand).some(c => clash(s, c.y0, c.y1, c.z0, c.z1))) return false;
+      // a line crossing the street passes over the other side's lane at its height
+      return !ls.some((L, i) => L.side !== s && (columns.some(k => k.side !== s && k.y0 - 250 < ys[i] && ys[i] < k.y1 + 250 && k.z0 <= zTop(L) && zTop(L) <= k.z1) ||
+        crossings.some(k => Math.abs(k.y - ys[i]) < 300 && Math.abs(k.z - zTop(L)) < 100)));
     };
-    let y = mid, ok = false;
-    const room = Math.max(0, g.width / 2 - 350);
-    for (let d = 0; d <= room && !ok; d += 100) for (const cand of d ? [mid - d, mid + d] : [mid]) if (!ok && fits(cand, cand)) { y = cand; ok = true; }
-    if (ok) placeShop(g, y); else placeShop(g, mid);
+    // the front can be anywhere along the group's own machines (that's where its box goes)
+    const mid = g.y0 + g.width / 2, room = Math.max(0, g.width / 2 - 350);
+    let front = mid, ok = false;
+    for (let d = 0; d <= room && !ok; d += 100) for (const cand of d ? [mid - d, mid + d] : [mid]) if (!ok && fits(cand)) { front = cand; ok = true; }
+    if (!ok) warn(g.name + ' (' + item + '): no free spot in the atrium for its lifts, they may overlap others');
+    placeShop(g, front);
     const src = shopOf.get(item);
-    for (let tries = 0; tries < 400 && !ok; tries++) {
-      const cand = g.yc + (tries % 2 ? 1 : -1) * Math.ceil(tries / 2) * 100;
-      if (fits(cand, g.yc)) { y = cand; ok = true; }
-    }
-    if (!ok) warn(item + ': no free spot in the atrium for its lifts');
-    columns.push({ side: s, y0: y, y1: y + (n - 1) * 400, z0: f.port, z1: zHi });
-    columns.push({ side: s, y0: Math.min(g.yc, y), y1: Math.max(g.yc, y), z0: f.port - 50, z1: f.port + 50 }); // belt from the box
-    ls.forEach((L, i) => { L.liftY = y + i * 400; if (L.side !== s) crossings.push({ y: L.liftY, z: zTop(L) }); });
+    columns.push(...reserveFor(front));
+    const ys = liftYs(front);
+    ls.forEach((L, i) => { L.liftY = ys[i]; if (L.side !== s) crossings.push({ y: L.liftY, z: zTop(L) }); });
 
-    // belts: box output -> (splitter chain) -> lifts
+    // belts: box output -> (riser -> splitter chain) -> lifts
     const street = toward(s);
-    let feed = { comp: src.outComp, p: src.p, d: src.d }; // d points at the street
-    // the box sits at g.yc; if the chain starts elsewhere, walk the belt along the atrium edge first
     const chainX = s * X.chain, liftX = s * X.liftCol;
-    ls.forEach((L, i) => {
-      const last = i === n - 1;
-      const ly = L.liftY;
-      let liftIn; // { comp, p, d } feeding the lift base
-      if (last) {
-        // belt from the current feed point to the lift base at (liftX, ly)
-        const base = V(liftX, ly, f.port);
-        const dIn = i === 0 && Math.abs(ly - g.yc) < 1 ? street : (i === 0 ? street : V(0, 1, 0));
-        liftIn = { to: base, d: dIn };
-      } else {
-        // splitter in the atrium at (chainX, ly), input coming from the box (first) or the previous splitter (+y)
-        const sp = parts.attachment('splitter', V(chainX, ly, f.port), i === 0 ? street : V(0, 1, 0));
+    if (n === 1) {
+      const base = V(liftX, front, f.port);
+      const lf = buildLift(ls[0], base, street);
+      parts.connect(src.outComp, src.p, src.d, lf.first, base, street);
+    } else {
+      const rBase = V(chainX, front, f.port);
+      const riser = parts.lift(rBase, street, zChain - f.port, V(0, 1, 0));
+      parts.connect(src.outComp, src.p, src.d, riser.first, rBase, street);
+      let feed = { comp: riser.last, p: riser.top, d: V(0, 1, 0) };
+      ls.forEach((L, i) => {
+        const ly = L.liftY;
+        if (i === n - 1) {
+          // last line: the chain bends over into its lift
+          const base = V(liftX, ly, zChain);
+          const lf = buildLift(L, base, V(0, 1, 0));
+          parts.connect(feed.comp, feed.p, feed.d, lf.first, base, V(0, 1, 0));
+          return;
+        }
+        const sp = parts.attachment('splitter', V(chainX, ly, zChain), V(0, 1, 0));
         const si = sp.port('Input1');
         parts.connect(feed.comp, feed.p, feed.d, sp.name + '.Input1', si.p, si.d);
         // the output toward the street feeds this lift; the +y output carries on to the next splitter
-        const names = ['Output1', 'Output2', 'Output3'].map(nm => sp.port(nm));
-        const toStreet = names.reduce((a, b) => (b.d.x * street.x > a.d.x * street.x ? b : a));
-        const onward = names.reduce((a, b) => (b.d.y > a.d.y ? b : a));
-        const base = V(liftX, ly, f.port);
+        const outs = ['Output1', 'Output2', 'Output3'].map(nm => sp.port(nm));
+        const toStreet = outs.reduce((a, b) => (b.d.x * street.x > a.d.x * street.x ? b : a));
+        const onward = outs.reduce((a, b) => (b.d.y > a.d.y ? b : a));
+        const base = V(liftX, ly, zChain);
         const lf = buildLift(L, base, toStreet.d);
         parts.connect(sp.name + '.' + toStreet.short, toStreet.p, toStreet.d, lf.first, base, toStreet.d);
         feed = { comp: sp.name + '.' + onward.short, p: onward.p, d: onward.d };
-        return;
-      }
-      const lf = buildLift(L, liftIn.to, liftIn.d);
-      parts.connect(feed.comp, feed.p, feed.d, lf.first, liftIn.to, liftIn.d);
-    });
+      });
+    }
 
     function buildLift(L, base, dIn) {
       const top = zTop(L);
@@ -357,8 +405,13 @@ function buildMall(spec, variant, style) {
     }
   }
 
-  // shops nothing else eats (the finished parts) go in the middle of their machines
-  for (const g of order) if (!g.skip && !g.box) placeShop(g, g.y0 + g.width / 2);
+  // shops nothing else eats (the finished parts) go as near the middle of their machines as they can
+  for (const g of order) if (!g.skip && !g.box) {
+    const mid = g.y0 + g.width / 2;
+    let y = mid;
+    for (let d = 0; d < g.width / 2; d += 100) { const c = [mid - d, mid + d].find(c => frontOk(g, c)); if (c != null) { y = c; break; } }
+    placeShop(g, y);
+  }
 
   // ---- 7. bus lines: landing splitter, then splitters behind each machine, lifts down to the inputs -----
   for (const L of lineList) {
