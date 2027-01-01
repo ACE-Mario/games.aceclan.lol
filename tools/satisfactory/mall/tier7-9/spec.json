@@ -1,0 +1,1491 @@
+{
+ "tier": "7-9",
+ "title": "ACE Mall - Tier 7-9",
+ "shops": [
+  {
+   "item": "AluminumCasing",
+   "name": "Aluminum Casing",
+   "rate": 30
+  },
+  {
+   "item": "AluminumPlate",
+   "name": "Alclad Aluminum Sheet",
+   "rate": 20
+  },
+  {
+   "item": "AluminumPlateReinforced",
+   "name": "Heat Sink",
+   "rate": 6
+  },
+  {
+   "item": "ModularFrameLightweight",
+   "name": "Radio Control Unit",
+   "rate": 2
+  },
+  {
+   "item": "Computer",
+   "name": "Computer",
+   "rate": 4
+  },
+  {
+   "item": "ModularFrameHeavy",
+   "name": "Heavy Modular Frame",
+   "rate": 3
+  },
+  {
+   "item": "Motor",
+   "name": "Motor",
+   "rate": 6
+  },
+  {
+   "item": "Battery",
+   "name": "Battery",
+   "rate": 6
+  },
+  {
+   "item": "SteelPlateReinforced",
+   "name": "Encased Industrial Beam",
+   "rate": 6
+  },
+  {
+   "item": "ComputerSuper",
+   "name": "Supercomputer",
+   "rate": 1.5
+  },
+  {
+   "item": "CoolingSystem",
+   "name": "Cooling System",
+   "rate": 3
+  },
+  {
+   "item": "ModularFrameFused",
+   "name": "Fused Modular Frame",
+   "rate": 1.5
+  },
+  {
+   "item": "MotorLightweight",
+   "name": "Turbo Motor",
+   "rate": 1
+  },
+  {
+   "item": "ElectromagneticControlRod",
+   "name": "Electromagnetic Control Rod",
+   "rate": 3
+  },
+  {
+   "item": "NuclearFuelRod",
+   "name": "Uranium Fuel Rod",
+   "rate": 0.2
+  },
+  {
+   "item": "SAMFluctuator",
+   "name": "SAM Fluctuator",
+   "rate": 3
+  },
+  {
+   "item": "FicsiteMesh",
+   "name": "Ficsite Trigon",
+   "rate": 15
+  },
+  {
+   "item": "TimeCrystal",
+   "name": "Time Crystal",
+   "rate": 3
+  },
+  {
+   "item": "HighSpeedWire",
+   "name": "Quickwire",
+   "rate": 40
+  },
+  {
+   "item": "Cable",
+   "name": "Cable",
+   "rate": 40
+  },
+  {
+   "item": "Cement",
+   "name": "Concrete",
+   "rate": 40
+  }
+ ],
+ "inputs": [
+  {
+   "item": "Water",
+   "name": "Water",
+   "rate": 1170.6,
+   "fluid": true
+  },
+  {
+   "item": "Stone",
+   "name": "Limestone",
+   "rate": 573.4,
+   "fluid": false
+  },
+  {
+   "item": "OreBauxite",
+   "name": "Bauxite",
+   "rate": 398.1,
+   "fluid": false
+  },
+  {
+   "item": "Coal",
+   "name": "Coal",
+   "rate": 265.0,
+   "fluid": false
+  },
+  {
+   "item": "LiquidOil",
+   "name": "Crude Oil",
+   "rate": 214.3,
+   "fluid": true
+  },
+  {
+   "item": "OreCopper",
+   "name": "Copper Ore",
+   "rate": 204.1,
+   "fluid": false
+  },
+  {
+   "item": "OreGold",
+   "name": "Caterium Ore",
+   "rate": 135.5,
+   "fluid": false
+  },
+  {
+   "item": "OreIron",
+   "name": "Iron Ore",
+   "rate": 123.3,
+   "fluid": false
+  },
+  {
+   "item": "NitrogenGas",
+   "name": "Nitrogen Gas",
+   "rate": 112.5,
+   "fluid": true
+  },
+  {
+   "item": "SAM",
+   "name": "SAM",
+   "rate": 112.0,
+   "fluid": false
+  },
+  {
+   "item": "RawQuartz",
+   "name": "Raw Quartz",
+   "rate": 44.6,
+   "fluid": false
+  },
+  {
+   "item": "Sulfur",
+   "name": "Sulfur",
+   "rate": 43.5,
+   "fluid": false
+  },
+  {
+   "item": "OreUranium",
+   "name": "Uranium",
+   "rate": 20.0,
+   "fluid": false
+  }
+ ],
+ "byproducts": [],
+ "wings": [
+  "Ingot Works",
+  "Refinery Loop",
+  "Aluminium Works",
+  "Steel and Frames",
+  "Wire and Motors",
+  "Electronics",
+  "Cooling Hall",
+  "Reactor Wing",
+  "Quantum Labs"
+ ],
+ "machines": [
+  {
+   "wing": "Ingot Works",
+   "recipe": "Alternate_PureIronIngot",
+   "name": "Pure Iron Ingot",
+   "alt": true,
+   "building": "OilRefinery",
+   "count": 4,
+   "clock": 88.1,
+   "in": [
+    [
+     "OreIron",
+     123.34
+    ],
+    [
+     "Water",
+     70.48
+    ]
+   ],
+   "out": [
+    [
+     "IronIngot",
+     229.06
+    ]
+   ]
+  },
+  {
+   "wing": "Ingot Works",
+   "recipe": "Alternate_PureCopperIngot",
+   "name": "Pure Copper Ingot",
+   "alt": true,
+   "building": "OilRefinery",
+   "count": 14,
+   "clock": 97.2,
+   "in": [
+    [
+     "OreCopper",
+     204.12
+    ],
+    [
+     "Water",
+     136.08
+    ]
+   ],
+   "out": [
+    [
+     "CopperIngot",
+     510.3
+    ]
+   ]
+  },
+  {
+   "wing": "Ingot Works",
+   "recipe": "Alternate_PureCateriumIngot",
+   "name": "Pure Caterium Ingot",
+   "alt": true,
+   "building": "OilRefinery",
+   "count": 6,
+   "clock": 94.1,
+   "in": [
+    [
+     "OreGold",
+     135.504
+    ],
+    [
+     "Water",
+     135.504
+    ]
+   ],
+   "out": [
+    [
+     "GoldIngot",
+     67.752
+    ]
+   ]
+  },
+  {
+   "wing": "Ingot Works",
+   "recipe": "Alternate_IngotSteel_1",
+   "name": "Solid Steel Ingot",
+   "alt": true,
+   "building": "FoundryMk1",
+   "count": 6,
+   "clock": 90.4,
+   "in": [
+    [
+     "IronIngot",
+     216.96
+    ],
+    [
+     "Coal",
+     216.96
+    ]
+   ],
+   "out": [
+    [
+     "SteelIngot",
+     325.44
+    ]
+   ]
+  },
+  {
+   "wing": "Ingot Works",
+   "recipe": "Alternate_WetConcrete",
+   "name": "Wet Concrete",
+   "alt": true,
+   "building": "OilRefinery",
+   "count": 5,
+   "clock": 95.6,
+   "in": [
+    [
+     "Stone",
+     573.6
+    ],
+    [
+     "Water",
+     478.0
+    ]
+   ],
+   "out": [
+    [
+     "Cement",
+     382.4
+    ]
+   ]
+  },
+  {
+   "wing": "Ingot Works",
+   "recipe": "Alternate_PureQuartzCrystal",
+   "name": "Pure Quartz Crystal",
+   "alt": true,
+   "building": "OilRefinery",
+   "count": 1,
+   "clock": 66.0,
+   "in": [
+    [
+     "RawQuartz",
+     44.55
+    ],
+    [
+     "Water",
+     24.75
+    ]
+   ],
+   "out": [
+    [
+     "QuartzCrystal",
+     34.65
+    ]
+   ]
+  },
+  {
+   "wing": "Ingot Works",
+   "recipe": "SulfuricAcid",
+   "name": "Sulfuric Acid",
+   "alt": false,
+   "building": "OilRefinery",
+   "count": 1,
+   "clock": 24.0,
+   "in": [
+    [
+     "Sulfur",
+     12.0
+    ],
+    [
+     "Water",
+     12.0
+    ]
+   ],
+   "out": [
+    [
+     "SulfuricAcid",
+     12.0
+    ]
+   ]
+  },
+  {
+   "wing": "Refinery Loop",
+   "recipe": "Rubber",
+   "name": "Rubber",
+   "alt": false,
+   "building": "OilRefinery",
+   "count": 8,
+   "clock": 89.3,
+   "in": [
+    [
+     "LiquidOil",
+     214.32
+    ]
+   ],
+   "out": [
+    [
+     "Rubber",
+     142.88
+    ],
+    [
+     "HeavyOilResidue",
+     142.88
+    ]
+   ]
+  },
+  {
+   "wing": "Refinery Loop",
+   "recipe": "Alternate_DilutedFuel",
+   "name": "Diluted Fuel",
+   "alt": true,
+   "building": "Blender",
+   "count": 2,
+   "clock": 89.8,
+   "in": [
+    [
+     "HeavyOilResidue",
+     89.8
+    ],
+    [
+     "Water",
+     179.6
+    ]
+   ],
+   "out": [
+    [
+     "LiquidFuel",
+     179.6
+    ]
+   ]
+  },
+  {
+   "wing": "Refinery Loop",
+   "recipe": "Alternate_RecycledRubber",
+   "name": "Recycled Rubber",
+   "alt": true,
+   "building": "OilRefinery",
+   "count": 3,
+   "clock": 78.3,
+   "in": [
+    [
+     "Plastic",
+     70.47
+    ],
+    [
+     "LiquidFuel",
+     70.47
+    ]
+   ],
+   "out": [
+    [
+     "Rubber",
+     140.94
+    ]
+   ]
+  },
+  {
+   "wing": "Refinery Loop",
+   "recipe": "Alternate_Plastic_1",
+   "name": "Recycled Plastic",
+   "alt": true,
+   "building": "OilRefinery",
+   "count": 4,
+   "clock": 90.9,
+   "in": [
+    [
+     "Rubber",
+     109.08
+    ],
+    [
+     "LiquidFuel",
+     109.08
+    ]
+   ],
+   "out": [
+    [
+     "Plastic",
+     218.16
+    ]
+   ]
+  },
+  {
+   "wing": "Refinery Loop",
+   "recipe": "PetroleumCoke",
+   "name": "Petroleum Coke",
+   "alt": false,
+   "building": "OilRefinery",
+   "count": 2,
+   "clock": 66.3,
+   "in": [
+    [
+     "HeavyOilResidue",
+     53.04
+    ]
+   ],
+   "out": [
+    [
+     "PetroleumCoke",
+     159.12
+    ]
+   ]
+  },
+  {
+   "wing": "Aluminium Works",
+   "recipe": "Alternate_SloppyAlumina",
+   "name": "Sloppy Alumina",
+   "alt": true,
+   "building": "OilRefinery",
+   "count": 2,
+   "clock": 99.5,
+   "in": [
+    [
+     "OreBauxite",
+     398.0
+    ],
+    [
+     "Water",
+     398.0
+    ]
+   ],
+   "out": [
+    [
+     "AluminaSolution",
+     477.6
+    ]
+   ]
+  },
+  {
+   "wing": "Aluminium Works",
+   "recipe": "Alternate_ElectroAluminumScrap",
+   "name": "Electrode Aluminum Scrap",
+   "alt": true,
+   "building": "OilRefinery",
+   "count": 3,
+   "clock": 88.5,
+   "in": [
+    [
+     "AluminaSolution",
+     477.9
+    ],
+    [
+     "PetroleumCoke",
+     159.3
+    ]
+   ],
+   "out": [
+    [
+     "AluminumScrap",
+     796.5
+    ],
+    [
+     "Water",
+     278.775
+    ]
+   ]
+  },
+  {
+   "wing": "Aluminium Works",
+   "recipe": "PureAluminumIngot",
+   "name": "Pure Aluminum Ingot",
+   "alt": true,
+   "building": "SmelterMk1",
+   "count": 14,
+   "clock": 94.8,
+   "in": [
+    [
+     "AluminumScrap",
+     796.32
+    ]
+   ],
+   "out": [
+    [
+     "AluminumIngot",
+     398.16
+    ]
+   ]
+  },
+  {
+   "wing": "Aluminium Works",
+   "recipe": "Alternate_AlcladCasing",
+   "name": "Alclad Casing",
+   "alt": true,
+   "building": "AssemblerMk1",
+   "count": 3,
+   "clock": 71.4,
+   "in": [
+    [
+     "AluminumIngot",
+     321.3
+    ],
+    [
+     "CopperIngot",
+     160.65
+    ]
+   ],
+   "out": [
+    [
+     "AluminumCasing",
+     240.975
+    ]
+   ]
+  },
+  {
+   "wing": "Aluminium Works",
+   "recipe": "AluminumSheet",
+   "name": "Alclad Aluminum Sheet",
+   "alt": false,
+   "building": "AssemblerMk1",
+   "count": 2,
+   "clock": 94.6,
+   "in": [
+    [
+     "AluminumIngot",
+     56.76
+    ],
+    [
+     "CopperIngot",
+     18.92
+    ]
+   ],
+   "out": [
+    [
+     "AluminumPlate",
+     56.76
+    ]
+   ]
+  },
+  {
+   "wing": "Aluminium Works",
+   "recipe": "Alternate_HeatSink_1",
+   "name": "Heat Exchanger",
+   "alt": true,
+   "building": "AssemblerMk1",
+   "count": 2,
+   "clock": 60.0,
+   "in": [
+    [
+     "AluminumCasing",
+     36.0
+    ],
+    [
+     "Rubber",
+     36.0
+    ]
+   ],
+   "out": [
+    [
+     "AluminumPlateReinforced",
+     12.0
+    ]
+   ]
+  },
+  {
+   "wing": "Steel and Frames",
+   "recipe": "Alternate_SteelPipe_Molded",
+   "name": "Molded Steel Pipe",
+   "alt": true,
+   "building": "FoundryMk1",
+   "count": 7,
+   "clock": 93.0,
+   "in": [
+    [
+     "SteelIngot",
+     325.5
+    ],
+    [
+     "Cement",
+     195.3
+    ]
+   ],
+   "out": [
+    [
+     "SteelPipe",
+     325.5
+    ]
+   ]
+  },
+  {
+   "wing": "Steel and Frames",
+   "recipe": "Alternate_CoatedIronPlate",
+   "name": "Coated Iron Plate",
+   "alt": true,
+   "building": "AssemblerMk1",
+   "count": 1,
+   "clock": 32.0,
+   "in": [
+    [
+     "IronIngot",
+     12.0
+    ],
+    [
+     "Plastic",
+     2.4
+    ]
+   ],
+   "out": [
+    [
+     "IronPlate",
+     24.0
+    ]
+   ]
+  },
+  {
+   "wing": "Steel and Frames",
+   "recipe": "Alternate_AdheredIronPlate",
+   "name": "Adhered Iron Plate",
+   "alt": true,
+   "building": "AssemblerMk1",
+   "count": 3,
+   "clock": 71.1,
+   "in": [
+    [
+     "IronPlate",
+     23.996
+    ],
+    [
+     "Rubber",
+     7.999
+    ]
+   ],
+   "out": [
+    [
+     "IronPlateReinforced",
+     7.999
+    ]
+   ]
+  },
+  {
+   "wing": "Steel and Frames",
+   "recipe": "Alternate_ModularFrame",
+   "name": "Steeled Frame",
+   "alt": true,
+   "building": "AssemblerMk1",
+   "count": 4,
+   "clock": 100.0,
+   "in": [
+    [
+     "IronPlateReinforced",
+     8.0
+    ],
+    [
+     "SteelPipe",
+     40.0
+    ]
+   ],
+   "out": [
+    [
+     "ModularFrame",
+     12.0
+    ]
+   ]
+  },
+  {
+   "wing": "Steel and Frames",
+   "recipe": "Alternate_EncasedIndustrialBeam",
+   "name": "Encased Industrial Pipe",
+   "alt": true,
+   "building": "AssemblerMk1",
+   "count": 6,
+   "clock": 90.0,
+   "in": [
+    [
+     "SteelPipe",
+     129.6
+    ],
+    [
+     "Cement",
+     108.0
+    ]
+   ],
+   "out": [
+    [
+     "SteelPlateReinforced",
+     21.6
+    ]
+   ]
+  },
+  {
+   "wing": "Steel and Frames",
+   "recipe": "Alternate_ModularFrameHeavy",
+   "name": "Heavy Encased Frame",
+   "alt": true,
+   "building": "ManufacturerMk1",
+   "count": 2,
+   "clock": 80.0,
+   "in": [
+    [
+     "ModularFrame",
+     12.0
+    ],
+    [
+     "SteelPlateReinforced",
+     15.0
+    ],
+    [
+     "SteelPipe",
+     54.0
+    ],
+    [
+     "Cement",
+     33.0
+    ]
+   ],
+   "out": [
+    [
+     "ModularFrameHeavy",
+     4.5
+    ]
+   ]
+  },
+  {
+   "wing": "Wire and Motors",
+   "recipe": "Alternate_FusedWire",
+   "name": "Fused Wire",
+   "alt": true,
+   "building": "AssemblerMk1",
+   "count": 3,
+   "clock": 91.7,
+   "in": [
+    [
+     "CopperIngot",
+     33.012
+    ],
+    [
+     "GoldIngot",
+     8.253
+    ]
+   ],
+   "out": [
+    [
+     "Wire",
+     247.59
+    ]
+   ]
+  },
+  {
+   "wing": "Wire and Motors",
+   "recipe": "Alternate_Cable_1",
+   "name": "Insulated Cable",
+   "alt": true,
+   "building": "AssemblerMk1",
+   "count": 1,
+   "clock": 40.0,
+   "in": [
+    [
+     "Wire",
+     18.0
+    ],
+    [
+     "Rubber",
+     12.0
+    ]
+   ],
+   "out": [
+    [
+     "Cable",
+     40.0
+    ]
+   ]
+  },
+  {
+   "wing": "Wire and Motors",
+   "recipe": "Alternate_Quickwire",
+   "name": "Fused Quickwire",
+   "alt": true,
+   "building": "AssemblerMk1",
+   "count": 8,
+   "clock": 99.2,
+   "in": [
+    [
+     "GoldIngot",
+     59.52
+    ],
+    [
+     "CopperIngot",
+     297.6
+    ]
+   ],
+   "out": [
+    [
+     "HighSpeedWire",
+     714.24
+    ]
+   ]
+  },
+  {
+   "wing": "Wire and Motors",
+   "recipe": "Alternate_Rotor",
+   "name": "Steel Rotor",
+   "alt": true,
+   "building": "AssemblerMk1",
+   "count": 4,
+   "clock": 95.0,
+   "in": [
+    [
+     "SteelPipe",
+     38.0
+    ],
+    [
+     "Wire",
+     114.0
+    ]
+   ],
+   "out": [
+    [
+     "Rotor",
+     19.0
+    ]
+   ]
+  },
+  {
+   "wing": "Wire and Motors",
+   "recipe": "Alternate_Stator",
+   "name": "Quickwire Stator",
+   "alt": true,
+   "building": "AssemblerMk1",
+   "count": 4,
+   "clock": 85.7,
+   "in": [
+    [
+     "SteelPipe",
+     54.848
+    ],
+    [
+     "HighSpeedWire",
+     205.68
+    ]
+   ],
+   "out": [
+    [
+     "Stator",
+     27.424
+    ]
+   ]
+  },
+  {
+   "wing": "Wire and Motors",
+   "recipe": "Motor",
+   "name": "Motor",
+   "alt": false,
+   "building": "AssemblerMk1",
+   "count": 2,
+   "clock": 83.3,
+   "in": [
+    [
+     "Rotor",
+     16.66
+    ],
+    [
+     "Stator",
+     16.66
+    ]
+   ],
+   "out": [
+    [
+     "Motor",
+     8.33
+    ]
+   ]
+  },
+  {
+   "wing": "Electronics",
+   "recipe": "Alternate_CircuitBoard_2",
+   "name": "Caterium Circuit Board",
+   "alt": true,
+   "building": "AssemblerMk1",
+   "count": 6,
+   "clock": 96.5,
+   "in": [
+    [
+     "Plastic",
+     72.375
+    ],
+    [
+     "HighSpeedWire",
+     217.125
+    ]
+   ],
+   "out": [
+    [
+     "CircuitBoard",
+     50.662
+    ]
+   ]
+  },
+  {
+   "wing": "Electronics",
+   "recipe": "Alternate_AILimiter_Plastic",
+   "name": "Plastic AI Limiter",
+   "alt": true,
+   "building": "AssemblerMk1",
+   "count": 2,
+   "clock": 55.2,
+   "in": [
+    [
+     "HighSpeedWire",
+     132.48
+    ],
+    [
+     "Plastic",
+     30.912
+    ]
+   ],
+   "out": [
+    [
+     "CircuitBoardHighSpeed",
+     8.832
+    ]
+   ]
+  },
+  {
+   "wing": "Electronics",
+   "recipe": "Alternate_Computer_1",
+   "name": "Caterium Computer",
+   "alt": true,
+   "building": "ManufacturerMk1",
+   "count": 3,
+   "clock": 75.6,
+   "in": [
+    [
+     "CircuitBoard",
+     34.02
+    ],
+    [
+     "HighSpeedWire",
+     119.07
+    ],
+    [
+     "Rubber",
+     51.03
+    ]
+   ],
+   "out": [
+    [
+     "Computer",
+     8.505
+    ]
+   ]
+  },
+  {
+   "wing": "Electronics",
+   "recipe": "Alternate_CrystalOscillator",
+   "name": "Insulated Crystal Oscillator",
+   "alt": true,
+   "building": "ManufacturerMk1",
+   "count": 1,
+   "clock": 88.9,
+   "in": [
+    [
+     "QuartzCrystal",
+     16.669
+    ],
+    [
+     "Rubber",
+     11.668
+    ],
+    [
+     "CircuitBoardHighSpeed",
+     1.667
+    ]
+   ],
+   "out": [
+    [
+     "CrystalOscillator",
+     1.667
+    ]
+   ]
+  },
+  {
+   "wing": "Electronics",
+   "recipe": "Alternate_RadioControlSystem",
+   "name": "Radio Control System",
+   "alt": true,
+   "building": "ManufacturerMk1",
+   "count": 2,
+   "clock": 55.6,
+   "in": [
+    [
+     "CrystalOscillator",
+     1.668
+    ],
+    [
+     "CircuitBoard",
+     16.68
+    ],
+    [
+     "AluminumCasing",
+     100.08
+    ],
+    [
+     "Rubber",
+     50.04
+    ]
+   ],
+   "out": [
+    [
+     "ModularFrameLightweight",
+     5.004
+    ]
+   ]
+  },
+  {
+   "wing": "Electronics",
+   "recipe": "Alternate_ClassicBattery",
+   "name": "Classic Battery",
+   "alt": true,
+   "building": "ManufacturerMk1",
+   "count": 1,
+   "clock": 70.0,
+   "in": [
+    [
+     "Sulfur",
+     31.5
+    ],
+    [
+     "AluminumPlate",
+     36.75
+    ],
+    [
+     "Plastic",
+     42.0
+    ],
+    [
+     "Wire",
+     63.0
+    ]
+   ],
+   "out": [
+    [
+     "Battery",
+     21.0
+    ]
+   ]
+  },
+  {
+   "wing": "Electronics",
+   "recipe": "ElectromagneticControlRod",
+   "name": "Electromagnetic Control Rod",
+   "alt": false,
+   "building": "AssemblerMk1",
+   "count": 2,
+   "clock": 89.6,
+   "in": [
+    [
+     "Stator",
+     10.752
+    ],
+    [
+     "CircuitBoardHighSpeed",
+     7.168
+    ]
+   ],
+   "out": [
+    [
+     "ElectromagneticControlRod",
+     7.168
+    ]
+   ]
+  },
+  {
+   "wing": "Electronics",
+   "recipe": "Alternate_SuperStateComputer",
+   "name": "Super-State Computer",
+   "alt": true,
+   "building": "ManufacturerMk1",
+   "count": 1,
+   "clock": 62.5,
+   "in": [
+    [
+     "Computer",
+     4.5
+    ],
+    [
+     "ElectromagneticControlRod",
+     1.5
+    ],
+    [
+     "Battery",
+     15.0
+    ],
+    [
+     "Wire",
+     37.5
+    ]
+   ],
+   "out": [
+    [
+     "ComputerSuper",
+     1.5
+    ]
+   ]
+  },
+  {
+   "wing": "Cooling Hall",
+   "recipe": "CoolingSystem",
+   "name": "Cooling System",
+   "alt": false,
+   "building": "Blender",
+   "count": 1,
+   "clock": 50.0,
+   "in": [
+    [
+     "AluminumPlateReinforced",
+     6.0
+    ],
+    [
+     "Rubber",
+     6.0
+    ],
+    [
+     "Water",
+     15.0
+    ],
+    [
+     "NitrogenGas",
+     75.0
+    ]
+   ],
+   "out": [
+    [
+     "CoolingSystem",
+     3.0
+    ]
+   ]
+  },
+  {
+   "wing": "Cooling Hall",
+   "recipe": "FusedModularFrame",
+   "name": "Fused Modular Frame",
+   "alt": false,
+   "building": "Blender",
+   "count": 1,
+   "clock": 100.0,
+   "in": [
+    [
+     "ModularFrameHeavy",
+     1.5
+    ],
+    [
+     "AluminumCasing",
+     75.0
+    ],
+    [
+     "NitrogenGas",
+     37.5
+    ]
+   ],
+   "out": [
+    [
+     "ModularFrameFused",
+     1.5
+    ]
+   ]
+  },
+  {
+   "wing": "Cooling Hall",
+   "recipe": "Alternate_TurboMotor_1",
+   "name": "Turbo Electric Motor",
+   "alt": true,
+   "building": "ManufacturerMk1",
+   "count": 1,
+   "clock": 35.6,
+   "in": [
+    [
+     "Motor",
+     2.336
+    ],
+    [
+     "ModularFrameLightweight",
+     3.004
+    ],
+    [
+     "ElectromagneticControlRod",
+     1.669
+    ],
+    [
+     "Rotor",
+     2.336
+    ]
+   ],
+   "out": [
+    [
+     "MotorLightweight",
+     1.001
+    ]
+   ]
+  },
+  {
+   "wing": "Reactor Wing",
+   "recipe": "UraniumCell",
+   "name": "Encased Uranium Cell",
+   "alt": false,
+   "building": "Blender",
+   "count": 1,
+   "clock": 40.0,
+   "in": [
+    [
+     "OreUranium",
+     20.0
+    ],
+    [
+     "Cement",
+     6.0
+    ],
+    [
+     "SulfuricAcid",
+     16.0
+    ]
+   ],
+   "out": [
+    [
+     "UraniumCell",
+     10.0
+    ],
+    [
+     "SulfuricAcid",
+     4.0
+    ]
+   ]
+  },
+  {
+   "wing": "Reactor Wing",
+   "recipe": "NuclearFuelRod",
+   "name": "Uranium Fuel Rod",
+   "alt": false,
+   "building": "ManufacturerMk1",
+   "count": 1,
+   "clock": 50.0,
+   "in": [
+    [
+     "UraniumCell",
+     10.0
+    ],
+    [
+     "SteelPlateReinforced",
+     0.6
+    ],
+    [
+     "ElectromagneticControlRod",
+     1.0
+    ]
+   ],
+   "out": [
+    [
+     "NuclearFuelRod",
+     0.2
+    ]
+   ]
+  },
+  {
+   "wing": "Quantum Labs",
+   "recipe": "IngotSAM",
+   "name": "Reanimated SAM",
+   "alt": false,
+   "building": "ConstructorMk1",
+   "count": 1,
+   "clock": 93.3,
+   "in": [
+    [
+     "SAM",
+     111.96
+    ]
+   ],
+   "out": [
+    [
+     "SAMIngot",
+     27.99
+    ]
+   ]
+  },
+  {
+   "wing": "Quantum Labs",
+   "recipe": "SAMFluctuator",
+   "name": "SAM Fluctuator",
+   "alt": false,
+   "building": "ManufacturerMk1",
+   "count": 1,
+   "clock": 30.0,
+   "in": [
+    [
+     "SAMIngot",
+     18.0
+    ],
+    [
+     "Wire",
+     15.0
+    ],
+    [
+     "SteelPipe",
+     9.0
+    ]
+   ],
+   "out": [
+    [
+     "SAMFluctuator",
+     3.0
+    ]
+   ]
+  },
+  {
+   "wing": "Quantum Labs",
+   "recipe": "FicsiteIngot_AL",
+   "name": "Ficsite Ingot (Aluminum)",
+   "alt": false,
+   "building": "Converter",
+   "count": 1,
+   "clock": 16.7,
+   "in": [
+    [
+     "SAMIngot",
+     10.02
+    ],
+    [
+     "AluminumIngot",
+     20.04
+    ]
+   ],
+   "out": [
+    [
+     "FicsiteIngot",
+     5.01
+    ]
+   ]
+  },
+  {
+   "wing": "Quantum Labs",
+   "recipe": "FicsiteMesh",
+   "name": "Ficsite Trigon",
+   "alt": false,
+   "building": "ConstructorMk1",
+   "count": 1,
+   "clock": 50.0,
+   "in": [
+    [
+     "FicsiteIngot",
+     5.0
+    ]
+   ],
+   "out": [
+    [
+     "FicsiteMesh",
+     15.0
+    ]
+   ]
+  },
+  {
+   "wing": "Quantum Labs",
+   "recipe": "Alternate_Diamond_Pink",
+   "name": "Pink Diamonds",
+   "alt": true,
+   "building": "Converter",
+   "count": 1,
+   "clock": 40.0,
+   "in": [
+    [
+     "Coal",
+     48.0
+    ],
+    [
+     "QuartzCrystal",
+     18.0
+    ]
+   ],
+   "out": [
+    [
+     "Diamond",
+     6.0
+    ]
+   ]
+  },
+  {
+   "wing": "Quantum Labs",
+   "recipe": "TimeCrystal",
+   "name": "Time Crystal",
+   "alt": false,
+   "building": "Converter",
+   "count": 1,
+   "clock": 50.0,
+   "in": [
+    [
+     "Diamond",
+     6.0
+    ]
+   ],
+   "out": [
+    [
+     "TimeCrystal",
+     3.0
+    ]
+   ]
+  }
+ ],
+ "power_mw": 3147
+}
