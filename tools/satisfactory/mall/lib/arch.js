@@ -96,7 +96,11 @@ function buildArch(m, spec) {
         const z = slabTop + r * 400;
         const plug = r === 0 && plugs.find(g => Math.abs(g.plugPoint.y - yc) < 1);
         if (plug) { add('Build_Wall_Concrete_8x4_ConveyorHole_01_C', { at: [s * wall, yc, z], yaw: 0, paint: WHITE }); continue; }
-        add(r === 0 ? 'Build_Wall_Concrete_8x4_C' : 'Build_Wall_Window_Thin_8x4_01_C', { at: [s * wall, yc, z], yaw: 0, paint: WHITE });
+        // glass bands: white concrete at the bottom and (on floors 3 rows or taller) the top row, so every
+        // floor reads as a white band with a ribbon of glass between (like the reference pictures); it
+        // also saves a third of the windows' steel beams and silica
+        const solid = r === 0 || (rows >= 3 && r === rows - 1);
+        add(solid ? 'Build_Wall_Concrete_8x4_C' : 'Build_Wall_Window_Thin_8x4_01_C', { at: [s * wall, yc, z], yaw: 0, paint: WHITE });
       }
       for (const g of plugs) {
         if (!ycs.some(yc => Math.abs(g.plugPoint.y - yc) < 1)) throw new Error(g.name + ' plug-in is off the wall grid');
@@ -106,10 +110,14 @@ function buildArch(m, spec) {
         rep.pieces++;
       }
       // light strips: glowing cyan signs along the slab edge on the atrium side and outside
-      if (f.i > 0) for (let y = Y0 + 200; y < Y1; y += STRIP) {
+      // (inside every 4 m; outside every 8 m: each Display Sign costs 5 quartz, and from outside a
+      // dashed line reads as a strip anyway)
+      if (f.i > 0) for (let y = Y0 + 200, k = 0; y < Y1; y += STRIP, k++) {
         sign(bp, { at: [s * (X.slabEdge + 3), y, fz], facing: [-s, 0, 0], fg: CYAN, bg: CYAN });
+        rep.pieces++;
+        if (k % 2) continue;
         sign(bp, { at: [s * (wall + 28), y, fz], facing: [s, 0, 0], fg: CYAN, bg: CYAN });
-        rep.pieces += 2;
+        rep.pieces++;
       }
     }
     // the street: ground floor = polished concrete across the atrium; upper floors = 16 m glass walkway
@@ -149,7 +157,7 @@ function buildArch(m, spec) {
   for (const s of [-1, 1]) for (const xc of tiles(0, top['wall' + s])) for (const yc of ycs)
     add('Build_FoundationGlass_01_C', { at: [s * xc, yc, roofZ - 50], paint: WHITE });
   // roof edge strip
-  for (let y = Y0 + 200; y < Y1; y += STRIP) for (const s of [-1, 1]) { sign(bp, { at: [s * (top['wall' + s] + 28), y, roofZ - 50], facing: [s, 0, 0], fg: CYAN, bg: CYAN }); rep.pieces++; }
+  for (let y = Y0 + 200; y < Y1; y += 2 * STRIP) for (const s of [-1, 1]) { sign(bp, { at: [s * (top['wall' + s] + 28), y, roofZ - 50], facing: [s, 0, 0], fg: CYAN, bg: CYAN }); rep.pieces++; }
 
   // ---- tower with a halo ring, at the far end of the street ----------------------------------------
   const towerY = Y1 + 1600, towerH = roofZ + 2400;

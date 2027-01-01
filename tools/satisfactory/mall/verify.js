@@ -45,7 +45,32 @@ function portPos(compName) {
   return G.toWorld(t, p.p);
 }
 
-let links = 0;
+// travel direction of items at a belt-kind port (unit vector), or null if we don't know it. Lifts,
+// measured in real blueprints: items go in along the base's local -x and come out along the top's +x.
+function beltDir(compName) {
+  const i = compName.lastIndexOf('.');
+  const parent = byName.get(compName.slice(0, i)), short = compName.slice(i + 1);
+  const c = cls(parent), t = parent.transform;
+  const unit = v => { const l = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / l, y: v.y / l, z: v.z / l }; };
+  if (/ConveyorBelt/.test(c)) {
+    const pts = parent.properties.mSplineData.values;
+    const pt = short.endsWith('0') ? pts[0] : pts[pts.length - 1];
+    const tg = (short.endsWith('0') ? pt.properties.LeaveTangent : pt.properties.ArriveTangent).value;
+    return unit(G0.rot(t.rotation, tg));
+  }
+  if (/ConveyorLift/.test(c)) {
+    if (short.endsWith('0')) return unit(G0.rot(t.rotation, { x: -1, y: 0, z: 0 }));
+    const tr = parent.properties.mTopTransform.value.properties.Rotation.value;
+    const q = t.rotation; // world = base * top
+    const w = { x: q.w * tr.x + q.x * tr.w + q.y * tr.z - q.z * tr.y, y: q.w * tr.y - q.x * tr.z + q.y * tr.w + q.z * tr.x, z: q.w * tr.z + q.x * tr.y - q.y * tr.x + q.z * tr.w, w: q.w * tr.w - q.x * tr.x - q.y * tr.y - q.z * tr.z };
+    return unit(G0.rot(w, { x: 1, y: 0, z: 0 }));
+  }
+  const p = PORTS[c] && PORTS[c][short];
+  if (!p || p.kind !== 'belt' || !p.d) return null;
+  return unit(G0.rot(t.rotation, { x: p.d[0], y: p.d[1], z: p.d[2] }));
+}
+
+let links = 0, backwards = 0;
 for (const o of bp.objects) {
   if (o.type !== 'SaveComponent') continue;
   const other = o.properties && (o.properties.mConnectedComponent || o.properties.mConnectedTo);
@@ -56,6 +81,11 @@ for (const o of bp.objects) {
   const back = target.properties.mConnectedComponent || target.properties.mConnectedTo;
   if (!back || back.value.pathName !== o.instanceName) problems.push('one-way link ' + o.instanceName + ' -> ' + target.instanceName);
   const a = portPos(o.instanceName), b = portPos(target.instanceName);
+  // both sides of a belt joint must agree on which way the items go (catches pieces built back to front)
+  const da = beltDir(o.instanceName), db = beltDir(target.instanceName);
+  // (lift straight onto lift is a vertical joint: the game doesn't care which way either one faces)
+  const liftPair = /ConveyorLift/.test(o.instanceName) && /ConveyorLift/.test(target.instanceName);
+  if (!liftPair && da && db && da.x * db.x + da.y * db.y + da.z * db.z < 0.9 && ++backwards <= 10) problems.push('items turn round at ' + o.instanceName.split('.').slice(-2).join('.') + ' -> ' + target.instanceName.split('.').slice(-2).join('.'));
   if (a && b) { const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); if (d > 5) problems.push(`gap ${d.toFixed(0)} cm: ${o.instanceName.split('.').slice(-2).join('.')} -> ${target.instanceName.split('.').slice(-2).join('.')}`); }
 }
 
@@ -88,6 +118,7 @@ for (const o of bp.objects) {
   else continue;
   if (pts.some(p => inSlab(Array.isArray(p) ? p : [p.x, p.y, p.z]))) { clips++; if (clips <= 10) problems.push('goes through a floor: ' + o.instanceName.split('.').pop() + ' at ' + [t.translation.x, t.translation.y, t.translation.z].map(Math.round)); }
 }
+if (backwards > 10) problems.push(`... ${backwards} joints where items turn round`);
 if (clips > 10) problems.push(`... ${clips} belts/lifts go through floors`);
 
 // two splitters/mergers/lifts in the same spot (they'd be built inside each other)

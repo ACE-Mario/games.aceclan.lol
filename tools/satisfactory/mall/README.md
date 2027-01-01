@@ -79,6 +79,15 @@ Tall malls: each shop's lifts need their own stretch of the atrium for their hei
 column is full, the planner adds columns (4 m more atrium each, up to 4), then gives stuck shops 8 m
 more street and plans again, until every lift has room.
 
+## Checked against the person's own blueprints
+
+* Conveyor lifts: the bottom opening faces the lift's local +x (items go in along -x) and items leave
+  along the top's +x. Lifts built the other way still link, but look jammed in game (Jan 1 screenshot).
+  `verify.js` now checks that items keep their direction at every belt joint; all the person's own
+  blueprints pass it.
+* A piece cloned from another class's template (windows, glass, polished floors, pillars) must not keep
+  that template's build recipe: it made every such piece claim to be a plain foundation.
+
 ## Not done yet
 
 * A second SOLID output (a byproduct that isn't a fluid) isn't collected; the build warns. Turn it into
