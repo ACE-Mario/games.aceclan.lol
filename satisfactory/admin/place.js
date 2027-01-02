@@ -8,6 +8,7 @@
 //
 // Server routes (ACE Stats 1.8.0; all need the admin key):
 //   GET  /api/admin/ground?x0&y0&x1&y1&step  -> {ok, x0, y0, step, nx, ny, z:[cm], k:[0 none, 1 land, 2 rock, 3 water]}
+//        (nx = floor((x1-x0)/step)+1; rows y outer, x inner; at most 65536 points; asked for here in strips)
 //   POST /api/admin/spawn {tag, dryRun, pieces:[{c, t:[x,y,z,qx,qy,qz,qw], r, s, sign?}]}
 //        -> {ok, spawned, failed:[{i, c, why}], save}  (the first real call of a tag saves the world first)
 //   GET  /api/admin/spawn/history -> {ok, list:[{tag, at, count, save}]}
@@ -21,7 +22,8 @@
   // the live map's world bounds (game cm), same as app.js / area.js
   const MAP = { x0: -324698, x1: 425301, y0: -375000, y1: 375000 };
   const COARSE = 4000;     // scan grid: one ground sample per 40 m over the whole map (about 35,000)
-  const CHUNK = 15000;     // pieces per spawn call
+  const CHUNK = 5000;      // pieces per spawn call (Cloudflare cuts a request off at about 100 s)
+  const GROUND_CHUNK = 12000; // ground points per call (a big trace batch stalls the game for a moment)
 
   let started = false;
   function start(ctx) {
@@ -76,6 +78,25 @@
       loadHistory();
     }
 
+    /**
+     * Ground heights over a box, asked for in strips of rows so each call stays small, then stitched back
+     * into one grid with the same shape as a single answer ({x0, y0, step, nx, ny, z, k}).
+     */
+    async function groundBox(x0, y0, x1, y1, step, label) {
+      const nx = Math.floor((x1 - x0) / step) + 1, ny = Math.floor((y1 - y0) / step) + 1;
+      const rows = Math.max(1, Math.floor(GROUND_CHUNK / nx));
+      const z = [], k = [];
+      for (let j = 0; j < ny; j += rows) {
+        const ya = y0 + j * step, yb = y0 + Math.min(ny - 1, j + rows - 1) * step;
+        say(`${label} (${Math.round((j / ny) * 100)} %)…`);
+        const g = await api(`/api/admin/ground?x0=${x0}&y0=${ya}&x1=${x0 + (nx - 1) * step}&y1=${yb}&step=${step}`);
+        if (!g.ok) throw new Error(g.error || "ground");
+        if (g.nx !== nx) throw new Error(`the server measured ${g.nx} points across, expected ${nx}`);
+        z.push(...g.z); k.push(...g.k);
+      }
+      return { ok: true, x0, y0, step, nx, ny, z, k };
+    }
+
     // ---------------- find the best spot ----------------
     /** Where the person's base is: the middle of their buildings, so spots nearer home score a bit better. */
     function base() {
@@ -87,9 +108,7 @@
       if (busy) return;
       busy = true; $("pfind").disabled = true;
       try {
-        say("Measuring the ground over the whole map (one sample every 40 m)…");
-        const g = await api(`/api/admin/ground?x0=${MAP.x0}&y0=${MAP.y0}&x1=${MAP.x1}&y1=${MAP.y1}&step=${COARSE}`);
-        if (!g.ok) throw new Error(g.error || "ground");
+        const g = await groundBox(MAP.x0, MAP.y0, MAP.x1, MAP.y1, COARSE, "Measuring the ground over the whole map, one sample every 40 m");
         say("Trying every spot and turn (takes a few seconds)…");
         await new Promise((r) => setTimeout(r, 30));   // let the message show before the busy loop
         spots = F.scan({ plan, ground: g, buildings: world?.buildings || [], nodes, base: base(), stride: 2, keep: 6 });
@@ -131,10 +150,8 @@
       if (!spot) return;
       busy = true;
       try {
-        say("Measuring the ground under the city, every 8 m…");
         const box = F.fineBox(plan, spot);
-        const g = await api(`/api/admin/ground?x0=${box.x0}&y0=${box.y0}&x1=${box.x1}&y1=${box.y1}&step=${box.step}`);
-        if (!g.ok) throw new Error(g.error || "ground");
+        const g = await groundBox(box.x0, box.y0, box.x1, box.y1, box.step, "Measuring the ground under the city, every 8 m");
         result = F.fit({ plan, spot, ground: g });
         drawResult();
         map.fitBounds(L.latLngBounds(result.cells.map((c) => LL(c.x, c.y))).pad(0.15));
@@ -224,7 +241,7 @@
       const j = await api("/api/admin/spawn/history").catch(() => null);
       const list = j?.list || [];
       $("phistory").innerHTML = list.length ? list.map((h, i) => `
-        <div class="hrow"><span><b>${esc(h.tag)}</b> · ${num(h.count)} pieces · ${esc(new Date(h.at * 1000 || h.at).toLocaleString())}</span>
+        <div class="hrow"><span><b>${esc(h.tag)}</b> · ${num(h.count)} pieces · ${esc(new Date(h.at > 1e12 ? h.at : h.at * 1000).toLocaleString())}</span>
           <button class="ghost" data-i="${i}">Take it down</button></div>`).join("") : `<span class="note">Nothing placed from here yet.</span>`;
       $("phistory").querySelectorAll("button").forEach((b) => (b.onclick = async () => {
         const h = list[+b.dataset.i];
