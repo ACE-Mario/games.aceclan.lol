@@ -22,7 +22,7 @@
   const CELL = 800;                 // one foundation
   const STEP = 100;                 // height steps: 1 m (a Foundation 1 m / Ramp 1 m)
   const CLEAR = 50;                 // deck top at least this far over the ground sample (terrain bumps)
-  const MAX_SKIRT = 24;             // at most 24 walls (96 m) down at one edge
+  const MAX_SKIRT = 40;             // at most 40 walls (160 m) down at one edge
 
   // the 1 m ramp (polished concrete). UP = which local direction it climbs; Z = where its pivot sits
   // relative to the top of its low end. Measured from the person's own concrete ramps on the server
@@ -184,9 +184,25 @@
     // ground under every cell (missing / water samples take the lowest nearby good one, and are counted)
     const N = nx * ny, G = new Float64Array(N), K = new Int8Array(N);
     let bad = 0, water = 0;
+    // With ground finer than a cell (step < 8 m) each cell takes the HIGHEST sample inside it, so a rock
+    // between two cell centres can't poke up through the deck. Water wins only if most samples are water.
+    const sub = opts.ground.step < CELL ? Math.round(CELL / opts.ground.step) : 1;
+    const offs = [];
+    for (let a = 0; a < sub; a++) offs.push(-CELL / 2 + (a + 0.5) * (CELL / sub));
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const [x, y] = worldOf(i, j), s = gs.at(x, y);
-      G[idx(i, j)] = s ? s.z : NaN; K[idx(i, j)] = s ? s.k : 0;
+      const [x, y] = worldOf(i, j);
+      let top = -Infinity, kind = 0, wet = 0, seen = 0;
+      for (const ox of offs) for (const oy of offs) {
+        const s = gs.at(x + ox, y + oy);
+        if (!s) continue;
+        seen++;
+        if (s.k === 3) { wet++; continue; }
+        if (s.k === 0) continue;
+        if (s.z > top) { top = s.z; kind = s.k; }
+      }
+      if (seen && wet * 2 > seen) { const s = gs.at(x, y); G[idx(i, j)] = s ? s.z : NaN; K[idx(i, j)] = 3; }
+      else if (top > -Infinity) { G[idx(i, j)] = top; K[idx(i, j)] = kind; }
+      else { G[idx(i, j)] = NaN; K[idx(i, j)] = 0; }
     }
     const good = [];
     for (let n = 0; n < N; n++) if (!Number.isNaN(G[n]) && K[n] !== 0 && K[n] !== 3) good.push(G[n]);
@@ -229,7 +245,17 @@
     // reach of every cell's wish (min-plus / max-plus passes), and the middle of the two. Groups are pinned
     // to one height; if the heights around them disagree, the group moves to the middle and we go again.
     let h = new Float64Array(N);
-    for (let round = 0; round < 6; round++) {
+    // FLAT (opts.flat): the whole city on one level, just over the highest ground under any of it, so
+    // nothing pokes through and every road, plaza and skyway lines up. Skirts close the sides down to the
+    // ground. This looks far cleaner in game than 1 m terrain steps (Jan 2 in-game test).
+    if (opts.flat) {
+      let level = -Infinity;
+      for (let n = 0; n < N; n++) if (deck[n] && K[n] !== 3 && K[n] !== 0) level = Math.max(level, want[n]);
+      if (!Number.isFinite(level)) level = snap(fallback + CLEAR);
+      h.fill(level);
+      for (const g of groupCells.keys()) H.set(g, level);
+    }
+    for (let round = 0; round < (opts.flat ? 0 : 6); round++) {
       const T = Float64Array.from(want);
       for (const [g, set] of groupCells) for (const n of set) T[n] = H.get(g);
       const U = relax(T, nx, ny, +1), L = relax(T, nx, ny, -1);
@@ -246,7 +272,7 @@
     for (const [g, set] of groupCells) for (const n of set) { h[n] = H.get(g); fixed[n] = 1; }
     // Pinning the groups can leave a cell more than 1 m from a group next to it: sweep the free cells back
     // into line (each one clamped to within 1 m of its neighbours), in alternating directions until calm.
-    for (let sweep = 0; sweep < 60; sweep++) {
+    for (let sweep = 0; sweep < (opts.flat ? 0 : 60); sweep++) {
       let changed = 0;
       const rev = sweep % 2 === 1;
       for (let jj = 0; jj < ny; jj++) for (let ii = 0; ii < nx; ii++) {
@@ -321,7 +347,7 @@
         let bottom;
         if (m >= 0 && deck[m]) { if (h[m] >= h[n] - STEP) continue; bottom = h[m]; }
         else bottom = Math.min(G[n], m >= 0 ? G[m] : G[n]);
-        const count = Math.min(MAX_SKIRT, Math.ceil((top - bottom) / 400));
+        const count = Math.min(opts.maxSkirt || MAX_SKIRT, Math.ceil((top - bottom) / 400));
         if (count <= 0) continue;
         // the wall sits on the cell's edge, facing out (towards the lower side)
         const cx = bx0 + i * CELL + CELL / 2 + d[0] * CELL / 2, cy = by0 + j * CELL + CELL / 2 + d[1] * CELL / 2;
