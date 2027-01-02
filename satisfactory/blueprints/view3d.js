@@ -10,7 +10,7 @@ import { lookOf } from "../3d/paint.js";
 export const VIEWS = {
   iso: { yaw: -0.8, pitch: 0.75 }, iso2: { yaw: 2.35, pitch: 0.6 }, iso3: { yaw: 0.8, pitch: 0.5 }, iso4: { yaw: -2.35, pitch: 0.5 },
   front: { yaw: -Math.PI / 2, pitch: 0.22 }, back: { yaw: Math.PI / 2, pitch: 0.22 }, left: { yaw: Math.PI, pitch: 0.22 }, right: { yaw: 0, pitch: 0.22 },
-  top: { top: true }, low: { yaw: -0.8, pitch: 0.06, zoom: 0.8 },
+  top: { top: true }, low: { yaw: -0.8, pitch: 0.06 },
 };
 
 // models (optional): { get(cls) -> [{ geo, mat }] | null }, real per-class meshes (the Blueprint Organiser app reads them
@@ -27,6 +27,7 @@ export function createViewer(host, { onPick, models, keepFrame, slots } = {}) {
   // how far out the wheel can go: a few times the build's own size (set by fit()), so zooming out can't shrink a
   // small blueprint to a speck in the middle of an empty field
   let maxDist = 900, radius = 20;
+  let box = null;                              // the build's box in three metres ({ lo, hi }), set by fit()
   const zoomTo = (d) => { view.dist = clamp(d, 4, maxDist); };
 
   function place() {
@@ -124,8 +125,9 @@ export function createViewer(host, { onPick, models, keepFrame, slots } = {}) {
     ((a && a.belts) || []).concat((a && a.pipes) || []).forEach((l) => l.pts.forEach((p) => grow(p[0], p[1], p[2])));
     if (!isFinite(lo[0])) {
       radius = ((a && a.designer && a.designer.metres) || 32) / 2; maxDist = Math.max(40, radius * 6);
-      view.target.set(0, 0, 0); view.dist = radius * 3.2; place(); return;
+      box = null; view.target.set(0, 0, 0); view.dist = radius * 3.2; place(); return;
     }
+    box = { lo: [lo[0] / 100, lo[2] / 100, lo[1] / 100], hi: [hi[0] / 100, hi[2] / 100, hi[1] / 100] };
     view.target.set((lo[0] + hi[0]) / 200, Math.max(0, (lo[2] + hi[2]) / 200), (lo[1] + hi[1]) / 200);
     radius = Math.max(4, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 200);
     maxDist = clamp(radius * 6, 40, 900);
@@ -133,6 +135,39 @@ export function createViewer(host, { onPick, models, keepFrame, slots } = {}) {
     const aspect = camera.aspect || 1.5, hHalf = Math.atan(Math.tan(half) * aspect);
     view.dist = clamp((radius / Math.sin(Math.min(half, hHalf))) * 1.08, 8, 900);
     place();
+  }
+
+  // pictures only: fit() frames a sphere round the build, which leaves a lot of empty space from most angles. This
+  // pulls the camera in as close as it can go while the box's 8 corners still sit inside about 90% of the picture.
+  // It is a binary search on the distance (the fit from a sphere is the far end, which always fits), because
+  // perspective makes the near corners grow quickly as the camera closes in. The build stays centred.
+  function tighten() {
+    if (!box) return;
+    const c = new THREE.Vector3(), span = [0, 0, 0, 0];   // span = the corners' min x, max x, min y, max y on screen
+    const fits = (d) => {
+      view.dist = d; place(); camera.updateMatrixWorld();
+      span[0] = span[2] = Infinity; span[1] = span[3] = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        c.set(i & 1 ? box.hi[0] : box.lo[0], i & 2 ? box.hi[1] : box.lo[1], i & 4 ? box.hi[2] : box.lo[2]).project(camera);
+        if (c.z > 1) return false;                                   // behind the camera
+        span[0] = Math.min(span[0], c.x); span[1] = Math.max(span[1], c.x); span[2] = Math.min(span[2], c.y); span[3] = Math.max(span[3], c.y);
+      }
+      return span[0] >= -0.9 && span[1] <= 0.9 && span[2] >= -0.9 && span[3] <= 0.9;
+    };
+    const search = () => {
+      let near = 4, far = view.dist;
+      if (!fits(far)) { view.dist = far; place(); return; }
+      for (let i = 0; i < 14; i++) { const mid = (near + far) / 2; if (fits(mid)) far = mid; else near = mid; }
+      fits(far);                                                     // leave the camera (and span) at the answer
+    };
+    search();
+    // the box's screen shape is lopsided from most angles, so slide the target sideways/up until it sits in the
+    // middle, then search again (the far end is pushed back out first, so the search starts from a fit again)
+    if (!isFinite(span[0])) return;
+    const halfH = Math.tan((camera.fov * Math.PI) / 360) * view.dist, halfW = halfH * camera.aspect;
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    view.target.addScaledVector(right, ((span[0] + span[1]) / 2) * halfW).addScaledVector(up, ((span[2] + span[3]) / 2) * halfH);
+    view.dist *= 1.6; search();
   }
 
   // ---- designer frame: the Blueprint Designer's box (32/40/48 m cube by Mk), centred on the file's origin with the
@@ -187,7 +222,7 @@ export function createViewer(host, { onPick, models, keepFrame, slots } = {}) {
     setAngle(v) {
       v = typeof v === "string" ? VIEWS[v] || VIEWS.iso : v || VIEWS.iso;
       view.top = !!v.top; if (!v.top) { view.yaw = v.yaw; view.pitch = v.pitch; }
-      fit(current); if (v.zoom) view.dist = clamp(view.dist * v.zoom, 4, 900); place();
+      fit(current); if (!v.loose) tighten(); if (v.zoom) view.dist = clamp(view.dist * v.zoom, 4, 900); place();
     },
     // pictures of the shown build from several angles: [{ view, data }] (data = PNG/JPEG data: URL)
     shots(views, type) {
