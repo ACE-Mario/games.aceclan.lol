@@ -33,7 +33,7 @@ const LD = 35200;              // side of a skyline district square (44 foundati
 const C = {
   white: 'white',                // walls and trims: the warm white slot (on FICSIT walls)
   floor: 'SwatchDesc_Concrete_C',// plaza and tower floors: the Concrete swatch, the brightest look concrete has
-  pave: 'pad',                   // pavements: slate grey, so roads, pavement and plaza read apart
+  pave: 'white',                 // pavements: warm white (slate read as dull grey in game, Jan 2)
   pad: 'white',                  // where a mall stands: warm white, so the plot reads from the air
   road: 'road',                  // roads: black (same slot as the person's own asphalt roads)
   lawn: 'lawn',                  // parks: olive green
