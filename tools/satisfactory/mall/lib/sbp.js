@@ -76,9 +76,14 @@ const WORLD_SLOTS = {
   6: [0xfb, 0xf6, 0xe3],   // warm white
   11: [0xe8, 0xb1, 0x40],  // amber / gold
   15: [0x5f, 0x66, 0x8c],  // slate blue-grey
+  // Jan 2: the city's own slots, set on the server by POST /api/admin/colors (ACE Stats 1.8.2) because the
+  // stock warm white reads cream/brown in game and its secondary (trim) colour is orange
+  7: [0x34, 0x37, 0x3b],   // dark FICSIT steel panels (secondary 0x1f2226)
+  9: [0xf4, 0xf6, 0xf8],   // clean white for the curved halls (secondary 0xd8dce1)
+  10: [0x8a, 0x8f, 0x96],  // plaza grey (secondary 0x5c6168)
 };
 /** What each use in the malls and the city paints with: a slot number, or a named swatch. */
-const SLOT = { white: 6, road: 3, dark: 3, cyan: 4, lawn: 5, amber: 11, pad: 15, pave: 'SwatchDesc_Concrete_C' };
+const SLOT = { white: 6, road: 3, dark: 3, cyan: 4, lawn: 5, amber: 11, pad: 15, pave: 'SwatchDesc_Concrete_C', steel: 7, pure: 9, plaza: 10 };
 
 /** sRGB 0-255 to the linear 0-1 values the old custom colours were written in. */
 const lin = v => Math.pow(v / 255, 2.2);

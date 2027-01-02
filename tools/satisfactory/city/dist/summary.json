@@ -1,24 +1,24 @@
 [
  {
   "file": "ACE City 1 Hub",
-  "objects": 5379,
-  "buildings": 5279,
+  "objects": 7031,
+  "buildings": 6931,
   "size_m": [
    336,
    336,
    280
   ],
-  "signs": 680,
-  "pieces": 4599,
+  "signs": 1160,
+  "pieces": 5771,
   "costs": {
-   "Cement": 15132,
-   "SteelPlate": 2406,
-   "IronPlateReinforced": 1360,
-   "QuartzCrystal": 3400,
+   "Cement": 18268,
+   "SteelPlate": 2190,
+   "IronPlateReinforced": 2320,
+   "QuartzCrystal": 5800,
    "HighSpeedWire": 500,
    "Wire": 200,
    "IronRod": 200,
-   "Silica": 1916
+   "Silica": 3292
   }
  },
  {
@@ -249,24 +249,24 @@
  },
  {
   "file": "ACE City 6 District (place in all four corners)",
-  "objects": 9824,
-  "buildings": 9690,
+  "objects": 12028,
+  "buildings": 11894,
   "size_m": [
    352,
    352,
    200
   ],
-  "signs": 990,
-  "pieces": 8700,
+  "signs": 2528,
+  "pieces": 9366,
   "costs": {
-   "Cement": 22719,
-   "IronPlateReinforced": 1980,
-   "QuartzCrystal": 4950,
+   "Cement": 22880,
+   "IronPlateReinforced": 5056,
+   "QuartzCrystal": 12640,
    "HighSpeedWire": 670,
    "Wire": 268,
    "IronRod": 268,
-   "Silica": 5914,
-   "SteelPlate": 7086
+   "Silica": 8898,
+   "SteelPlate": 2594
   },
   "blocks": "twin park terrace towers towers towers towers plaza terrace park terrace park towers towers terrace park"
  }

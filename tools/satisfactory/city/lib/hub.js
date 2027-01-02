@@ -131,6 +131,13 @@ function buildHub(arms) {
     for (const f of [[sx, 0, 0], [0, sy, 0]]) p.label(cx + f[0] * 830, cy + f[1] * 830, 1400, f, 'RESOURCE EXCHANGE\r\n' + which);
   }
 
+  // ---- curved glass halls on white stilts over the ring road, one per quarter (between the avenues) ----
+  // (Jan 2: the person's reference of a white curved factory raised on stilts with a glass roof)
+  for (let k = 0; k < 4; k++) {
+    const gap = Math.asin((AVE + T) / ROAD0);                 // keep clear of the avenue crossings
+    p.hall(0, 0, ROAD0 + 400, ROAD1 - 400, k * Math.PI / 2 + gap, (k + 1) * Math.PI / 2 - gap, { z: 1600, rows: 2 });
+  }
+
   // ---- towers in the four hub quadrants, between the ring road and the edges (the skyline starts here) -
   for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
     p.tower({ x: sx * 14000, y: sy * 6000, w: 1600, d: 2400, rows: 14, band: 2 });

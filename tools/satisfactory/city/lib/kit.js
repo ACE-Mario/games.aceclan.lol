@@ -31,14 +31,19 @@ const LD = 35200;              // side of a skyline district square (44 foundati
 // Pieces: swatch slots of the world it's placed in (names from mall/lib/sbp.js SLOT, or a swatch name).
 // Signs: real linear colours (cyan, amber, warm, dark).
 const C = {
-  white: 'white',                // walls and trims: the warm white slot (on FICSIT walls)
-  floor: 'SwatchDesc_Concrete_C',// plaza and tower floors: the Concrete swatch, the brightest look concrete has
-  pave: 'white',                 // pavements: warm white (slate read as dull grey in game, Jan 2)
-  pad: 'white',                  // where a mall stands: warm white, so the plot reads from the air
-  road: 'road',                  // roads: black (same slot as the person's own asphalt roads)
+  // Jan 2 rework after the first in-game look (towers read as brown/cream striped boxes): the city now
+  // uses its own paint slots, whose colours ACE Stats 1.8.2 sets on the server (POST /api/admin/colors):
+  // 7 dark FICSIT steel, 9 clean white, 10 plaza grey. See mall/lib/sbp.js WORLD_SLOTS.
+  white: 'pure',                 // curved halls, trims, stilts: clean white
+  steel: 'steel',                // tower cladding: dark steel panels with window grids (the person's reference)
+  floor: 'plaza',                // plazas and tower floors: mid grey
+  pave: 'plaza',                 // pavements: mid grey
+  pad: 'pure',                   // where a mall stands: white, so the plot reads from the air
+  road: 'road',                  // roads: black asphalt
   lawn: 'lawn',                  // parks: olive green
-  cyan: [0.0464, 1, 0.952],      // the light strips (same cyan as the malls)
-  amber: [1, 0.42, 0.04],        // the spire's accent (the gold lines in the reference picture)
+  cyan: [0.0464, 1, 0.952],      // light strips (same cyan as the malls)
+  amber: [1, 0.55, 0.05],        // the towers' light strips (yellow-amber, like the reference)
+  purple: [0.55, 0.15, 1],       // crown light panels
   warm: [1, 0.85, 0.6],          // lamp light
   dark: [0.01, 0.012, 0.015],    // sign backgrounds
 };
@@ -59,7 +64,9 @@ class Plan {
 
   // ---- floors -------------------------------------------------------------------------------------
   /** A deck tile (8x1 polished concrete, top at z = top) centred at x, y, turned yaw degrees. */
-  tile(x, y, color, { top = 0, yaw = 0, cls = 'Build_Foundation_ConcretePolished_8x1_C' } = {}) {
+  tile(x, y, color, { top = 0, yaw = 0, cls } = {}) {
+    // asphalt for roads; FICSIT foundations (they take slot paint cleanly) for everything else
+    cls = cls || (color === C.road ? 'Build_Foundation_Asphalt_8x1_C' : 'Build_Foundation_8x1_01_C');
     return this.add(cls, { at: [x, y, top - 50], yaw, paint: paint(color) });
   }
   /** Glass floor tile (8x1), top at z = top. */
@@ -135,7 +142,10 @@ class Plan {
   /** A straight wall piece (8 m wide, 4 m tall) whose face looks along `normal`, base at z. */
   wall(x, y, z, normal, glassy, color = C.white) {
     const yaw = Math.atan2(normal[1], normal[0]) * 180 / Math.PI; // a wall at yaw 0 runs along y (faces x)
-    return this.add(glassy ? 'Build_Wall_Window_Thin_8x4_01_C' : 'Build_Wall_8x4_01_C', { at: [x, y, z], yaw, paint: paint(color) });
+    // glassy: true = full-height thin glass; 'grid' = a steel wall with a window grid; false = solid
+    const cls = glassy === 'grid' ? 'Build_SteelWall_8x4_Window_01_C' : glassy === 'grid2' ? 'Build_SteelWall_8x4_Window_03_C'
+      : glassy ? 'Build_Wall_Window_Thin_8x4_01_C' : (color === C.steel ? 'Build_SteelWall_8x4_C' : 'Build_Wall_8x4_01_C');
+    return this.add(cls, { at: [x, y, z], yaw, paint: paint(color) });
   }
 
   /**
@@ -151,53 +161,105 @@ class Plan {
   }
 
   /**
-   * A tower in the reference style. Square (w x d, centred on x, y) or round (radius r); rows = 4 m.
-   * Every storey is two rows: a white FICSIT spandrel band, then a band of glass, with a floor at each
-   * storey, so from outside it reads as white stripes with lit glass between (the first version was
-   * all glass with a floor every 8 rows, and in game that looked like an empty skeleton frame).
-   * A cyan strip dashes along every other spandrel; the top two rows are a solid white crown with the
-   * roof on top; optional halo ring above.
+   * A tower in the person's Jan 2 reference style: dark FICSIT steel cladding with window grids, a lit
+   * amber strip along every floor line, a glass lift shaft up one face, a two-step boxy crown with purple
+   * light panels, and a FICSIT sign near the top. Square (w x d, centred on x, y) or round (radius r);
+   * one row = one 4 m storey.
+   * (The first version alternated white FICSIT walls and glass: in game that read as brown/cream stripes.)
    */
-  tower({ x, y, w = 2400, d = 2400, r = 0, rows = 20, band = 2, halo = false, accent = C.cyan }) {
-    rows = Math.max(2, rows + (rows % 2));  // whole storeys
-    const top = rows * 400;
-    // the outline pieces: [x, y, normal] for each 8 m wall position round the tower
-    let rim;
-    if (r) rim = Plan.arc(x, y, r).map(p => [p.x, p.y, p.n]);
-    else {
-      rim = [];
-      for (let u = -w / 2 + T / 2; u < w / 2; u += T) { rim.push([x + u, y - d / 2, [0, -1, 0]]); rim.push([x + u, y + d / 2, [0, 1, 0]]); }
-      for (let v = -d / 2 + T / 2; v < d / 2; v += T) { rim.push([x - w / 2, y + v, [-1, 0, 0]]); rim.push([x + w / 2, y + v, [1, 0, 0]]); }
-    }
-    // `band` 2 = classic stripes; 3 = two glass rows per white one (lighter, for the tallest towers)
-    const solidRow = row => row >= rows - 2 || row % band === 0 && row > 0;
-    for (let row = 0; row < rows; row++) {
-      const z = row * 400, solid = solidRow(row);
+  tower({ x, y, w = 2400, d = 2400, r = 0, rows = 20, halo = false, accent = C.amber, name = 'FICSIT' }) {
+    rows = Math.max(4, rows);
+    const crown = rows >= 10 ? 2 : 0;          // the top storeys step in
+    const body = rows - crown;
+    const outline = (ww, dd, rr) => {
+      if (rr) return Plan.arc(x, y, rr).map(p => [p.x, p.y, p.n]);
+      const rim = [];
+      for (let u = -ww / 2 + T / 2; u < ww / 2; u += T) { rim.push([x + u, y - dd / 2, [0, -1, 0]]); rim.push([x + u, y + dd / 2, [0, 1, 0]]); }
+      for (let v = -dd / 2 + T / 2; v < dd / 2; v += T) { rim.push([x - ww / 2, y + v, [-1, 0, 0]]); rim.push([x + ww / 2, y + v, [1, 0, 0]]); }
+      return rim;
+    };
+    const floorAt = (ww, dd, rr, fz, glassy) => {
+      if (rr) this.disc(x, y, Math.max(T, rr - 100), C.floor, { top: fz, glass: glassy });
+      else for (let u = -ww / 2 + T / 2; u < ww / 2; u += T) for (let v = -dd / 2 + T / 2; v < dd / 2; v += T) {
+        if (glassy) this.glass(x + u, y + v, fz); else this.tile(x + u, y + v, C.floor, { top: fz });
+      }
+    };
+    // the lift shaft sits on the +x face (square towers at least 24 m wide), centred
+    const shaft = !r && w >= 2400 && rows >= 8;
+    const rim = outline(w, d, r);
+    for (let row = 0; row < body; row++) {
+      const z = row * 400;
       rim.forEach(([px, py, n], i) => {
-        // ground floor: all glass, with a doorway every fourth piece so you can walk in
-        if (row === 0 && i % 4 === 1) return;
-        this.wall(px, py, z, n, !solid);
-        // glowing strip on every other white band, a panel on every other wall piece, a little proud of
-        // the wall (each panel is a sign costing 5 quartz, so the strips are dashed)
-        if (solid && row < rows - 2 && (row / band) % 2 === 1 && i % 2 === 0) this.strip(px + n[0] * 30, py + n[1] * 30, z + 200, n, accent);
-        if (row === rows - 1 && i % 2 === 0) this.strip(px + n[0] * 30, py + n[1] * 30, z + 200, n, accent); // crown line
+        if (shaft && n[0] === 1 && Math.abs(py - y) < T) return;         // the shaft replaces this piece
+        if (row === 0) { if (i % 4 !== 1) this.wall(px, py, z, n, true, C.steel); return; } // glass lobby, doorways
+        this.wall(px, py, z, n, row % 3 === 0 ? 'grid2' : 'grid', C.steel);
+        // a lit strip along the floor line of every storey (a sign panel every 4 m, just proud of the wall)
+        // (every other storey: each panel is a sign, and signs are full actors, so thousands would lag)
+        if (row % 2 === 1) this.strip(px + n[0] * 30, py + n[1] * 30, z + 30, n, accent);
       });
-      // a floor at the top of every white band (each storey), and the roof
-      if (solid && row !== rows - 2) {
-        const fz = z + (row === rows - 1 ? 400 : 0);
-        const roof = row === rows - 1;
-        if (r) this.disc(x, y, Math.max(T, r - 100), C.floor, { top: fz, glass: roof });
-        else for (let u = -w / 2 + T / 2; u < w / 2; u += T) for (let v = -d / 2 + T / 2; v < d / 2; v += T) {
-          if (roof) this.glass(x + u, y + v, fz); else this.tile(x + u, y + v, C.floor, { top: fz });
-        }
+      if (row > 0 && row % 2 === 0) floorAt(w, d, r, z, false);
+      // the glass lift shaft: an 8 m glass box standing 8 m proud of the +x face
+      if (shaft) {
+        const sx = x + w / 2;
+        this.wall(sx + T, y, z, [1, 0, 0], true, C.steel);
+        this.wall(sx + T / 2, y - T / 2, z, [0, -1, 0], true, C.steel);
+        this.wall(sx + T / 2, y + T / 2, z, [0, 1, 0], true, C.steel);
+        if (row % 2 === 0) this.glass(sx + T / 2, y, z);
       }
     }
-    if (halo) this.halo(x, y, top + 800, Math.max(r || Math.max(w, d) / 2, 1600) + 800, accent);
+    // the crown: two storeys stepped 8 m in on each side, purple panels, glass roof
+    const cw = Math.max(T * 2, w - 2 * T), cd = Math.max(T * 2, d - 2 * T), cr = r ? Math.max(T, r - T) : 0;
+    floorAt(w, d, r, body * 400, false);                              // the terrace round the crown
+    if (crown) {
+      const crim = outline(cw, cd, cr);
+      for (let k = 0; k < crown; k++) {
+        const z = (body + k) * 400;
+        crim.forEach(([px, py, n], i) => {
+          this.wall(px, py, z, n, k === 0 ? 'grid' : false, C.steel);
+          if (i % 2 === 0) this.strip(px + n[0] * 30, py + n[1] * 30, z + 200, n, k === 0 ? C.purple : accent);
+        });
+      }
+      floorAt(cw, cd, cr, rows * 400, true);
+    }
+    // a FICSIT sign near the top of the -x face (or the front of a round tower)
+    const topZ = (body - 2) * 400 + 200;
+    if (rows >= 12) this.label(x - (r || w / 2) - 30, y, topZ, [-1, 0, 0], name, { fg: C.amber, bg: C.dark });
+    if (halo) this.halo(x, y, rows * 400 + 800, Math.max(r || Math.max(w, d) / 2, 1600) + 800, accent);
+    return rows * 400;
+  }
+
+  /**
+   * A curved hall raised on white stilts (the person's reference: a white S-shaped factory on stilts with a
+   * glass roof). A band of floor between radii R0 and R1 round (cx, cy), from angle a0 to a1, at height z;
+   * glass walls (rows 4 m rows) with a white band on top on both curved sides, white end walls, a glass
+   * roof, a cyan line round the roof edge, and white concrete stilts every ~16 m down both sides.
+   */
+  hall(cx, cy, R0, R1, a0, a1, { z = 1200, rows = 2 } = {}) {
+    this.ring(cx, cy, R0, R1, C.white, { top: z, a0, a1 });
+    const top = z + rows * 400 + 400;
+    this.ring(cx, cy, R0, R1, C.white, { top, glass: true, a0, a1 });
+    for (const [R, out] of [[R1, 1], [R0, -1]]) {
+      const segs = Plan.arc(cx, cy, R, a0, a1);
+      segs.forEach((g, i) => {
+        const n = [g.n[0] * out, g.n[1] * out, 0];
+        for (let row = 0; row <= rows; row++) this.wall(g.x, g.y, z + row * 400, n, row < rows, C.white);
+        if (i % 2 === 0) this.strip(g.x + n[0] * 30, g.y + n[1] * 30, top - 60, n, C.cyan);
+        // stilts: a column of big concrete pillars (4 m each) from the ground to the floor, every other piece
+        if (i % 2 === 0) for (let zz = 0; zz < z - 100; zz += 400)
+          this.add('Build_PillarMiddle_Concrete_C', { at: [g.x - g.n[0] * 200 * out, g.y - g.n[1] * 200 * out, zz], paint: paint(C.white) });
+      });
+    }
+    // end walls, closing each end of the band
+    for (const a of [a0, a1]) {
+      const u = [Math.cos(a), Math.sin(a)], n = a === a0 ? [Math.sin(a), -Math.cos(a), 0] : [-Math.sin(a), Math.cos(a), 0];
+      for (let rr = R0 + T / 2; rr < R1; rr += T) for (let row = 0; row <= rows; row++)
+        this.wall(cx + u[0] * rr, cy + u[1] * rr, z + row * 400, n, row > 0 && row < rows, C.white);
+    }
     return top;
   }
 
   /** A floating halo: a ring of glowing panels facing out, with a thin glass walkway ring inside it. */
-  halo(cx, cy, z, R, color = C.cyan, walk = true) {
+  halo(cx, cy, z, R, color = C.amber, walk = true) {
     if (walk) this.ring(cx, cy, R - T, R, C.floor, { top: z + 50, glass: true });
     const n = Math.ceil(2 * Math.PI * R / 600); // a panel every 6 m
     for (let i = 0; i < n; i++) {
