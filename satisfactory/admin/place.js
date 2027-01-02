@@ -162,6 +162,7 @@
         L.rectangle([LL(c.x - half, c.y - half), LL(c.x + half, c.y + half)], { renderer: canvas, weight: 0, fillColor: heat(c.dz), fillOpacity: 0.55, interactive: false }).addTo(shape);
       }
       L.circleMarker(LL(spot.x, spot.y), { radius: 6, color: "#fff", weight: 2, fillColor: "#5fd6c9", fillOpacity: 1 }).bindTooltip("Hub middle").addTo(shape);
+      for (const m of result.malls) L.circleMarker(LL(m.x, m.y), { radius: 6, color: "#fff", weight: 2, fillColor: "#e0b354", fillOpacity: 1 }).bindTooltip("Mall " + m.title + " goes here").addTo(shape);
       const st = result.stats, inWay = countInWay();
       $("presult").hidden = false;
       $("psummary").innerHTML = `
@@ -170,7 +171,9 @@
           <b>${num(st.ramps)}</b> ramps and <b>${num(st.skirts)}</b> skirt walls. On average it sits ${st.avgFill.toFixed(1)} m over the ground
           and ${st.avgCut.toFixed(1)} m into it.</div>
         <div class="${st.water || inWay ? "bad" : "note"}">${st.water ? num(st.water) + " cells over water. " : ""}${inWay ? num(inWay) + " of your buildings are inside it (they stay; the city goes round them, overlapping). " : "None of your buildings are in the way. "}
-          The belts along the mall arms aren't placed (hook them up yourself); the mall plots are flat and empty for the mall blueprints.</div>
+          The mall plots are left flat and empty for you to place the malls on (spots below). The skyway belts from the hub to the malls aren't placed.</div>
+        <div><b>Mall spots</b> (put each mall blueprint's middle here, turned so its entrance faces the hub):
+          ${result.malls.map((m) => `${esc(m.title)}: X ${Math.round(m.x / 100)} m, Y ${Math.round(m.y / 100)} m, floor ${Math.round(m.z / 100)} m`).join(" · ")}</div>
         <div class="note">Colours: <span style="color:#5fd6c9">on the ground</span>, <span style="color:#f0c24a">raised a little</span>,
           <span style="color:#f08a3a">raised a lot</span>, <span style="color:#e0573b">dug in</span>.</div>`;
       $("pplace").disabled = false;
@@ -185,7 +188,7 @@
     // ---------------- place ----------------
     $("pplace").onclick = () => {
       if (!result) return;
-      $("pconfirmtext").textContent = `Build ${num(result.stats.pieces)} pieces here for free? The server saves the world first, and you can take it all down again below.`;
+      $("pconfirmtext").textContent = `Build ${num(result.stats.pieces)} pieces here, for free? The server saves the world first, and you can take it all down again below.`;
       $("pconfirm").hidden = false; $("pplace").disabled = true;
     };
     $("pno").onclick = () => { $("pconfirm").hidden = true; $("pplace").disabled = false; };
@@ -209,7 +212,7 @@
           if (!j.ok) throw new Error(j.error || "spawn");
           done += j.spawned || 0;
         }
-        say(`Done: ${num(done)} pieces built (${tag}). The safety save is listed below if you want it gone again.`);
+        say(`Done: ${num(done)} pieces built (${tag}). The mall spots are listed above; you can take it all down below.`);
         toast("ACE City is built");
         ctx.loadLog && ctx.loadLog();
       } catch (e) { if (e.message !== "key") say("Building stopped: " + e.message + ". Anything already built is listed below and can be taken down.", true); }

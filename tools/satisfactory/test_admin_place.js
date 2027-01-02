@@ -54,6 +54,7 @@ async function withMock(args, fn) {
     const msg = await page.textContent("#pmsg");
     const built = +msg.match(/Done: ([\d,]+)/)[1].replace(/,/g, "");
     check(built > 50000, "built " + built + " pieces");
+    check(/Mall spots/.test(await page.textContent("#psummary")), "lists where each mall goes");
     await page.waitForSelector("#phistory button");
     check(/acecity-/.test(await page.textContent("#phistory")), "history lists it");
     await page.click("#phistory button");

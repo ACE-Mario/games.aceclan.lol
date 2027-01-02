@@ -14,7 +14,8 @@
 //
 // kind: 0 = a grid deck tile (the page may swap it for a ramp), 1 = anything else.
 // Belts, lifts and other pieces with connections are left out (the server places pieces without hooking them
-// up), and listed in `skipped`.
+// up), and listed in `skipped`. `malls` says where each mall blueprint goes (name, spot, turn, its plot's group):
+// the page shows those so the person can place the malls themselves on their flat plots.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -40,6 +41,7 @@ const index = (list, v) => { let i = list.indexOf(v); if (i < 0) { i = list.leng
 const pathOf = p => p && p.value && p.value.pathName;
 const pieces = [];
 const skipped = {};
+const mallSpots = []; // where each mall blueprint goes (see the arms below)
 
 /** Sign data the server needs to set on a widget sign (same fields arch.js sign() fills in). */
 function signData(props) {
@@ -131,7 +133,13 @@ place(buildHub(ARMS), 'hub', 0);
 for (const a of ARMS) {
   const m = malls.find(m => m.title === a.title && m.variant === 'standard');
   const { D } = armSize(m.fp);
-  place(buildArm({ ...a, ...m }).p, 'arm:' + a.title, Math.atan2(a.dir[1], a.dir[0]) * 180 / Math.PI - 90, 0, D);
+  const yaw = Math.atan2(a.dir[1], a.dir[0]) * 180 / Math.PI - 90;
+  place(buildArm({ ...a, ...m }).p, 'arm:' + a.title, yaw, 0, D);
+  // where the mall blueprint itself goes: the arm is built in the mall's own coordinates, so the mall's
+  // origin is the arm's (0, 0), moved by D and turned with it; it stands on that arm's flat plot
+  const o = G.rot(G.yawQ(yaw), { x: 0, y: D, z: 0 });
+  mallSpots.push({ title: a.title, names: { std: `ACE Mall ${a.title} (std)`, alts: `ACE Mall ${a.title} (alts)` },
+    x: Math.round(o.x), y: Math.round(o.y), yaw: ((Math.round(yaw) % 360) + 360) % 360, group: tables.groups.indexOf('mall plot ' + a.title) });
 }
 [0, 90, 180, 270].forEach((yaw, i) => place(buildDistrict().p, 'district:' + i, yaw));
 
@@ -140,7 +148,7 @@ for (const p of pieces) { x0 = Math.min(x0, p[1]); x1 = Math.max(x1, p[1]); y0 =
 const plan = {
   v: 1, made: new Date().toISOString().slice(0, 10), cell: T,
   note: 'ACE City for satisfactory/admin/place.js. Piece row: [class, x, y, z, qx, qy, qz, qw, recipe, swatch, group, sign, kind]; cm, city middle at 0,0, deck top at z=0.',
-  bounds: [x0, y0, x1, y1].map(n => Math.floor(n / T) * T), ...tables, signs: tables.signs.map(s => JSON.parse(s)), skipped, pieces,
+  bounds: [x0, y0, x1, y1].map(n => Math.floor(n / T) * T), ...tables, signs: tables.signs.map(s => JSON.parse(s)), skipped, malls: mallSpots, pieces,
 };
 fs.writeFileSync(out, JSON.stringify(plan));
 console.log(`${pieces.length} pieces, ${tables.groups.length} groups, ${tables.signs.length} sign kinds, bounds ${plan.bounds.map(n => n / 100).join(' ')} m -> ${out} (${(fs.statSync(out).size / 1e6).toFixed(1)} MB)`);

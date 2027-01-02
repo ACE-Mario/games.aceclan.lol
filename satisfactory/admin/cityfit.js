@@ -169,7 +169,8 @@
   // ---- fit: heights for every piece ---------------------------------------------------------------------
   /**
    * opts: { plan, spot:{x, y, yaw}, ground (fine: step 800, sampled at fineBox(plan, spot)) }
-   * Returns { pieces:[{c, t:[x,y,z,qx,qy,qz,qw], r, s, sign?}], stats, cells:[{x, y, h, g}] (world, for the preview) }
+   * Returns { pieces:[{c, t:[x,y,z,qx,qy,qz,qw], r, s, sign?}], malls:[{title, names, x, y, z, yaw}], stats,
+   *           cells:[{x, y, h, g}] (world, for the preview) }
    */
   function fit(opts) {
     const { plan, spot } = opts, gs = sampler(opts.ground);
@@ -342,8 +343,14 @@
       cells.push({ x: wx, y: wy, h: h[n], dz, g: owner[n] });
     }
     const hs = cells.map((c) => c.h).sort((a, b) => a - b);
+    // the malls: each whole blueprint on its flat plot (the plot's group height is its floor)
+    const malls = (plan.malls || []).map((m) => {
+      const [dx, dy] = rot(spot.yaw, m.x, m.y), gr = root(m.group);
+      return { title: m.title, names: m.names, x: Math.round(spot.x + dx), y: Math.round(spot.y + dy),
+        z: gr >= 0 && H.has(gr) ? H.get(gr) : heightAt(m.x, m.y), yaw: (m.yaw + spot.yaw) % 360 };
+    });
     return {
-      pieces: out, cells,
+      pieces: out, cells, malls,
       stats: { pieces: out.length, cells: cellsN, ramps, skirts, marksDropped, water, noGround: bad,
         lowest: hs[0], highest: hs[hs.length - 1], avgFill: fill / Math.max(1, cellsN) / 100, avgCut: cut / Math.max(1, cellsN) / 100,
         groups: groupCells.size },
