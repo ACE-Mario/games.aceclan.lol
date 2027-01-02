@@ -55,24 +55,56 @@ const P = {
 };
 const FCD = { name: 'FactoryCustomizationData', children: [{ name: '/Script/FactoryGame', children: [] }] };
 
+// ---- paint -----------------------------------------------------------------------------------------
+// Why swatch slots and not custom colours (found Jan 1 2027, after the first city came out grey in game):
+// since game update 1.1 a blueprint keeps only WHICH swatch a piece uses, never a custom colour. The
+// game's own 1.1 blueprints save "SwatchDesc_Custom" with no colour data at all, and every painted piece
+// in the person's 1.2 blueprints points at a swatch slot (SwatchDesc_Slot3, SwatchDesc_Concrete...).
+// So a custom colour written into a blueprint is thrown away when it's placed, and the piece comes out
+// in its default look (plain concrete). A slot reference survives, and the piece takes whatever colour
+// that slot has in the world it's placed in.
+//
+// WORLD_SLOTS is the palette of the server world "Losers Inc" as ACE Stats reported it on Jan 1 2027
+// (map.aceclan.lol/api/satisfactory/world "colors"). Slots 4-15 weren't used by any building there, so
+// the malls and the city can take them over without repainting anything else. Change a slot's colour in
+// the game's Customizer and every mall/city piece using it changes with it (typing values above 1, like
+// 10, in the colour boxes makes concrete properly bright white).
+const WORLD_SLOTS = {
+  3: [0x00, 0x00, 0x00],   // black (their asphalt roads already use it)
+  4: [0x2d, 0xb3, 0xcc],   // cyan
+  5: [0x4d, 0x53, 0x33],   // olive green
+  6: [0xfb, 0xf6, 0xe3],   // warm white
+  11: [0xe8, 0xb1, 0x40],  // amber / gold
+  15: [0x5f, 0x66, 0x8c],  // slate blue-grey
+};
+/** What each use in the malls and the city paints with: a slot number, or a named swatch. */
+const SLOT = { white: 6, road: 3, dark: 3, cyan: 4, lawn: 5, amber: 11, pad: 15, pave: 'SwatchDesc_Concrete_C' };
+
+/** sRGB 0-255 to the linear 0-1 values the old custom colours were written in. */
+const lin = v => Math.pow(v / 255, 2.2);
+
+/** The slot nearest to an old-style custom colour, so code that still passes { primary } keeps working. */
+function nearestSlot(c) {
+  let best = 6, bestD = Infinity;
+  for (const [n, rgb] of Object.entries(WORLD_SLOTS)) {
+    const d = rgb.reduce((a, v, i) => a + (lin(v) - Math.min(1, c[i])) ** 2, 0);
+    if (d < bestD) { bestD = d; best = +n; }
+  }
+  return best;
+}
+
 /**
- * The paint on a building. swatch = 'SwatchDesc_Concrete_C' etc, or colours for a custom swatch:
- * { primary:[r,g,b], secondary:[r,g,b], finish:'PaintFinishDesc_Chrome_C' }
+ * The paint on a building: { slot: 6 } (a swatch slot number, or a SLOT name like 'white'), or
+ * { swatch: 'SwatchDesc_Concrete_C' }. An old-style { primary:[r,g,b] } is mapped to the nearest world
+ * slot (see the note above: custom colours don't survive in a blueprint).
  */
 function customization(paint) {
   paint = paint || {};
-  const props = {};
-  const swatch = paint.primary ? 'SwatchDesc_Custom_C' : (paint.swatch || 'SwatchDesc_Slot0_C');
-  props.SwatchDesc = P.obj('SwatchDesc', classPath(swatch));
-  if (paint.primary || paint.finish) {
-    const slot = {};
-    if (paint.primary) slot.PrimaryColor = P.color('PrimaryColor', paint.primary);
-    if (paint.primary) slot.SecondaryColor = P.color('SecondaryColor', paint.secondary || paint.primary);
-    if (paint.finish) slot.PaintFinish = P.obj('PaintFinish', classPath(paint.finish));
-    props.OverrideColorData = { type: 'StructProperty', name: 'OverrideColorData',
-      propertyTagType: { name: 'StructProperty', children: [{ name: 'FactoryCustomizationColorSlot', children: [{ name: '/Script/FactoryGame', children: [] }] }] },
-      value: { type: 'FactoryCustomizationColorSlot', properties: slot } };
-  }
+  let slot = paint.slot;
+  if (typeof slot === 'string' && !slot.startsWith('SwatchDesc_')) slot = SLOT[slot];
+  if (slot === undefined && paint.primary) slot = nearestSlot(paint.primary);
+  const swatch = typeof slot === 'string' ? slot : slot !== undefined ? 'SwatchDesc_Slot' + slot + '_C' : (paint.swatch || 'SwatchDesc_Slot0_C');
+  const props = { SwatchDesc: P.obj('SwatchDesc', classPath(swatch)) };
   return { type: 'StructProperty', name: 'mCustomizationData', propertyTagType: { name: 'StructProperty', children: [FCD] },
     value: { type: 'FactoryCustomizationData', properties: props } };
 }
@@ -254,4 +286,4 @@ class Blueprint {
   }
 }
 
-module.exports = { Blueprint, classPath, PORTS, P, customization };
+module.exports = { Blueprint, classPath, PORTS, P, customization, SLOT, WORLD_SLOTS };

@@ -87,6 +87,12 @@ more street and plans again, until every lift has room.
   blueprints pass it.
 * A piece cloned from another class's template (windows, glass, polished floors, pillars) must not keep
   that template's build recipe: it made every such piece claim to be a plain foundation.
+* Paint: a blueprint keeps only a piece's swatch SLOT, never a custom colour (the game's own 1.1+
+  blueprints save "custom swatch" with no colour data; the person's 1.2 ones only use slots). So
+  `customization()` in `lib/sbp.js` writes slots (`{ slot: 'white' }`, see `SLOT`/`WORLD_SLOTS`), and an
+  old `{ primary }` colour is mapped to the nearest slot of the server's palette. Solid walls are FICSIT
+  walls: concrete walls stay grey whatever they're painted. The halo tower and rotunda column are white
+  wall shafts (`shaft()` in `lib/arch.js`), not concrete pillars, which read as a bare grey frame in game.
 
 ## Not done yet
 
