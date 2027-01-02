@@ -60,6 +60,9 @@
   function size(c) {
     if (SIZE[c]) return { s: SIZE[c], centre: false };
     let m;
+    if (/FoundationGlass/.test(c)) return { s: [8, 8, 1], centre: true };
+    if (/Barrier/.test(c)) return { s: [1, 4, 1.2], centre: false };
+    if (/StreetLight/.test(c)) return { s: [1, 1, 8], centre: false };
     if (/Foundation/.test(c) && (m = /_(\d+)x(\d+)/.exec(c))) return { s: [+m[1], +m[1], +m[2]], centre: true };
     if (/Ramp/.test(c) && (m = /_(\d+)x(\d+)/.exec(c))) return { s: [+m[1], +m[1], +m[2]], centre: true, ramp: true };
     if (/Wall|Window|Gate|Door/.test(c) && (m = /_(\d+)x(\d+)/.exec(c))) return { s: [0.5, +m[1], +m[2]], centre: false };
@@ -68,6 +71,26 @@
     if (/Walkway|Catwalk/.test(c)) return { s: [4, 4, 0.3], centre: false };
     if (/Stair/.test(c)) return { s: [4, 4, 4], centre: false, ramp: true };
     return { s: [4, 4, 4], centre: false };
+  }
+
+  // Paint on one part, from its mCustomizationData, in a short form the renderers read (satisfactory/3d/paint.js turns it
+  // into colours): sw = which swatch ("Slot0".."Slot17" = the world's colour slots, "Custom" = own colours in p/s,
+  // "Concrete" = unpainted, or a premade finish like "Chrome", "Caterium", "Copper", "Carbon"), p/s = linear RGB
+  // [r, g, b] for custom colours, fin = paint finish ("Shiny", "Matte", "Chrome" ...), pat = floor pattern,
+  // mat = material desc (the game's material swap), skin = FICSMAS and other skins. null when the part has none.
+  const last = (o) => { const v = o && o.value && o.value.pathName; return v ? cls(v).replace(/^(SwatchDesc|PaintFinishDesc|PatternDesc|MaterialDesc|SkinDesc|Cust_ExtraFinishes)_/, "") : null; };
+  const lin = (c) => (c && c.value && typeof c.value.r === "number" ? [c.value.r, c.value.g, c.value.b] : null);
+  function paintOf(o) {
+    const cd = prop(o, "mCustomizationData"), P = cd && cd.value && cd.value.properties;
+    if (!P) return null;
+    const ov = P.OverrideColorData && P.OverrideColorData.value && P.OverrideColorData.value.properties;
+    const out = { sw: last(P.SwatchDesc) };
+    if (ov) { out.p = lin(ov.PrimaryColor); out.s = lin(ov.SecondaryColor); out.fin = last(ov.PaintFinish); }
+    if (P.PatternDesc) { out.pat = last(P.PatternDesc); out.patRot = P.PatternRotation && P.PatternRotation.value != null ? +P.PatternRotation.value.value || +P.PatternRotation.value || 0 : 0; }
+    if (P.MaterialDesc) out.mat = last(P.MaterialDesc);
+    if (P.SkinDesc) out.skin = last(P.SkinDesc);
+    Object.keys(out).forEach((k) => out[k] == null && delete out[k]);
+    return Object.keys(out).length ? out : null;
   }
 
   // Yaw (degrees) from an Unreal quaternion.
@@ -115,17 +138,25 @@
           const A = P.ArriveTangent && P.ArriveTangent.value, Lv = P.LeaveTangent && P.LeaveTangent.value;
           return A && Lv ? [...place(q, t, L), ...place(q, O, A), ...place(q, O, Lv)] : place(q, t, L);
         }).filter(Boolean);
-        if (pts.length > 1) (/Pipe/.test(c) ? pipes : belts).push({ cls: c, mk: +(/Mk(\d)/.exec(c) || [0, 1])[1], rate: BELT[c] || 0, pts });
+        if (pts.length > 1) (/Pipe/.test(c) ? pipes : belts).push({ cls: c, mk: +(/Mk(\d)/.exec(c) || [0, 1])[1], rate: BELT[c] || 0, pts, paint: paintOf(o) });
         return;
       }
       if (LIFT[c]) {
         const top = val(o, "mTopTransform"), tt = top && (top.properties ? top.properties.Translation && top.properties.Translation.value : top.translation);
-        belts.push({ cls: c, mk: +(/Mk(\d)/.exec(c) || [0, 1])[1], rate: LIFT[c], pts: [[t.x, t.y, t.z], tt ? place(q, t, tt) : [t.x, t.y, t.z + 400]] });
+        belts.push({ cls: c, mk: +(/Mk(\d)/.exec(c) || [0, 1])[1], rate: LIFT[c], pts: [[t.x, t.y, t.z], tt ? place(q, t, tt) : [t.x, t.y, t.z + 400]], paint: paintOf(o) });
         return;
       }
       if (/^PowerLine|^Wire/.test(c)) return;
       const kind = KIND(c), sz = size(c);
-      blocks.push({ cls: c, kind, x: t.x, y: t.y, z: t.z, yaw: yawOf(q), s: sz.s, centre: sz.centre, ramp: !!sz.ramp });
+      // full rotation too (q, Unreal quaternion): walls tipped on their side, upside-down ramps and roofs need more
+      // than the yaw; scale when a part was stretched (beams have their length in mBeamLength instead)
+      const sc = o.transform.scale3d;
+      const blk = { cls: c, kind, x: t.x, y: t.y, z: t.z, yaw: yawOf(q), s: sz.s, centre: sz.centre, ramp: !!sz.ramp, paint: paintOf(o) };
+      if (q && (Math.abs(q.x) > 1e-4 || Math.abs(q.y) > 1e-4)) blk.q = [q.x, q.y, q.z, q.w];
+      if (sc && (Math.abs(sc.x - 1) > 1e-4 || Math.abs(sc.y - 1) > 1e-4 || Math.abs(sc.z - 1) > 1e-4)) blk.sc = [sc.x, sc.y, sc.z];
+      const beam = val(o, "mLength");
+      if (typeof beam === "number" && beam > 0) blk.len = beam;
+      blocks.push(blk);
 
       const b = game.buildings[c];
       const rp = val(o, "mCurrentRecipe");

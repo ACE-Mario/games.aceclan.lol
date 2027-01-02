@@ -35,9 +35,11 @@ namespace AceBlueprints.Models
     /// is written as (x/100, z/100, y/100), so placing the glb at (X/100, Z/100, Y/100) with rotation.y = -yaw
     /// matches the game.
     /// </summary>
-    public static class GameModels
+    public static partial class GameModels
     {
         const string SteamAppId = "526870";
+        /// <summary>Cache format: bump when the .glb contents change so every cached model is exported again.</summary>
+        public const int Format = 2;
 
         // ================= where things are =================
 
@@ -236,6 +238,9 @@ namespace AceBlueprints.Models
                     Directory.CreateDirectory(dir);
                     string manPath = Path.Combine(dir, "manifest.json");
                     var man = ReadManifest(manPath);
+                    // format 2 (Jan 2027) adds paint/glass flags and the paint mask to each material: older files are redone
+                    if ((man["format"]?.GetValue<int>() ?? 1) < Format) { man["classes"] = new JsonObject(); man["missing"] = new JsonArray(); }
+                    man["format"] = Format;
                     man["build"] = Path.GetFileName(dir);
                     var done = (JsonObject)man["classes"];
                     var missing = new HashSet<string>(((JsonArray)man["missing"]).Select(x => x?.ToString()).Where(x => x != null), StringComparer.OrdinalIgnoreCase);

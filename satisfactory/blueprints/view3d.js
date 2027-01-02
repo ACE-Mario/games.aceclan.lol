@@ -2,11 +2,23 @@
 // belts that curve and move) on a plain ground, with an orbit camera on top: drag = turn, right-drag / shift-drag =
 // move, wheel / pinch = zoom, click = what's that. Unreal cm -> three metres as (x, z, y), rotation.y = -yaw.
 import { createFactoryView } from "../3d/factory3d.js";
+import { lookOf } from "../3d/paint.js";
+
+// Named camera angles for pictures (the headless render, tools/satisfactory/render_blueprint.js and the Organiser's
+// --render): yaw/pitch in radians round the build's middle. "front" looks along the blueprint's +Y (the Unreal Y axis,
+// so a building whose door faces -Y is seen head on), "top" looks straight down, "low" is eye height from a corner.
+export const VIEWS = {
+  iso: { yaw: -0.8, pitch: 0.75 }, iso2: { yaw: 2.35, pitch: 0.6 }, iso3: { yaw: 0.8, pitch: 0.5 }, iso4: { yaw: -2.35, pitch: 0.5 },
+  front: { yaw: -Math.PI / 2, pitch: 0.22 }, back: { yaw: Math.PI / 2, pitch: 0.22 }, left: { yaw: Math.PI, pitch: 0.22 }, right: { yaw: 0, pitch: 0.22 },
+  top: { top: true }, low: { yaw: -0.8, pitch: 0.06 },
+};
 
 // models (optional): { get(cls) -> [{ geo, mat }] | null }, real per-class meshes (the Blueprint Organiser app reads them
 // from the person's own game install on their PC; the website never passes any)
-export function createViewer(host, { onPick, models } = {}) {
-  const fv = createFactoryView(host, { ground: "plain", assets: new URL("../", import.meta.url).href, models });
+// keepFrame: keep the last frame for pictures taken between frames (headless renders). slots: the world's colour
+// slots for "Slot0".."Slot17" paint (paint.js slotsFromSave), else the game's defaults.
+export function createViewer(host, { onPick, models, keepFrame, slots } = {}) {
+  const fv = createFactoryView(host, { ground: "plain", assets: new URL("../", import.meta.url).href, models, keepFrame });
   const { THREE, camera } = fv;
   const el = fv.renderer.domElement;
   const view = { target: new THREE.Vector3(), dist: 80, yaw: -0.8, pitch: 0.75, top: false };
@@ -15,6 +27,7 @@ export function createViewer(host, { onPick, models } = {}) {
   // how far out the wheel can go: a few times the build's own size (set by fit()), so zooming out can't shrink a
   // small blueprint to a speck in the middle of an empty field
   let maxDist = 900, radius = 20;
+  let box = null;                              // the build's box in three metres ({ lo, hi }), set by fit()
   const zoomTo = (d) => { view.dist = clamp(d, 4, maxDist); };
 
   function place() {
@@ -86,16 +99,17 @@ export function createViewer(host, { onPick, models } = {}) {
     return {
       v: a.name,
       buildings: a.blocks.map((b) => {
-        const o = { cls: "Build_" + b.cls + "_C", x: b.x, y: b.y, z: b.centre ? b.z - b.s[2] * 50 : b.z, pz: b.z, yaw: b.yaw, block: b };
+        const o = { cls: "Build_" + b.cls + "_C", x: b.x, y: b.y, z: b.centre ? b.z - b.s[2] * 50 : b.z, pz: b.z, yaw: b.yaw, q: b.q, sc: b.sc, block: b,
+          look: lookOf(b.paint, b.cls, slots) };
         // sizes for parts whose size is in their name (foundations, walls, ramps); machines use the renderer's own
         if (b.kind === "structure") Object.assign(o, { w: b.s[0] * 100, l: b.s[1] * 100, h: b.s[2] * 100 });
         return o;
       }),
       // analyze() lists every non-pipe spline as a belt: rails go to the rails list, hypertubes draw as pipes
-      belts: a.belts.filter((l) => !/Lift|Railroad|Hypertube/.test(l.cls)).map((l, i) => ({ id: "b" + i, tier: l.mk || 1, pts: l.pts })),
+      belts: a.belts.filter((l) => !/Lift|Railroad|Hypertube/.test(l.cls)).map((l, i) => ({ id: "b" + i, tier: l.mk || 1, pts: l.pts, look: l.paint ? lookOf(l.paint, l.cls, slots) : null })),
       rails: a.belts.filter((l) => /Railroad/.test(l.cls)).map((l, i) => ({ id: "r" + i, pts: l.pts })),
       lifts: a.belts.filter((l) => /Lift/.test(l.cls)).map((l, i) => ({ id: "l" + i, tier: l.mk || 1, x: l.pts[0][0], y: l.pts[0][1], z: l.pts[0][2], h: l.pts[1][2] - l.pts[0][2], yaw: 0 })),
-      pipes: a.pipes.map((l, i) => ({ id: "p" + i, mk: l.mk || 1, pts: l.pts }))
+      pipes: a.pipes.map((l, i) => ({ id: "p" + i, mk: l.mk || 1, pts: l.pts, look: l.paint ? lookOf(l.paint, l.cls, slots) : null }))
         .concat(a.belts.filter((l) => /Hypertube/.test(l.cls)).map((l, i) => ({ id: "h" + i, mk: 2, pts: l.pts }))),
     };
   }
@@ -111,8 +125,9 @@ export function createViewer(host, { onPick, models } = {}) {
     ((a && a.belts) || []).concat((a && a.pipes) || []).forEach((l) => l.pts.forEach((p) => grow(p[0], p[1], p[2])));
     if (!isFinite(lo[0])) {
       radius = ((a && a.designer && a.designer.metres) || 32) / 2; maxDist = Math.max(40, radius * 6);
-      view.target.set(0, 0, 0); view.dist = radius * 3.2; place(); return;
+      box = null; view.target.set(0, 0, 0); view.dist = radius * 3.2; place(); return;
     }
+    box = { lo: [lo[0] / 100, lo[2] / 100, lo[1] / 100], hi: [hi[0] / 100, hi[2] / 100, hi[1] / 100] };
     view.target.set((lo[0] + hi[0]) / 200, Math.max(0, (lo[2] + hi[2]) / 200), (lo[1] + hi[1]) / 200);
     radius = Math.max(4, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 200);
     maxDist = clamp(radius * 6, 40, 900);
@@ -120,6 +135,39 @@ export function createViewer(host, { onPick, models } = {}) {
     const aspect = camera.aspect || 1.5, hHalf = Math.atan(Math.tan(half) * aspect);
     view.dist = clamp((radius / Math.sin(Math.min(half, hHalf))) * 1.08, 8, 900);
     place();
+  }
+
+  // pictures only: fit() frames a sphere round the build, which leaves a lot of empty space from most angles. This
+  // pulls the camera in as close as it can go while the box's 8 corners still sit inside about 90% of the picture.
+  // It is a binary search on the distance (the fit from a sphere is the far end, which always fits), because
+  // perspective makes the near corners grow quickly as the camera closes in. The build stays centred.
+  function tighten() {
+    if (!box) return;
+    const c = new THREE.Vector3(), span = [0, 0, 0, 0];   // span = the corners' min x, max x, min y, max y on screen
+    const fits = (d) => {
+      view.dist = d; place(); camera.updateMatrixWorld();
+      span[0] = span[2] = Infinity; span[1] = span[3] = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        c.set(i & 1 ? box.hi[0] : box.lo[0], i & 2 ? box.hi[1] : box.lo[1], i & 4 ? box.hi[2] : box.lo[2]).project(camera);
+        if (c.z > 1) return false;                                   // behind the camera
+        span[0] = Math.min(span[0], c.x); span[1] = Math.max(span[1], c.x); span[2] = Math.min(span[2], c.y); span[3] = Math.max(span[3], c.y);
+      }
+      return span[0] >= -0.9 && span[1] <= 0.9 && span[2] >= -0.9 && span[3] <= 0.9;
+    };
+    const search = () => {
+      let near = 4, far = view.dist;
+      if (!fits(far)) { view.dist = far; place(); return; }
+      for (let i = 0; i < 14; i++) { const mid = (near + far) / 2; if (fits(mid)) far = mid; else near = mid; }
+      fits(far);                                                     // leave the camera (and span) at the answer
+    };
+    search();
+    // the box's screen shape is lopsided from most angles, so slide the target sideways/up until it sits in the
+    // middle, then search again (the far end is pushed back out first, so the search starts from a fit again)
+    if (!isFinite(span[0])) return;
+    const halfH = Math.tan((camera.fov * Math.PI) / 360) * view.dist, halfW = halfH * camera.aspect;
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    view.target.addScaledVector(right, ((span[0] + span[1]) / 2) * halfW).addScaledVector(up, ((span[2] + span[3]) / 2) * halfH);
+    view.dist *= 1.6; search();
   }
 
   // ---- designer frame: the Blueprint Designer's box (32/40/48 m cube by Mk), centred on the file's origin with the
@@ -167,7 +215,21 @@ export function createViewer(host, { onPick, models } = {}) {
     reset(a) { view.yaw = -0.8; view.pitch = 0.75; fit(a || current); },
     // move the camera in (f < 1) or out (f > 1) from where it is; card pictures use a closer framing than the preview
     zoomBy(f) { view.dist = clamp(view.dist * f, 4, 900); place(); },
-    snapshot() { fv.renderOnce(); return el.toDataURL("image/jpeg", 0.85); },
+    snapshot(type) { fv.renderOnce(); return type === "png" ? el.toDataURL("image/png") : el.toDataURL("image/jpeg", 0.85); },
+    // the world's colour slots changed (a different save): takes effect on the next show()
+    setSlots(s) { slots = s || null; },
+    // point the camera from a named angle (VIEWS) or { yaw, pitch, zoom, top }, framing the whole build again
+    setAngle(v) {
+      v = typeof v === "string" ? VIEWS[v] || VIEWS.iso : v || VIEWS.iso;
+      view.top = !!v.top; if (!v.top) { view.yaw = v.yaw; view.pitch = v.pitch; }
+      fit(current); if (!v.loose) tighten(); if (v.zoom) view.dist = clamp(view.dist * v.zoom, 4, 900); place();
+    },
+    // pictures of the shown build from several angles: [{ view, data }] (data = PNG/JPEG data: URL)
+    shots(views, type) {
+      const out = [];
+      for (const v of views && views.length ? views : ["iso", "top", "front", "iso2"]) { this.setAngle(v); out.push({ view: typeof v === "string" ? v : JSON.stringify(v), data: this.snapshot(type) }); }
+      return out;
+    },
     dispose() { ro.disconnect(); fv.dispose(); },
     // the renderer underneath (tests and the Organiser app's debug tools read its counters)
     get factory() { return fv; },
