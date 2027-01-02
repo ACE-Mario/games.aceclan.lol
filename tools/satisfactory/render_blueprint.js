@@ -76,7 +76,7 @@ function serve(models) {
     const sbp = fs.readFileSync(f).toString("base64"), c = fs.existsSync(cfg) ? fs.readFileSync(cfg).toString("base64") : "";
     const t0 = Date.now();
     try {
-      const r = await page.evaluate((m) => window.aceRender(m), { name, sbp, cfg: c, views: o.views, w: o.w, h: o.h, type: o.type, slots: o.slots });
+      const r = await page.evaluate((m) => window.aceRender(m), { name, sbp, cfg: c, views: o.views, w: o.w, h: o.h, format: o.type, slots: o.slots });
       r.images.forEach((im) => fs.writeFileSync(path.join(o.out, `${name} - ${im.view}.${o.type === "jpeg" ? "jpg" : "png"}`), Buffer.from(im.data.split(",")[1], "base64")));
       delete r.images;
       fs.writeFileSync(path.join(o.out, `${name}.json`), JSON.stringify(r, null, 2));

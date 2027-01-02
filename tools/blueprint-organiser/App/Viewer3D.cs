@@ -40,6 +40,10 @@ namespace AceBlueprints.App
         public event Action BigWanted;
         public event Action<string, string> ThumbDone;  // key, data: URL (null if it failed)
         public bool ThumbMode;
+        /// <summary>Headless pictures (RenderJob): the page keeps its last frame and answers "render" messages.</summary>
+        public bool RenderMode;
+        public event Action<JsonElement> Rendered;
+        public void Render(object message) => web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(message));
 
         static Task<CoreWebView2Environment> env;
         static string folder;
@@ -78,7 +82,7 @@ namespace AceBlueprints.App
                     else core.SetVirtualHostNameToFolderMapping("models.ace", modelsFolder, CoreWebView2HostResourceAccessKind.Allow);
                     core.PostWebMessageAsJson("{\"type\":\"models\",\"base\":" + JsonSerializer.Serialize(base_) + ",\"manifest\":" + modelsManifest + "}");
                 }
-                if (reshow && pending != null && !ThumbMode) Show(pending);
+                if (reshow && pending != null && !ThumbMode && !RenderMode) Show(pending);
             }
             catch { }
         }
@@ -139,7 +143,7 @@ namespace AceBlueprints.App
                 core.NewWindowRequested += (s, e) => e.Handled = true;
                 core.WebMessageReceived += OnMessage;
                 core.ProcessFailed += (s, e) => { ready = false; Ok = false; Failed?.Invoke("The 3D view stopped (" + e.ProcessFailedKind + ")."); };
-                core.Navigate("https://viewer.ace/viewer.html" + (ThumbMode ? "?thumb" : ""));
+                core.Navigate("https://viewer.ace/viewer.html" + (RenderMode ? "?render" : ThumbMode ? "?thumb" : ""));
             }
             catch (Exception ex)
             {
@@ -170,6 +174,7 @@ namespace AceBlueprints.App
                     case "stats": Stats?.Invoke(ReadStats(m)); break;
                     case "picture": Picture?.Invoke(m.GetProperty("name").GetString(), m.GetProperty("data").GetString()); break;
                     case "big": BigWanted?.Invoke(); break;
+                    case "rendered": Rendered?.Invoke(m.Clone()); break;
                     case "thumb":
                         ThumbDone?.Invoke(m.GetProperty("key").GetString(), m.TryGetProperty("data", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null);
                         break;

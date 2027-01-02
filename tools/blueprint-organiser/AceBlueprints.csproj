@@ -7,7 +7,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>ACE Blueprint Organiser</AssemblyName>
     <RootNamespace>AceBlueprints</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Product>ACE Blueprint Organiser</Product>
     <Company>ACE Clan</Company>
     <Description>Sort Satisfactory blueprints and their in-game menu</Description>
@@ -39,6 +39,7 @@
     <EmbeddedResource Include="../../satisfactory/3d/factory3d.js" LogicalName="viewer/satisfactory/3d/factory3d.js" />
     <EmbeddedResource Include="../../satisfactory/3d/models.js" LogicalName="viewer/satisfactory/3d/models.js" />
     <EmbeddedResource Include="../../satisfactory/3d/belts.js" LogicalName="viewer/satisfactory/3d/belts.js" />
+    <EmbeddedResource Include="../../satisfactory/3d/paint.js" LogicalName="viewer/satisfactory/3d/paint.js" />
     <EmbeddedResource Include="../../satisfactory/blueprints/view3d.js" LogicalName="viewer/satisfactory/blueprints/view3d.js" />
     <EmbeddedResource Include="../../satisfactory/blueprints/analyze.js" LogicalName="viewer/satisfactory/blueprints/analyze.js" />
     <EmbeddedResource Include="../../satisfactory/blueprints/game.json" LogicalName="viewer/satisfactory/blueprints/game.json" />

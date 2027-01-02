@@ -104,7 +104,7 @@ async function thumb(m) {
 
 // ---- headless render: pictures of one blueprint from set angles (the Organiser's --render, and
 // tools/satisfactory/render_blueprint.js in a headless browser). m = { name, sbp, cfg (base64), views: ["iso", "top", ...],
-// w, h (pixels), type: "png" | "jpeg", slots (paint.js colour slots, optional) }.
+// w, h (pixels), format: "png" | "jpeg", slots (paint.js colour slots, optional) }.
 // Returns { name, images: [{ view, data }], stats, checks } where checks lists things in the file the game may not
 // draw the way the file asks (unknown classes, parts with no real model, custom paint without colours).
 async function render(m) {
@@ -116,7 +116,7 @@ async function render(m) {
   await Real.need(classesOf(a));
   viewer.setSlots(m.slots || null);
   viewer.show(a);
-  const images = viewer.shots(m.views, m.type === "jpeg" ? "jpeg" : "png");
+  const images = viewer.shots(m.views, m.format === "jpeg" ? "jpeg" : "png");
   // what might not come out as the file asks
   const count = new Map(); a.blocks.forEach((b) => count.set(b.cls, (count.get(b.cls) || 0) + 1));
   const unknown = [...count.keys()].filter((c) => !game.buildings[c]);
