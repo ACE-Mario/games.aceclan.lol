@@ -54,6 +54,27 @@ CUE4Parse-Conversion (MIT) for the real game models.
 - Share to the clan library at map.aceclan.lol/blueprints (`POST /api/blueprints/upload`, see
   `satisfactory/blueprints/API.md` when it lands), "keep in sync" re-uploads changed blueprints, Clan library downloads.
 
+## Pictures without opening the app (`--render`)
+
+    "ACE Blueprint Organiser.exe" --render <x.sbp | folder> [...] --out <folder>
+         [--views iso,top,front,side,back,left,iso2,iso3,iso4,low] [--size 1600x1000] [--jpeg] [--slots slots.json] [--no-models]
+
+Fully hidden (`App/RenderJob.cs`): the 3D page runs in an off-screen window that never takes focus or shows in the
+taskbar, no console, no message boxes. It reads the real models those blueprints need from the installed game (same
+cache as the app), then writes `<name> - <view>.png` and `<name>.json` (parts, paint used, classes the game data doesn't
+know, parts drawn without a real model) per blueprint, `render.log`, and `done.txt` last. Exit code = blueprints that
+failed. Start it with `Start-Process ... -Wait -PassThru` to wait for it. The cloud twin (ACE's own models) is
+`tools/satisfactory/render_blueprint.js`.
+
+## Paint and glass
+
+Each part's `mCustomizationData` (analyze.js `paint`: swatch, custom colours, finish, pattern) goes through
+`satisfactory/3d/paint.js`, which knows the game's swatch IDs and default colour slots. Like the game, the paint
+MULTIPLIES the part's own material: white paint on concrete stays concrete-coloured, FICSIT metal takes it fully. Real
+models: `GlbWriter` marks each material paintable (the game's paint colour parameters) or glass (translucent +
+GlassColor) and embeds the paint mask (AOMasks) as the glTF occlusion texture; `viewer/real.js` tints per instance in
+the shader (mask green = primary, blue = secondary) and draws glass see-through. Cache format 2 re-exports old models.
+
 ## How saves are changed
 
 `Core/SaveFile.cs` reads the save header, unpacks the zlib chunks, walks the levels to the persistent level's
