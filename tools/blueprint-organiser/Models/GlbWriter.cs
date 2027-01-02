@@ -27,7 +27,10 @@ namespace AceBlueprints.Models
         const int TexSize = 512;
 
         sealed class Prim { public List<float> Pos = new(), Nrm = new(), Uv = new(); public List<uint> Idx = new(); }
-        sealed class Mat { public string Name; public int Image = -1; public float[] Color = { 1, 1, 1, 1 }; public bool Blend; public Prim Prim = new(); }
+        // Paint = the game tints this material with the part's paint (its material has the paint colour parameters);
+        // Glass = see-through (translucent, glass colour); Mask = the game's paint mask texture (AOMasks: red = ambient
+        // occlusion, green/blue = where primary/secondary paint goes), written as the glTF occlusion texture.
+        sealed class Mat { public string Name; public int Image = -1, Mask = -1; public float[] Color = { 1, 1, 1, 1 }; public bool Blend, Paint, Glass; public Prim Prim = new(); }
 
         readonly Dictionary<string, Mat> mats = new(StringComparer.OrdinalIgnoreCase);
         readonly List<(byte[] Data, string Mime)> images = new();
@@ -103,6 +106,14 @@ namespace AceBlueprints.Models
                     foreach (var names in CMaterialParams2.Diffuse) if (prm.TryGetTexture2d(out tex, names)) break; else tex = null;
                     if (tex == null) tex = prm.Textures.Where(kv => DiffuseName.IsMatch(kv.Key) || (kv.Value is UTexture tx && DiffuseName.IsMatch(tx.Name))).Select(kv => kv.Value as UTexture).FirstOrDefault(t => t != null);
                     if (tex != null) m.Image = Image(tex);
+                    // paint: the factory materials carry PrimaryPaintMetal_Color(_R/_G/_B); glass: translucent + GlassColor
+                    bool HasParam(string n) => prm.Colors.ContainsKey(n) || prm.Scalars.ContainsKey(n + "_R");
+                    m.Glass = prm.IsTranslucent && (prm.Colors.ContainsKey("GlassColor") || (mat.GetPathName() ?? "").Contains("Glass", StringComparison.OrdinalIgnoreCase));
+                    m.Paint = !m.Glass && (HasParam("PrimaryPaintMetal_Color") || HasParam("PrimaryPaintedMetal_Color") || (prm.Switches.TryGetValue("CanBePainted", out var cbp) && cbp));
+                    if (prm.Switches.TryGetValue("CanBePainted", out var cb2) && !cb2) m.Paint = false;
+                    UTexture mask = null;
+                    foreach (var mn in new[] { "AOMasks", "Masks", "MaskAO" }) if (prm.TryGetTexture2d(out mask, mn)) break; else mask = null;
+                    if (mask != null && m.Paint) m.Mask = Image(mask, true);
                     foreach (var names in CMaterialParams2.DiffuseColors)
                         if (prm.TryGetLinearColor(out var c, names)) { m.Color = new[] { c.R, c.G, c.B, 1f }; break; }
                 }
@@ -111,9 +122,9 @@ namespace AceBlueprints.Models
             return m;
         }
 
-        int Image(UTexture tex)
+        int Image(UTexture tex, bool data = false)
         {
-            string key = tex.GetPathName();
+            string key = tex.GetPathName() + (data ? "#data" : "");
             if (imageByTex.TryGetValue(key, out var i)) return i;
             i = -1;
             try
@@ -122,10 +133,11 @@ namespace AceBlueprints.Models
                 if (ct != null)
                 {
                     using var bmp = TextureEncoder.ToSkBitmap(ct);
-                    bool alpha = bmp.AlphaType != SKAlphaType.Opaque && HasAlpha(bmp);
+                    bool alpha = !data && bmp.AlphaType != SKAlphaType.Opaque && HasAlpha(bmp);
                     using var img = SKImage.FromBitmap(bmp);
-                    using var data = img.Encode(alpha ? SKEncodedImageFormat.Png : SKEncodedImageFormat.Jpeg, 85);
-                    if (data != null) { images.Add((data.ToArray(), alpha ? "image/png" : "image/jpeg")); i = images.Count - 1; }
+                    // masks are data, not pictures: PNG so the channels aren't smeared by JPEG
+                    using var enc = img.Encode(alpha || data ? SKEncodedImageFormat.Png : SKEncodedImageFormat.Jpeg, 85);
+                    if (enc != null) { images.Add((enc.ToArray(), alpha || data ? "image/png" : "image/jpeg")); i = images.Count - 1; }
                 }
             }
             catch (Exception e) { GameModels.Log($"  texture {tex.Name}: {e.Message}"); }
@@ -174,7 +186,11 @@ namespace AceBlueprints.Models
                 var pbr = new JsonObject { ["metallicFactor"] = 0.1, ["roughnessFactor"] = 0.7, ["baseColorFactor"] = new JsonArray(m.Color.Select(x => (JsonNode)x).ToArray()) };
                 if (m.Image >= 0) pbr["baseColorTexture"] = new JsonObject { ["index"] = m.Image };
                 var mj = new JsonObject { ["name"] = m.Name, ["pbrMetallicRoughness"] = pbr };
-                if (m.Blend || (m.Image >= 0 && images[m.Image].Mime == "image/png")) { mj["alphaMode"] = m.Blend ? "BLEND" : "MASK"; }
+                if (m.Glass) mj["alphaMode"] = "BLEND";
+                else if (m.Blend || (m.Image >= 0 && images[m.Image].Mime == "image/png")) { mj["alphaMode"] = m.Blend ? "BLEND" : "MASK"; }
+                if (m.Mask >= 0) mj["occlusionTexture"] = new JsonObject { ["index"] = m.Mask };
+                // read by viewer/real.js: which parts take paint and which are glass
+                mj["extras"] = new JsonObject { ["acePaint"] = m.Paint, ["aceGlass"] = m.Glass, ["aceMask"] = m.Mask >= 0 };
                 materials.Add(mj);
                 var pr = m.Prim;
                 float[] mn = { float.MaxValue, float.MaxValue, float.MaxValue }, mx = { float.MinValue, float.MinValue, float.MinValue };

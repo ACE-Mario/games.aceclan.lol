@@ -60,6 +60,7 @@
   function size(c) {
     if (SIZE[c]) return { s: SIZE[c], centre: false };
     let m;
+    if (/FoundationGlass/.test(c)) return { s: [8, 8, 1], centre: true };
     if (/Foundation/.test(c) && (m = /_(\d+)x(\d+)/.exec(c))) return { s: [+m[1], +m[1], +m[2]], centre: true };
     if (/Ramp/.test(c) && (m = /_(\d+)x(\d+)/.exec(c))) return { s: [+m[1], +m[1], +m[2]], centre: true, ramp: true };
     if (/Wall|Window|Gate|Door/.test(c) && (m = /_(\d+)x(\d+)/.exec(c))) return { s: [0.5, +m[1], +m[2]], centre: false };

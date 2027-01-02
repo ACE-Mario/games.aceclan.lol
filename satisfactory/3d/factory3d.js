@@ -16,6 +16,7 @@ const hex = (c, d) => new THREE.Color(c || d);
 function disposeTree(obj, own) {
   obj.traverse((o) => {
     if (o.isInstancedMesh) o.dispose();
+    if (o.userData && o.userData.ownGeo && o.geometry) o.geometry.dispose();   // painted real models clone their geometry
     if (!own) return;
     if (o.geometry) o.geometry.dispose();
     if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
@@ -87,7 +88,38 @@ export function createFactoryView(el, opts = {}) {
   }
 
   // ---------------- buildings ----------------
+  // a part's rotation: the file's full quaternion when it has one (tipped walls, upside-down ramps), else its yaw.
+  // Unreal (x, y, z) -> three (x, z, y) mirrors the axes, so the quaternion becomes (-x, -z, -y, w).
+  const rot = (it) => (it.b.q ? q.set(-it.b.q[0], -it.b.q[2], -it.b.q[1], it.b.q[3]) : q.setFromAxisAngle(UP, -it.yaw));
+  // size times the part's own scale (Unreal x, y, z = three x, z, y)
+  const scl = (it, x, y, z) => (it.b.sc ? sc.set(x * it.b.sc[0], y * it.b.sc[2], z * it.b.sc[1]) : sc.set(x, y, z));
+  // the colour of a part's own material before paint: the game multiplies this by the paint colour, so concrete,
+  // asphalt and polished concrete stay grey-ish even painted white, and FICSIT metal takes the paint fully
+  function base(cls = "") {
+    if (/Asphalt/i.test(cls)) return 0x4a4b4e;
+    if (/ConcretePolished|Polished/i.test(cls)) return 0xc9c7c1;
+    if (/Concrete/i.test(cls)) return 0xa9a7a0;
+    if (/Grip|Metal/i.test(cls)) return 0xb4b8bd;
+    return 0xffffff;
+  }
+  const tint = (hexStr, cls) => new THREE.Color(hexStr).multiply(new THREE.Color(base(cls)));
+  // per-instance paint colours for real models (attributes aPaintP / aPaintS, read by real.js's shader patch)
+  function paintInstances(im, its) {
+    const P = new Float32Array(its.length * 4), S = new Float32Array(its.length * 4), c = new THREE.Color();
+    its.forEach((it, i) => {
+      const lk = it.b.look;
+      if (!lk) { P[i * 4 + 3] = 0; return; }                       // w = 0: keep the model's own colours
+      c.set(lk.p); P.set([c.r, c.g, c.b, 1], i * 4);
+      c.set(lk.s); S.set([c.r, c.g, c.b, lk.metal != null ? 0.01 + lk.metal : 0], i * 4);   // S.w = 0: finish unknown
+      if (lk.rough != null) S[i * 4 + 3] += Math.round(lk.rough * 100) * 10;                // packed: metal + rough*1000
+    });
+    im.geometry = im.geometry.clone();                               // per-mesh attributes (geometry is shared by class)
+    im.geometry.setAttribute("aPaintP", new THREE.InstancedBufferAttribute(P, 4));
+    im.geometry.setAttribute("aPaintS", new THREE.InstancedBufferAttribute(S, 4));
+    im.userData.ownGeo = true;
+  }
   // list of buildings -> instanced meshes, one per (model, material slot). Returns { group, items, meshes }
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   function buildBuildings(blist, colors) {
     const group = new THREE.Group(), by = new Map(), items = [], realParts = new Map();
     for (const b of blist) {
@@ -102,15 +134,19 @@ export function createFactoryView(el, opts = {}) {
       if (real && !by.has(key)) realParts.set(key, real);
       items.push(it); if (!by.has(key)) by.set(key, []); by.get(key).push(it);
     }
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+    const col = new THREE.Color();
     const meshes = [];
     for (const [key, its] of by) {
       const kind = its[0].kind, real = realParts.get(key);
       if (real) {
         for (const part of real) {
           const im = new THREE.InstancedMesh(part.geo, part.mat, its.length);
-          its.forEach((it, i) => im.setMatrixAt(i, m4.compose(it.b.pz != null ? V(it.b.x, it.b.y, it.b.pz) : it.p, q.setFromAxisAngle(UP, -it.yaw), sc.set(1, 1, 1))));   // pz = the actor's own pivot height
-          im.castShadow = im.receiveShadow = true; im.userData = { kind, its, slot: "real" };
+          its.forEach((it, i) => im.setMatrixAt(i, m4.compose(it.b.pz != null ? V(it.b.x, it.b.y, it.b.pz) : it.p, rot(it), scl(it, 1, 1, 1))));   // pz = the actor's own pivot height
+          // paint: each instance carries its primary/secondary colour; real.js's material mixes them in where the
+          // game's paint mask says (parts that aren't paintable ignore them)
+          if (part.paint) paintInstances(im, its);
+          im.castShadow = !part.glass; im.receiveShadow = true; im.userData = { kind, its, slot: "real" };
+          if (part.glass) im.renderOrder = 2;
           group.add(im); meshes.push(im);
         }
         continue;
@@ -119,15 +155,20 @@ export function createFactoryView(el, opts = {}) {
         const mat = Array.isArray(part.mat) ? part.mat.map((m) => mats[m]) : mats[part.mat];
         const im = new THREE.InstancedMesh(part.geo, mat, its.length);
         its.forEach((it, i) => {
-          im.setMatrixAt(i, m4.compose(it.p, q.setFromAxisAngle(UP, -it.yaw), sc.set(it.w, it.h, it.l)));
-          const pal = (colors && colors[it.sw]) || ["#c9ced6", "#3d4452"];
-          if (part.mat === "paint" || Array.isArray(part.mat)) col.copy(hex(pal[0])).lerp(new THREE.Color(0xffffff), kind === "foundation" ? 0.45 : 0);
-          else if (part.mat === "trim") col.copy(hex(pal[1]));
+          im.setMatrixAt(i, m4.compose(it.p, rot(it), scl(it, it.w, it.h, it.l)));
+          // colours: the part's own paint (blueprints, paint.js lookOf) wins over the live map's per-swatch palette;
+          // unpainted parts get their material's bare colour (concrete, asphalt, FICSIT metal)
+          const lk = it.b.look;
+          const pal = lk ? [tint(lk.p, it.b.cls), tint(lk.s, it.b.cls)] : ((colors && colors[it.sw]) || ["#c9ced6", "#3d4452"]).map((c) => hex(c));
+          if (part.mat === "glass") col.set(0xdff0f7);                  // panes aren't painted in game (own glass colour)
+          else if (part.mat === "paint" || Array.isArray(part.mat)) col.copy(pal[0]).lerp(new THREE.Color(0xffffff), kind === "foundation" && !lk ? 0.45 : 0);
+          else if (part.mat === "trim") col.copy(pal[1]);
           else if (part.mat === "glow") col.set(0x6b7280);
           else col.set(0xffffff);
           im.setColorAt(i, col);
         });
-        im.castShadow = im.receiveShadow = true; im.userData = { kind, its, slot: part.mat };
+        im.castShadow = part.mat !== "glass"; im.receiveShadow = true; im.userData = { kind, its, slot: part.mat };
+        if (part.mat === "glass") im.renderOrder = 2;
         group.add(im); meshes.push(im);
       }
     }
@@ -283,12 +324,16 @@ export function createFactoryView(el, opts = {}) {
     if (onFrame) onFrame(dt, t);
     sky.position.copy(camera.position);
     logi?.update(t, camera.position, gfx.itemRange);
-    // sun and its shadow box follow the focus (see setFocus), else the camera
+    placeSun();
+    renderer.render(scene, camera);
+  }
+  // sun and its shadow box follow the focus (see setFocus), else the camera
+  function placeSun() {
     const f = focus || camera.position;
     const span = focus ? Math.min(300, Math.max(30, focusR * 1.3 + 10)) : Math.min(260, Math.max(60, (f.y - groundAt(f.x, f.z)) * 2 + 80));
     sun.position.set(f.x + 160, f.y + 260, f.z + 90); sun.target.position.set(f.x, f.y - 20, f.z);
     const sc = sun.shadow.camera; sc.left = sc.bottom = -span; sc.right = sc.top = span; sc.near = 1; sc.far = 900; sc.updateProjectionMatrix();
-    renderer.render(scene, camera);
+    sky.position.copy(camera.position);
   }
   // the canvas size changed without a window resize (the viewer's ResizeObserver) or it came back into view
   addEventListener("resize", wake);
@@ -305,7 +350,7 @@ export function createFactoryView(el, opts = {}) {
       renderer.dispose(); el.removeChild(renderer.domElement);
     },
     // draws one frame now, even while the loop sleeps (the Organiser's picture tiles use it off screen)
-    renderOnce() { renderer.render(scene, camera); },
+    renderOnce() { placeSun(); renderer.render(scene, camera); },
   };
   return api;
 }

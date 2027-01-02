@@ -5,6 +5,7 @@ import * as THREE from "../../shared/vendor/three-ace.min.js";
 
 // ---------------- which model a building class gets ----------------
 const KINDS = [
+  ["glass", /Window|Glass/i],        // glass walls, windows, glass foundations/roofs: painted frame round a see-through pane
   ["foundation", /Foundation|Ramp|Floor|Quarter|Corner|Catwalk|Walkway|Stair|Frame_|Ladder/i],
   ["cpole", /ConveyorPole|ConveyorCeiling|ConveyorWall|PipelineSupport|PipeSupport|PipeHyperSupport|HyperPole/i],
   ["pillar", /Pillar|Beam|Support/i],
@@ -30,7 +31,7 @@ export function kindOf(cls = "", name = "") {
 }
 // rough real sizes in metres [width, length, height], used only when the mod doesn't send a size (ACE Stats 1.2)
 export const DEFAULT_SIZE = {
-  foundation: [8, 8, 1], pillar: [2, 2, 4], wall: [8, 0.5, 4], roof: [8, 8, 1], split: [2, 2, 2], pole: [1, 1, 7], cpole: [1.2, 1.2, 1.2],
+  glass: [8, 0.5, 4], foundation: [8, 8, 1], pillar: [2, 2, 4], wall: [8, 0.5, 4], roof: [8, 8, 1], split: [2, 2, 2], pole: [1, 1, 7], cpole: [1.2, 1.2, 1.2],
   drill: [6, 14, 18], gen: [10, 26, 36], heat: [6, 9, 9], plant: [18, 20, 12], press: [8, 10, 8], tank: [8, 8, 12],
   crate: [5, 10, 4], station: [16, 16, 9], sink: [16, 13, 14], landmark: [20, 20, 10], block: [6, 6, 6],
 };
@@ -127,13 +128,17 @@ export function makeMaterials(tex) {
     glow: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
     hot: new THREE.MeshBasicMaterial({ color: 0xff8a3a, toneMapped: false }),
     deck: new THREE.MeshStandardMaterial({ map: tex.deck, vertexColors: true, roughness: 0.92, metalness: 0.02 }),
+    // see-through pane: light, a little blue, reflects the sky; drawn after the solid parts, doesn't hide what's behind
+    glass: new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0,
+      envMapIntensity: 1.4, depthWrite: false, side: THREE.DoubleSide }),
     deckSide: triplanar(new THREE.MeshStandardMaterial({ map: tex.tread, vertexColors: true, color: 0xc4c8cf, roughness: 0.7, metalness: 0.4 }), 2),
   };
 }
 
 // ---------------- geometry kit ----------------
 // slots: 0 main paint, 1 second paint, 2 dark metal, 3 status light, 4 hot glow, 5 hazard stripes, 6 dark openings
-const SLOTS = ["paint", "trim", "dark", "glow", "hot", "hazard", "void"];
+// 7 glass pane
+const SLOTS = ["paint", "trim", "dark", "glow", "hot", "hazard", "void", "glass"];
 function part(list, slot, g) { list.push([slot, g]); }
 function box(list, slot, x0, y0, z0, x1, y1, z1) {
   const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); part(list, slot, g);
@@ -336,6 +341,11 @@ const BUILD = {
     cyl(L, 2, 0, 0, 0.8, 1, 0.03, 8); box(L, 5, -0.2, 0.98, -0.01, 0.2, 1, 0.01); vent(L, -1, -0.3, 0.3, 0.12, 0.4); strip(L, 0.2); },
   wall(L) { box(L, 0, -0.5, 0.04, -0.5, 0.5, 0.96, 0.5); box(L, 2, -0.5, 0, -0.52, 0.5, 0.05, 0.52); box(L, 2, -0.5, 0.95, -0.52, 0.5, 1, 0.52);
     for (const x of [-0.25, 0, 0.25]) box(L, 1, x - 0.004, 0.05, -0.51, x + 0.004, 0.95, 0.51); },
+  glass(L) {                                                    // painted frame (top, bottom, both sides) + one pane
+    box(L, 0, -0.5, 0, -0.5, 0.5, 0.05, 0.5); box(L, 0, -0.5, 0.95, -0.5, 0.5, 1, 0.5);
+    box(L, 0, -0.5, 0.05, -0.5, 0.5, 0.95, -0.47); box(L, 0, -0.5, 0.05, 0.47, 0.5, 0.95, 0.5);
+    box(L, 7, -0.12, 0.05, -0.47, 0.12, 0.95, 0.47);
+  },
   pillar(L) { box(L, 0, -0.45, 0, -0.45, 0.45, 1, 0.45); box(L, 2, -0.52, 0, -0.52, 0.52, 0.06, 0.52); box(L, 2, -0.52, 0.94, -0.52, 0.52, 1, 0.52); },
   roof(L) { box(L, 0, -0.5, 0, -0.5, 0.5, 1, 0.5); },
 };

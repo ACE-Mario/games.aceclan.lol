@@ -38,17 +38,17 @@
 <script src="shared/vendor/satisfactory-file-parser.min.js"></script>
 <script src="satisfactory/blueprints/analyze.js"></script>
 <script type="module">
-import { createViewer } from "./satisfactory/blueprints/view3d.js";
+import { createViewer, VIEWS } from "./satisfactory/blueprints/view3d.js";
 import * as Real from "./real.js";
 const $ = (id) => document.getElementById(id);
-const thumbMode = location.search.includes("thumb");
-if (thumbMode) document.body.classList.add("thumb");
+const thumbMode = location.search.includes("thumb"), renderMode = location.search.includes("render");
+if (thumbMode || renderMode) document.body.classList.add("thumb");
 const post = (m) => window.chrome && chrome.webview && chrome.webview.postMessage(m);
 let game = { items: {}, recipes: {}, buildings: {} };
 try { game = await (await fetch("satisfactory/blueprints/game.json")).json(); } catch (e) {}
 let viewer = null, current = null, top = false, spin = null;
 try {
-  viewer = createViewer($("stage"), { onPick: pick, models: Real.models });
+  viewer = createViewer($("stage"), { onPick: pick, models: Real.models, keepFrame: renderMode });
 } catch (e) { post({ type: "error", message: "3D isn't available: " + e.message }); }
 
 function b64(s) { if (!s) return new ArrayBuffer(0); const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
@@ -102,6 +102,37 @@ async function thumb(m) {
   post({ type: "thumb", key: m.key, data });
 }
 
+// ---- headless render: pictures of one blueprint from set angles (the Organiser's --render, and
+// tools/satisfactory/render_blueprint.js in a headless browser). m = { name, sbp, cfg (base64), views: ["iso", "top", ...],
+// w, h (pixels), type: "png" | "jpeg", slots (paint.js colour slots, optional) }.
+// Returns { name, images: [{ view, data }], stats, checks } where checks lists things in the file the game may not
+// draw the way the file asks (unknown classes, parts with no real model, custom paint without colours).
+async function render(m) {
+  const w = Math.max(64, m.w || 1600), h = Math.max(64, m.h || 1000);
+  const st = $("stage"); st.style.inset = "auto"; st.style.left = st.style.top = "0"; st.style.width = w + "px"; st.style.height = h + "px";
+  dispatchEvent(new Event("resize"));
+  const bp = window.AceSFP.parseBlueprint(m.name, b64(m.sbp), b64(m.cfg));
+  const a = window.AceBlueprint.analyze(bp, game);
+  await Real.need(classesOf(a));
+  viewer.setSlots(m.slots || null);
+  viewer.show(a);
+  const images = viewer.shots(m.views, m.type === "jpeg" ? "jpeg" : "png");
+  // what might not come out as the file asks
+  const count = new Map(); a.blocks.forEach((b) => count.set(b.cls, (count.get(b.cls) || 0) + 1));
+  const unknown = [...count.keys()].filter((c) => !game.buildings[c]);
+  const noModel = Real.on() ? [...count.keys()].filter((c) => !Real.models.get("Build_" + c + "_C")) : [];
+  const paint = new Map();
+  a.blocks.forEach((b) => { const k = b.paint ? b.paint.sw + (b.paint.sw === "Custom" && !b.paint.p ? " (no colour!)" : "") : "none"; paint.set(k, (paint.get(k) || 0) + 1); });
+  return {
+    name: a.name, images,
+    stats: { parts: a.blocks.length, belts: a.belts.length, pipes: a.pipes.length, machines: a.machines.length, power: a.power, designer: a.designer,
+      buildings: [...count].sort((x, y) => y[1] - x[1]).map(([c, n]) => ({ cls: c, n })), paint: Object.fromEntries(paint) },
+    checks: { unknownClasses: unknown, drawnWithoutRealModel: noModel, realModels: Real.on() },
+  };
+}
+window.aceRender = render;
+window.aceViews = Object.keys(VIEWS);
+
 function setMode(t) { top = t; $("b3d").classList.toggle("on", !t); $("btop").classList.toggle("on", t); if (viewer) viewer.setTop(t); }
 $("b3d").onclick = () => setMode(false);
 $("btop").onclick = () => setMode(true);
@@ -120,6 +151,7 @@ if (window.chrome && chrome.webview) {
     else if (m.type === "clear") { current = null; $("busy").classList.remove("off"); $("busy").textContent = "Pick a blueprint"; }
     else if (m.type === "mode") setMode(!!m.top);
     else if (m.type === "thumb") thumb(m);
+    else if (m.type === "render") render(m).then((r) => post({ type: "rendered", key: m.key, ...r }), (e) => post({ type: "rendered", key: m.key, error: String(e && e.message || e) }));
     else if (m.type === "models") { Real.setModels(m.base ? { base: m.base, manifest: m.manifest } : null); if (current && m.reshow) post({ type: "reshow" }); }
   });
 }
