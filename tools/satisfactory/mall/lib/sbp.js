@@ -92,6 +92,7 @@ const lin = v => Math.pow(v / 255, 2.2);
 function nearestSlot(c) {
   let best = 6, bestD = Infinity;
   for (const [n, rgb] of Object.entries(WORLD_SLOTS)) {
+    if (+n === 7 || +n === 9 || +n === 10) continue;   // the city's own slots: never picked for old colours
     const d = rgb.reduce((a, v, i) => a + (lin(v) - Math.min(1, c[i])) ** 2, 0);
     if (d < bestD) { bestD = d; best = +n; }
   }
