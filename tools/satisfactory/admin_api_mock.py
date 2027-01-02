@@ -8,7 +8,9 @@ Serves the repo at http://localhost:5078 (open /satisfactory/admin/, key: testke
   /api/admin/noclip + /api/admin/collectall (1.5 routes; collectall with dryRun only counts, then the real one empties it),
   /api/satisfactory (a tiny live snapshot: session name, players, tick rate, tier, for the admin page's server line),
   /api/admin/area/preview|delete|history|undo (same shapes as AceStatsArea.cpp in the mod),
-  /api/satisfactory/world (a made-up base: a 10 x 10 foundation grid, machines, belts, a pole and wires).
+  /api/satisfactory/world (a made-up base: a 10 x 10 foundation grid, machines, belts, a pole and wires),
+  /api/admin/ground + /api/admin/spawn|spawn/history|spawn/undo (1.8 routes for "Place the city": made-up rolling
+  hills with a lake in the south-west, same as tools/satisfactory/test_cityfit.js; spawn just counts and keeps lists).
 --old answers the area, noclip and collect routes like a 1.4 mod (404 "Unknown admin route"), to test the "needs the update" note.
 Deleting really removes the fake buildings, and undo puts them back, so the page can be tested end to end.
 """
@@ -96,6 +98,30 @@ def preview(a):
             "cannot": [{"name": k, "count": v} for k, v in cannot.items()], "refund": refund(take),
             "points": [[b["x"], b["y"], keys.index(b["cls"])] for b in take], "pointsCut": False,
             "players": ["Mario"] if inside({"x": 400, "y": 400, "z": 0}, a) else []}
+
+
+spawns = {}   # tag -> {"at", "count", "save"}
+
+
+def ground_z(x, y):
+    """Made-up ground (cm): rolling hills, a cliff at x = 150 km, a lake round (-150 km, -150 km)."""
+    z = 2000 * math.sin(x / 90000) * math.cos(y / 70000) + 600 * math.sin(x / 13000 + y / 17000) + (3000 if x > 150000 else 0)
+    return int(round(z)), (3 if math.hypot(x + 150000, y + 150000) < 60000 else 1)
+
+
+def ground(q):
+    x0, y0, x1, y1, step = (float(q.get(k, ["0"])[0]) for k in ("x0", "y0", "x1", "y1", "step"))
+    if step < 100:
+        return {"ok": False, "error": "step must be at least 100"}, 400
+    nx, ny = int((x1 - x0) // step) + 1, int((y1 - y0) // step) + 1
+    if nx * ny > 65536:
+        return {"ok": False, "error": "too many points (%d, at most 65536)" % (nx * ny)}, 400
+    zs, ks = [], []
+    for j in range(ny):
+        for i in range(nx):
+            z, k = ground_z(x0 + i * step, y0 + j * step)
+            zs.append(z); ks.append(k)
+    return {"ok": True, "x0": x0, "y0": y0, "step": step, "nx": nx, "ny": ny, "z": zs, "k": ks, "byActorClass": {"Landscape": nx * ny}}, 200
 
 
 def world():
@@ -198,6 +224,32 @@ class H(SimpleHTTPRequestHandler):
                 to_inv = min(total, 200) if b.get("refundTo") not in ("area", "none") else 0
                 return self.send_json({"ok": True, "removed": len(take), "save": save, "refundTo": b.get("refundTo"), "refund": ref,
                                        "toInventory": to_inv, "toCrates": total - to_inv, "crates": math.ceil((total - to_inv) / 1500) if total - to_inv else 0})
+        if p.startswith("/api/admin/ground") or p.startswith("/api/admin/spawn"):
+            if OLD:
+                return self.send_json({"ok": False, "error": "Unknown admin route"}, 404)
+            if p == "/api/admin/ground":
+                from urllib.parse import parse_qs, urlparse
+                obj, status = ground(parse_qs(urlparse(self.path).query))
+                return self.send_json(obj, status)
+            if p == "/api/admin/spawn/history":
+                return self.send_json({"ok": True, "list": [{"tag": t, **v} for t, v in spawns.items()][::-1]})
+            b = self.body()
+            if p == "/api/admin/spawn/undo":
+                h = spawns.pop(b.get("tag"), None)
+                if not h:
+                    return self.send_json({"ok": False, "error": "No such tag"}, 400)
+                log.append({"at": time.time(), "action": "spawnundo", "player": "", "item": b.get("tag"), "count": h["count"], "result": "ok"})
+                return self.send_json({"ok": True, "removed": h["count"], "missing": 0})
+            if p == "/api/admin/spawn":
+                pieces = b.get("pieces") or []
+                bad = [{"i": i, "c": q.get("c", ""), "why": "no class"} for i, q in enumerate(pieces) if not str(q.get("c", "")).startswith("/Game/") or len(q.get("t") or []) != 7]
+                if b.get("dryRun"):
+                    return self.send_json({"ok": True, "spawned": 0, "checked": len(pieces), "failed": bad[:50]})
+                tag = b.get("tag") or "untagged"
+                h = spawns.setdefault(tag, {"at": time.time(), "count": 0, "save": "BeforeSpawn_%s" % tag})
+                h["count"] += len(pieces) - len(bad)
+                log.append({"at": time.time(), "action": "spawn", "player": "", "item": tag, "count": len(pieces) - len(bad), "result": "ok"})
+                return self.send_json({"ok": True, "spawned": len(pieces) - len(bad), "failed": bad[:50], "save": h["save"]})
         return self.send_json({"ok": False, "error": "Unknown admin route"}, 404)
 
     def do_GET(self):
@@ -208,6 +260,8 @@ class H(SimpleHTTPRequestHandler):
                                    "averageTickRate": 28.6, "techTier": 4}}})
         if self.path.startswith("/api/satisfactory/world"):
             return self.send_json(world())
+        if self.path.startswith("/api/satisfactory/nodes"):
+            return self.send_json({"v": 1, "nodes": [{"id": 1, "kind": "ore", "res": "Iron Ore", "purity": "pure", "x": 60000, "y": 90000, "z": 0, "taken": False}]})
         return super().do_GET()
 
     def do_POST(self):
