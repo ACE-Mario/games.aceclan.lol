@@ -51,6 +51,7 @@
       <button role="tab" data-tab="give">Give items</button>
       <button role="tab" data-tab="teleport">Teleport</button>
       <button role="tab" data-tab="area">Take down a build</button>
+      <button role="tab" data-tab="place">Place the city</button>
       <button role="tab" data-tab="log">Admin log</button>
     </nav>
 
@@ -139,6 +140,34 @@
       <div id="ahistory" class="ahistory"></div>
     </section>
 
+    <!-- Tab: Place the city: find the best spot for ACE City, fit it to the ground, have the server build it
+         (place.js + cityfit.js, ACE Stats 1.8.0) -->
+    <section class="card pane" id="place" data-pane="place" hidden>
+      <div class="head"><h2>Place the city</h2><span class="note">ACE City: hub, four mall arms, four districts</span></div>
+      <p class="note">Press <b>Find the best spot</b> (or click the map to pick your own). It measures the real ground, then fits the city to it:
+        every 8 m of deck at its own height, ramps between levels, flat under buildings and mall plots, white walls where the land drops away.
+        Nothing is built until you press <b>Place</b> and say yes. The server saves the world first.</p>
+      <div class="row gap tools">
+        <button id="pfind" class="go">Find the best spot</button>
+        <button id="pturn" class="ghost">Turn 90°</button>
+        <span class="row gap0"><button id="pw" class="ghost" title="40 m west">◀</button><button id="pn" class="ghost" title="40 m north">▲</button>
+          <button id="ps" class="ghost" title="40 m south">▼</button><button id="pe" class="ghost" title="40 m east">▶</button></span>
+      </div>
+      <div id="pmsg" class="msg"></div>
+      <div id="pspots" class="chips"></div>
+      <div id="pmap" class="amap"></div>
+      <div id="presult" class="apreview" hidden>
+        <div id="psummary" class="asummary"></div>
+        <div class="row gap">
+          <button id="pplace" class="danger">Place</button>
+          <span id="pconfirm" class="aconfirm" hidden><b id="pconfirmtext"></b>
+            <button id="pyes" class="danger">Yes, build it</button><button id="pno" class="ghost">Cancel</button></span>
+        </div>
+      </div>
+      <div class="head sub"><h3>Placed from here</h3><span class="note">Take a placed city down again</span></div>
+      <div id="phistory" class="ahistory"></div>
+    </section>
+
     <!-- Tab: Admin log. The server's log (kept across restarts), with filters -->
     <section class="card pane" data-pane="log" hidden>
       <div class="head"><h2>Admin log</h2><span class="note">Last 100 actions on the server</span></div>
@@ -154,6 +183,8 @@
 <script src="https://games.aceclan.lol/shared/vendor/leaflet.js"></script>
 <script src="https://games.aceclan.lol/satisfactory/admin/items.js"></script>
 <script src="https://games.aceclan.lol/satisfactory/admin/area.js"></script>
+<script src="https://games.aceclan.lol/satisfactory/admin/cityfit.js"></script>
+<script src="https://games.aceclan.lol/satisfactory/admin/place.js"></script>
 <script src="https://games.aceclan.lol/satisfactory/admin/admin.js"></script>
 </body>
 </html>

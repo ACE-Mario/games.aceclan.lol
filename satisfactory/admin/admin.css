@@ -173,3 +173,10 @@ button.danger { padding: 10px 16px; border-radius: 12px; border: 0; background: 
   .top { flex-wrap: wrap; } .top > div:first-child { order: 1; } .topr { order: 2; } .health { order: 3; flex-basis: 100%; margin-top: 0; }
   .pbar { position: static; }
 }
+
+/* Place the city (place.js) */
+#pspots { margin: 10px 0; }
+#place .hrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+#place .asummary div { margin: 4px 0; }
+#place .pnum { background: none; border: 0; box-shadow: none; color: #1a1408; font-weight: 800; font-size: 11px; padding: 0; }
+#place .pnum::before { display: none; }

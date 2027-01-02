@@ -120,7 +120,7 @@
   // ---------------- tabs ----------------
   // One tab open at a time, so the page isn't 2,300 px of scrolling on a phone. Maps are only sized when their
   // tab first shows (Leaflet can't measure a hidden box).
-  const TABS = ["give", "teleport", "area", "log"];
+  const TABS = ["give", "teleport", "area", "place", "log"];
   const pickTab = () => { const h = location.hash.slice(1); return TABS.includes(h) ? h : TABS.includes(load("aceAdminTab", "")) ? load("aceAdminTab", "") : "give"; };
   function showTab(name) {
     document.querySelectorAll("[data-tab]").forEach((b) => { b.classList.toggle("on", b.dataset.tab === name); b.setAttribute("aria-selected", b.dataset.tab === name); });

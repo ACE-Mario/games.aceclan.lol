@@ -76,9 +76,14 @@ const WORLD_SLOTS = {
   6: [0xfb, 0xf6, 0xe3],   // warm white
   11: [0xe8, 0xb1, 0x40],  // amber / gold
   15: [0x5f, 0x66, 0x8c],  // slate blue-grey
+  // Jan 2: the city's own slots, set on the server by POST /api/admin/colors (ACE Stats 1.8.2) because the
+  // stock warm white reads cream/brown in game and its secondary (trim) colour is orange
+  7: [0x34, 0x37, 0x3b],   // dark FICSIT steel panels (secondary 0x1f2226)
+  9: [0xf4, 0xf6, 0xf8],   // clean white for the curved halls (secondary 0xd8dce1)
+  10: [0x8a, 0x8f, 0x96],  // plaza grey (secondary 0x5c6168)
 };
 /** What each use in the malls and the city paints with: a slot number, or a named swatch. */
-const SLOT = { white: 6, road: 3, dark: 3, cyan: 4, lawn: 5, amber: 11, pad: 15, pave: 'SwatchDesc_Concrete_C' };
+const SLOT = { white: 6, road: 3, dark: 3, cyan: 4, lawn: 5, amber: 11, pad: 15, pave: 'SwatchDesc_Concrete_C', steel: 7, pure: 9, plaza: 10 };
 
 /** sRGB 0-255 to the linear 0-1 values the old custom colours were written in. */
 const lin = v => Math.pow(v / 255, 2.2);
@@ -87,6 +92,7 @@ const lin = v => Math.pow(v / 255, 2.2);
 function nearestSlot(c) {
   let best = 6, bestD = Infinity;
   for (const [n, rgb] of Object.entries(WORLD_SLOTS)) {
+    if (+n === 7 || +n === 9 || +n === 10) continue;   // the city's own slots: never picked for old colours
     const d = rgb.reduce((a, v, i) => a + (lin(v) - Math.min(1, c[i])) ** 2, 0);
     if (d < bestD) { bestD = d; best = +n; }
   }
@@ -100,6 +106,25 @@ function nearestSlot(c) {
  */
 function customization(paint) {
   paint = paint || {};
+  // Exact colours (Jan 2 2027, from the person's "Mega Warehouse Facility" blueprint): the game writes
+  // SwatchDesc_Custom plus OverrideColorData { PrimaryColor, SecondaryColor, PaintFinish }. Linear colours,
+  // and values outside 0..1 are fine: -20 is the deep glossy black that blueprint uses, above 1 is a
+  // brighter white. ACE Stats 1.8.2 spawns these exactly; whether a blueprint the person places by hand
+  // keeps them on their game build (1.2) isn't proven yet, so slots stay the default for the malls.
+  if (paint.custom) {
+    const slot = {
+      PrimaryColor: P.color('PrimaryColor', paint.custom),
+      SecondaryColor: P.color('SecondaryColor', paint.custom2 || paint.custom),
+    };
+    if (paint.finish) slot.PaintFinish = P.obj('PaintFinish', classPath(paint.finish));
+    return { type: 'StructProperty', name: 'mCustomizationData', propertyTagType: { name: 'StructProperty', children: [FCD] },
+      value: { type: 'FactoryCustomizationData', properties: {
+        SwatchDesc: P.obj('SwatchDesc', classPath('SwatchDesc_Custom_C')),
+        OverrideColorData: { type: 'StructProperty', name: 'OverrideColorData',
+          propertyTagType: { name: 'StructProperty', children: [{ name: 'FactoryCustomizationColorSlot', children: [{ name: '/Script/FactoryGame', children: [] }] }] },
+          value: { type: 'FactoryCustomizationColorSlot', properties: slot } },
+      } } };
+  }
   let slot = paint.slot;
   if (typeof slot === 'string' && !slot.startsWith('SwatchDesc_')) slot = SLOT[slot];
   if (slot === undefined && paint.primary) slot = nearestSlot(paint.primary);

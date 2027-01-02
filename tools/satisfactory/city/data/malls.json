@@ -1,0 +1,780 @@
+[
+ {
+  "tier": "tier1-2",
+  "title": "T1-2",
+  "variant": "standard",
+  "fp": {
+   "shape": "street with a round rotunda at the entrance end (-y) and a stepped half-round apse at the far end (+y)",
+   "rotunda": {
+    "cx": 0,
+    "cy": -7600,
+    "r": 7632
+   },
+   "street": {
+    "y0": -800,
+    "y1": 16000,
+    "halfWidth": 6800
+   },
+   "apse": {
+    "cx": 0,
+    "cy": 16000,
+    "r": 5200
+   },
+   "tower": {
+    "x": 0,
+    "y": 18400,
+    "height": 11200
+   }
+  },
+  "roofZ": 8800,
+  "power": [
+   -3750,
+   7000,
+   0
+  ],
+  "plugs": [
+   {
+    "name": "Limestone",
+    "x": -5300,
+    "y": 1200,
+    "z": 100,
+    "rate": 135
+   },
+   {
+    "name": "Copper Ore",
+    "x": 5300,
+    "y": 1200,
+    "z": 100,
+    "rate": 145
+   },
+   {
+    "name": "Iron Ore",
+    "x": -5300,
+    "y": 2800,
+    "z": 100,
+    "rate": 471
+   }
+  ]
+ },
+ {
+  "tier": "tier1-2",
+  "title": "T1-2",
+  "variant": "alt",
+  "fp": {
+   "shape": "street with a round rotunda at the entrance end (-y) and a stepped half-round apse at the far end (+y)",
+   "rotunda": {
+    "cx": 0,
+    "cy": -8400,
+    "r": 8397
+   },
+   "street": {
+    "y0": -800,
+    "y1": 16000,
+    "halfWidth": 7600
+   },
+   "apse": {
+    "cx": 0,
+    "cy": 16000,
+    "r": 6800
+   },
+   "tower": {
+    "x": 0,
+    "y": 19200,
+    "height": 9200
+   }
+  },
+  "roofZ": 6800,
+  "power": [
+   -3750,
+   10400,
+   0
+  ],
+  "plugs": [
+   {
+    "name": "Limestone",
+    "x": -6100,
+    "y": 1200,
+    "z": 100,
+    "rate": 135
+   },
+   {
+    "name": "Copper Ore",
+    "x": 6900,
+    "y": 1200,
+    "z": 100,
+    "rate": 145
+   },
+   {
+    "name": "Iron Ore",
+    "x": -6100,
+    "y": 2800,
+    "z": 100,
+    "rate": 471
+   }
+  ]
+ },
+ {
+  "tier": "tier3-4",
+  "title": "T3-4",
+  "variant": "standard",
+  "fp": {
+   "shape": "street with a round rotunda at the entrance end (-y) and a stepped half-round apse at the far end (+y)",
+   "rotunda": {
+    "cx": 0,
+    "cy": -10000,
+    "r": 10053
+   },
+   "street": {
+    "y0": -800,
+    "y1": 16000,
+    "halfWidth": 9200
+   },
+   "apse": {
+    "cx": 0,
+    "cy": 16000,
+    "r": 4400
+   },
+   "tower": {
+    "x": 0,
+    "y": 17600,
+    "height": 13200
+   }
+  },
+  "roofZ": 10800,
+  "power": [
+   -3750,
+   4000,
+   2000
+  ],
+  "plugs": [
+   {
+    "name": "Limestone",
+    "x": -4500,
+    "y": 400,
+    "z": 100,
+    "rate": 260
+   },
+   {
+    "name": "Limestone",
+    "x": 4500,
+    "y": 400,
+    "z": 100,
+    "rate": 260
+   },
+   {
+    "name": "Iron Ore",
+    "x": -4500,
+    "y": 2000,
+    "z": 100,
+    "rate": 352
+   },
+   {
+    "name": "Iron Ore",
+    "x": 4500,
+    "y": 2000,
+    "z": 100,
+    "rate": 352
+   },
+   {
+    "name": "Coal",
+    "x": -4500,
+    "y": 4400,
+    "z": 100,
+    "rate": 302
+   },
+   {
+    "name": "Caterium Ore",
+    "x": 4500,
+    "y": 4400,
+    "z": 100,
+    "rate": 84
+   },
+   {
+    "name": "Copper Ore",
+    "x": -4500,
+    "y": 6000,
+    "z": 100,
+    "rate": 168
+   }
+  ]
+ },
+ {
+  "tier": "tier3-4",
+  "title": "T3-4",
+  "variant": "alt",
+  "fp": {
+   "shape": "street with a round rotunda at the entrance end (-y) and a stepped half-round apse at the far end (+y)",
+   "rotunda": {
+    "cx": 0,
+    "cy": -10800,
+    "r": 10818
+   },
+   "street": {
+    "y0": -800,
+    "y1": 16000,
+    "halfWidth": 10000
+   },
+   "apse": {
+    "cx": 0,
+    "cy": 16000,
+    "r": 6000
+   },
+   "tower": {
+    "x": 0,
+    "y": 18400,
+    "height": 9200
+   }
+  },
+  "roofZ": 6800,
+  "power": [
+   -3600,
+   9000,
+   0
+  ],
+  "plugs": [
+   {
+    "name": "Limestone",
+    "x": -5300,
+    "y": 400,
+    "z": 100,
+    "rate": 260
+   },
+   {
+    "name": "Limestone",
+    "x": 6100,
+    "y": 400,
+    "z": 100,
+    "rate": 260
+   },
+   {
+    "name": "Iron Ore",
+    "x": -5300,
+    "y": 2000,
+    "z": 100,
+    "rate": 352
+   },
+   {
+    "name": "Iron Ore",
+    "x": 6100,
+    "y": 2000,
+    "z": 100,
+    "rate": 352
+   },
+   {
+    "name": "Coal",
+    "x": -5300,
+    "y": 4400,
+    "z": 100,
+    "rate": 302
+   },
+   {
+    "name": "Caterium Ore",
+    "x": 6100,
+    "y": 4400,
+    "z": 100,
+    "rate": 84
+   },
+   {
+    "name": "Copper Ore",
+    "x": -5300,
+    "y": 6800,
+    "z": 100,
+    "rate": 168
+   }
+  ]
+ },
+ {
+  "tier": "tier5-6",
+  "title": "T5-6",
+  "variant": "standard",
+  "fp": {
+   "shape": "street with a round rotunda at the entrance end (-y) and a stepped half-round apse at the far end (+y)",
+   "rotunda": {
+    "cx": 0,
+    "cy": -12400,
+    "r": 12473
+   },
+   "street": {
+    "y0": -800,
+    "y1": 16000,
+    "halfWidth": 11600
+   },
+   "apse": {
+    "cx": 0,
+    "cy": 16000,
+    "r": 5200
+   },
+   "tower": {
+    "x": 0,
+    "y": 18400,
+    "height": 20000
+   }
+  },
+  "roofZ": 17600,
+  "power": [
+   -3600,
+   10100,
+   0
+  ],
+  "plugs": [
+   {
+    "name": "Limestone",
+    "x": -5300,
+    "y": 1200,
+    "z": 100,
+    "rate": 342
+   },
+   {
+    "name": "Iron Ore",
+    "x": 5300,
+    "y": 1200,
+    "z": 100,
+    "rate": 446
+   },
+   {
+    "name": "Iron Ore",
+    "x": -5300,
+    "y": 2800,
+    "z": 100,
+    "rate": 446
+   },
+   {
+    "name": "Coal",
+    "x": 5300,
+    "y": 2800,
+    "z": 100,
+    "rate": 363
+   },
+   {
+    "name": "Caterium Ore",
+    "x": -5300,
+    "y": 5200,
+    "z": 100,
+    "rate": 43
+   },
+   {
+    "name": "Copper Ore",
+    "x": 5300,
+    "y": 5200,
+    "z": 100,
+    "rate": 195
+   },
+   {
+    "name": "Crude Oil",
+    "x": -6100,
+    "y": 5200,
+    "z": 2100,
+    "rate": 210
+   }
+  ]
+ },
+ {
+  "tier": "tier5-6",
+  "title": "T5-6",
+  "variant": "alt",
+  "fp": {
+   "shape": "street with a round rotunda at the entrance end (-y) and a stepped half-round apse at the far end (+y)",
+   "rotunda": {
+    "cx": 0,
+    "cy": -11600,
+    "r": 11709
+   },
+   "street": {
+    "y0": -800,
+    "y1": 17600,
+    "halfWidth": 10800
+   },
+   "apse": {
+    "cx": 0,
+    "cy": 17600,
+    "r": 6800
+   },
+   "tower": {
+    "x": 0,
+    "y": 20800,
+    "height": 18000
+   }
+  },
+  "roofZ": 15600,
+  "power": [
+   -4850,
+   7900,
+   0
+  ],
+  "plugs": [
+   {
+    "name": "Limestone",
+    "x": -6100,
+    "y": 1200,
+    "z": 100,
+    "rate": 342
+   },
+   {
+    "name": "Iron Ore",
+    "x": 6900,
+    "y": 400,
+    "z": 100,
+    "rate": 446
+   },
+   {
+    "name": "Iron Ore",
+    "x": 6900,
+    "y": 2000,
+    "z": 100,
+    "rate": 446
+   },
+   {
+    "name": "Coal",
+    "x": -6100,
+    "y": 2800,
+    "z": 100,
+    "rate": 363
+   },
+   {
+    "name": "Caterium Ore",
+    "x": 6900,
+    "y": 3600,
+    "z": 100,
+    "rate": 43
+   },
+   {
+    "name": "Copper Ore",
+    "x": -6100,
+    "y": 4400,
+    "z": 100,
+    "rate": 195
+   },
+   {
+    "name": "Water",
+    "x": -6100,
+    "y": 5200,
+    "z": 100,
+    "rate": 149
+   },
+   {
+    "name": "Crude Oil",
+    "x": 8500,
+    "y": 400,
+    "z": 4500,
+    "rate": 135
+   },
+   {
+    "name": "Water",
+    "x": -9300,
+    "y": 6800,
+    "z": 4500,
+    "rate": 138
+   }
+  ]
+ },
+ {
+  "tier": "tier7-9",
+  "title": "T7-9",
+  "variant": "standard",
+  "fp": {
+   "shape": "street with a round rotunda at the entrance end (-y) and a stepped half-round apse at the far end (+y)",
+   "rotunda": {
+    "cx": 0,
+    "cy": -13600,
+    "r": 12856
+   },
+   "street": {
+    "y0": -1600,
+    "y1": 24800,
+    "halfWidth": 12000
+   },
+   "apse": {
+    "cx": 0,
+    "cy": 24800,
+    "r": 4800
+   },
+   "tower": {
+    "x": 0,
+    "y": 27200,
+    "height": 53600
+   }
+  },
+  "roofZ": 51200,
+  "power": [
+   -4000,
+   4000,
+   2000
+  ],
+  "plugs": [
+   {
+    "name": "Iron Ore",
+    "x": -4900,
+    "y": 1200,
+    "z": 100,
+    "rate": 787
+   },
+   {
+    "name": "Iron Ore",
+    "x": 4900,
+    "y": 400,
+    "z": 100,
+    "rate": 787
+   },
+   {
+    "name": "Coal",
+    "x": -4900,
+    "y": 4400,
+    "z": 100,
+    "rate": 936
+   },
+   {
+    "name": "Copper Ore",
+    "x": 4900,
+    "y": 3600,
+    "z": 100,
+    "rate": 809
+   },
+   {
+    "name": "Limestone",
+    "x": 4900,
+    "y": 6800,
+    "z": 100,
+    "rate": 662
+   },
+   {
+    "name": "Bauxite",
+    "x": -4900,
+    "y": 7600,
+    "z": 100,
+    "rate": 415
+   },
+   {
+    "name": "Caterium Ore",
+    "x": 4900,
+    "y": 9200,
+    "z": 100,
+    "rate": 259
+   },
+   {
+    "name": "Raw Quartz",
+    "x": -4900,
+    "y": 10000,
+    "z": 100,
+    "rate": 258
+   },
+   {
+    "name": "SAM",
+    "x": 4900,
+    "y": 10800,
+    "z": 100,
+    "rate": 112
+   },
+   {
+    "name": "Sulfur",
+    "x": -4900,
+    "y": 12400,
+    "z": 100,
+    "rate": 44
+   },
+   {
+    "name": "Uranium",
+    "x": 4900,
+    "y": 12400,
+    "z": 100,
+    "rate": 20
+   },
+   {
+    "name": "Water",
+    "x": -8100,
+    "y": 1200,
+    "z": 12100,
+    "rate": 439
+   },
+   {
+    "name": "Crude Oil",
+    "x": -6500,
+    "y": -400,
+    "z": 16500,
+    "rate": 410
+   },
+   {
+    "name": "Crude Oil",
+    "x": -6500,
+    "y": 6800,
+    "z": 16500,
+    "rate": 410
+   },
+   {
+    "name": "Water",
+    "x": -11300,
+    "y": 400,
+    "z": 46900,
+    "rate": 35
+   },
+   {
+    "name": "Nitrogen Gas",
+    "x": -11300,
+    "y": -400,
+    "z": 46900,
+    "rate": 212
+   }
+  ]
+ },
+ {
+  "tier": "tier7-9",
+  "title": "T7-9",
+  "variant": "alt",
+  "fp": {
+   "shape": "street with a round rotunda at the entrance end (-y) and a stepped half-round apse at the far end (+y)",
+   "rotunda": {
+    "cx": 0,
+    "cy": -15200,
+    "r": 14511
+   },
+   "street": {
+    "y0": -1600,
+    "y1": 17600,
+    "halfWidth": 13600
+   },
+   "apse": {
+    "cx": 0,
+    "cy": 17600,
+    "r": 6400
+   },
+   "tower": {
+    "x": 0,
+    "y": 20800,
+    "height": 46400
+   }
+  },
+  "roofZ": 44000,
+  "power": [
+   -5250,
+   14000,
+   0
+  ],
+  "plugs": [
+   {
+    "name": "Iron Ore",
+    "x": -6500,
+    "y": 400,
+    "z": 100,
+    "rate": 787
+   },
+   {
+    "name": "Iron Ore",
+    "x": 6500,
+    "y": 400,
+    "z": 100,
+    "rate": 787
+   },
+   {
+    "name": "Coal",
+    "x": -6500,
+    "y": 2800,
+    "z": 100,
+    "rate": 936
+   },
+   {
+    "name": "Copper Ore",
+    "x": 6500,
+    "y": 2800,
+    "z": 100,
+    "rate": 809
+   },
+   {
+    "name": "Limestone",
+    "x": -6500,
+    "y": 4400,
+    "z": 100,
+    "rate": 662
+   },
+   {
+    "name": "Bauxite",
+    "x": 6500,
+    "y": 5200,
+    "z": 100,
+    "rate": 415
+   },
+   {
+    "name": "Caterium Ore",
+    "x": -6500,
+    "y": 6800,
+    "z": 100,
+    "rate": 259
+   },
+   {
+    "name": "Raw Quartz",
+    "x": 6500,
+    "y": 7600,
+    "z": 100,
+    "rate": 258
+   },
+   {
+    "name": "SAM",
+    "x": -6500,
+    "y": 9200,
+    "z": 100,
+    "rate": 112
+   },
+   {
+    "name": "Sulfur",
+    "x": 6500,
+    "y": 10000,
+    "z": 100,
+    "rate": 44
+   },
+   {
+    "name": "Uranium",
+    "x": -6500,
+    "y": 10800,
+    "z": 100,
+    "rate": 20
+   },
+   {
+    "name": "Water",
+    "x": 6500,
+    "y": 11600,
+    "z": 100,
+    "rate": 119
+   },
+   {
+    "name": "Water",
+    "x": -7300,
+    "y": -400,
+    "z": 4500,
+    "rate": 342
+   },
+   {
+    "name": "Water",
+    "x": 7300,
+    "y": 400,
+    "z": 8900,
+    "rate": 503
+   },
+   {
+    "name": "Crude Oil",
+    "x": -6500,
+    "y": -400,
+    "z": 15300,
+    "rate": 214
+   },
+   {
+    "name": "Water",
+    "x": 6500,
+    "y": 2000,
+    "z": 15300,
+    "rate": 180
+   },
+   {
+    "name": "Water",
+    "x": -12900,
+    "y": 5200,
+    "z": 39700,
+    "rate": 27
+   },
+   {
+    "name": "Nitrogen Gas",
+    "x": -12900,
+    "y": 3600,
+    "z": 39700,
+    "rate": 113
+   }
+  ]
+ }
+]
