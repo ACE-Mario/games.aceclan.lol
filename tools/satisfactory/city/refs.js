@@ -65,8 +65,17 @@ for (const file of files) {
       sign = { texts, fg: col('mForegroundColor'), bg: col('mBackgroundColor'), aux: col('mAuxilaryColor'),
         emissive: pr.mEmissive ? pr.mEmissive.value : undefined, glossy: pr.mGlossiness ? pr.mGlossiness.value : undefined };
     }
-    rows.push({ c: o.typePath, t: [t.x, t.y, t.z, q.x, q.y, q.z, q.w], r: rec, s: cd && cd.SwatchDesc ? cd.SwatchDesc.value.pathName : '',
-      m: cd && cd.MaterialDesc ? cd.MaterialDesc.value.pathName : '', sign });
+    // custom paint: the blueprint keeps the exact colours (linear, may be negative or > 1) and pattern
+    const ov = cd && cd.OverrideColorData && cd.OverrideColorData.value && cd.OverrideColorData.value.properties;
+    const lc = (v) => (v && v.value ? [v.value.r, v.value.g, v.value.b] : undefined);
+    const row = { c: o.typePath, t: [t.x, t.y, t.z, q.x, q.y, q.z, q.w], r: rec, s: cd && cd.SwatchDesc ? cd.SwatchDesc.value.pathName : '' };
+    if (cd && cd.MaterialDesc) row.mat = cd.MaterialDesc.value.pathName;
+    if (cd && cd.PatternDesc) row.pat = cd.PatternDesc.value.pathName;
+    if (cd && cd.PaintFinishDesc) row.fin = cd.PaintFinishDesc.value.pathName;
+    if (cd && cd.PatternRotation) row.pr = cd.PatternRotation.value;
+    if (ov) { row.cp = lc(ov.PrimaryColor); row.cs = lc(ov.SecondaryColor); }
+    if (sign) row.sign = sign;
+    rows.push(row);
   }
   // centre the module on its footprint, bottom at 0
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;

@@ -106,6 +106,25 @@ function nearestSlot(c) {
  */
 function customization(paint) {
   paint = paint || {};
+  // Exact colours (Jan 2 2027, from the person's "Mega Warehouse Facility" blueprint): the game writes
+  // SwatchDesc_Custom plus OverrideColorData { PrimaryColor, SecondaryColor, PaintFinish }. Linear colours,
+  // and values outside 0..1 are fine: -20 is the deep glossy black that blueprint uses, above 1 is a
+  // brighter white. ACE Stats 1.8.2 spawns these exactly; whether a blueprint the person places by hand
+  // keeps them on their game build (1.2) isn't proven yet, so slots stay the default for the malls.
+  if (paint.custom) {
+    const slot = {
+      PrimaryColor: P.color('PrimaryColor', paint.custom),
+      SecondaryColor: P.color('SecondaryColor', paint.custom2 || paint.custom),
+    };
+    if (paint.finish) slot.PaintFinish = P.obj('PaintFinish', classPath(paint.finish));
+    return { type: 'StructProperty', name: 'mCustomizationData', propertyTagType: { name: 'StructProperty', children: [FCD] },
+      value: { type: 'FactoryCustomizationData', properties: {
+        SwatchDesc: P.obj('SwatchDesc', classPath('SwatchDesc_Custom_C')),
+        OverrideColorData: { type: 'StructProperty', name: 'OverrideColorData',
+          propertyTagType: { name: 'StructProperty', children: [{ name: 'FactoryCustomizationColorSlot', children: [{ name: '/Script/FactoryGame', children: [] }] }] },
+          value: { type: 'FactoryCustomizationColorSlot', properties: slot } },
+      } } };
+  }
   let slot = paint.slot;
   if (typeof slot === 'string' && !slot.startsWith('SwatchDesc_')) slot = SLOT[slot];
   if (slot === undefined && paint.primary) slot = nearestSlot(paint.primary);

@@ -296,6 +296,15 @@
     const place = (c, lx, ly, z, q, r, s, sign) => {
       const [dx, dy] = rot(spot.yaw, lx, ly), qq = qmul(q0, q);
       const piece = { c, t: [Math.round(spot.x + dx), Math.round(spot.y + dy), Math.round(z), ...qq.map((v) => +v.toFixed(5))], r, s };
+      // custom paint rides in the swatch table as "swatch|r,g,b|r,g,b|finish" (see city/placeplan.js);
+      // ACE Stats 1.8.2 takes it as cp (primary), cs (secondary) and fin (paint finish)
+      if (s && s.indexOf('|') >= 0) {
+        const [sw, cp, cs, fin] = s.split('|');
+        piece.s = sw;
+        if (cp) piece.cp = cp.split(',').map(Number);
+        if (cs) piece.cs = cs.split(',').map(Number);
+        if (fin) piece.fin = fin;
+      }
       if (sign) piece.sign = sign;
       out.push(piece);
     };

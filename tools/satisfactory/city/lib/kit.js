@@ -11,8 +11,8 @@
 // inside it and the game refuses it until all are unlocked; all of these were unlocked in "Losers Inc"
 // on Jan 1 2027 (the street light is in the person's own "Steet Straight" blueprint).
 //
-// Paint is by swatch SLOT (see mall/lib/sbp.js: a blueprint can't carry custom colours, so the first
-// version came out in plain concrete). Sign colours are real colours: those do survive.
+// Paint: exact custom colours (see C below and mall/lib/sbp.js customization()); roads and lawns use the
+// world's swatch slots. Sign colours are real colours too.
 //
 // Units: centimetres, x forward, y right, z up (Unreal). 800 cm = one foundation. Deck top is z = 0.
 'use strict';
@@ -30,24 +30,28 @@ const LD = 35200;              // side of a skyline district square (44 foundati
 // ---- paint ---------------------------------------------------------------------------------------
 // Pieces: swatch slots of the world it's placed in (names from mall/lib/sbp.js SLOT, or a swatch name).
 // Signs: real linear colours (cyan, amber, warm, dark).
+// Jan 2 (second rework): exact custom colours, in the style of the person's reference blueprint "Mega
+// Warehouse Facility": glossy black (linear -20) with orange trim as the secondary colour, clean bright
+// white (above 1) for the curved halls, dark floors, and cyan / amber light strips. ACE Stats 1.8.2
+// spawns these exactly (cp / cs / fin on each piece). Roads and lawns keep their world slots.
+const ORANGE = [0.956, 0.304, 0.067];   // the reference's trim orange
 const C = {
-  // Jan 2 rework after the first in-game look (towers read as brown/cream striped boxes): the city now
-  // uses its own paint slots, whose colours ACE Stats 1.8.2 sets on the server (POST /api/admin/colors):
-  // 7 dark FICSIT steel, 9 clean white, 10 plaza grey. See mall/lib/sbp.js WORLD_SLOTS.
-  white: 'pure',                 // curved halls, trims, stilts: clean white
-  steel: 'steel',                // tower cladding: dark steel panels with window grids (the person's reference)
-  floor: 'plaza',                // plazas and tower floors: mid grey
-  pave: 'plaza',                 // pavements: mid grey
-  pad: 'pure',                   // where a mall stands: white, so the plot reads from the air
-  road: 'road',                  // roads: black asphalt
-  lawn: 'lawn',                  // parks: olive green
+  white: { custom: [4, 4, 4] },                       // curved halls, stilts, trims: bright clean white
+  steel: { custom: [-20, -20, -20], custom2: ORANGE }, // tower cladding: glossy black, orange trim lines
+  black: { custom: [-20, -20, -20] },                  // all-black pieces (crowns, frames)
+  floor: { custom: [0.05, 0.05, 0.055] },              // plazas and tower floors: near-black polished
+  pave: { custom: [0.18, 0.18, 0.19] },                // pavements: mid grey
+  pad: { custom: [4, 4, 4] },                          // where a mall stands: white, so the plot reads from the air
+  road: 'road',                  // roads: black asphalt (world slot)
+  lawn: 'lawn',                  // parks: olive green (world slot)
   cyan: [0.0464, 1, 0.952],      // light strips (same cyan as the malls)
   amber: [1, 0.55, 0.05],        // the towers' light strips (yellow-amber, like the reference)
   purple: [0.55, 0.15, 1],       // crown light panels
   warm: [1, 0.85, 0.6],          // lamp light
   dark: [0.01, 0.012, 0.015],    // sign backgrounds
 };
-const paint = slot => ({ slot });
+// a custom colour object goes through as it is; a slot name becomes { slot }
+const paint = (c) => (c && typeof c === 'object' && !Array.isArray(c) ? c : { slot: c });
 
 // quaternion for "turn about x by 90 degrees": stands a sign's face (local +y) straight up (+z)
 const FLAT = { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 };

@@ -69,8 +69,16 @@ function place(plan, src, yaw, dx = 0, dy = 0) {
     const local = { x: t.translation.x, y: t.translation.y, z: t.translation.z };
     const v = G.rot(q, { x: local.x + dx, y: local.y + dy, z: local.z }), r = G.qmul(q, t.rotation);
     const props = o.properties || {};
-    const swatch = props.mCustomizationData && props.mCustomizationData.value.properties.SwatchDesc;
-    rows.push({ cls, local, v, r, o, props, swatch: pathOf(swatch) || '', recipe: pathOf(props.mBuiltWithRecipe) || '' });
+    const cd = props.mCustomizationData && props.mCustomizationData.value.properties;
+    let swatch = pathOf(cd && cd.SwatchDesc) || '';
+    // custom paint (exact colours + finish) goes in the same table as "swatch|r,g,b|r,g,b|finish", so a
+    // row stays one number; satisfactory/admin/cityfit.js splits it back out for the spawn route
+    const ov = cd && cd.OverrideColorData && cd.OverrideColorData.value.properties;
+    if (ov) {
+      const lc = (c) => (c ? [c.value.r, c.value.g, c.value.b].map((n) => +n.toFixed(4)).join(',') : '');
+      swatch += '|' + lc(ov.PrimaryColor) + '|' + lc(ov.SecondaryColor) + '|' + (pathOf(ov.PaintFinish) || '');
+    }
+    rows.push({ cls, local, v, r, o, props, swatch, recipe: pathOf(props.mBuiltWithRecipe) || '' });
   }
   group(rows, src);
   for (const p of rows) {
